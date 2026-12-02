@@ -33,11 +33,11 @@ export function grantFromClaude(text) {
  */
 export function accessFromLegacy({ askLockdown, sandbox, allowedTools, tools, mcpConfigPath, mcpServerGrants, strictMcpConfig, mcpServers } = {}) {
   const level = askLockdown ? 'locked' : sandbox === 'read-only' ? 'read' : 'write';
+  // The switches say which tools are OFFERED: Claude Code's `tools` list (`allowedTools` only approves some of them,
+  // and a call that offers no list gets the CLI's own set, which says nothing here).
   const switches = {};
-  const lists = [allowedTools, tools].filter(Array.isArray);
-  if (lists.length) {
-    const any = (set) => lists.map((l) => offers(l, set)).some(Boolean);
-    Object.assign(switches, { shell: any(SHELL), search: any(SEARCH), web: any(WEB), subagents: any(SUBAGENTS), skills: any(SKILLS) });
+  if (Array.isArray(tools)) {
+    Object.assign(switches, { shell: offers(tools, SHELL), search: offers(tools, SEARCH), web: offers(tools, WEB), subagents: offers(tools, SUBAGENTS), skills: offers(tools, SKILLS) });
   }
   const mcp = {};
   if (mcpConfigPath !== undefined) mcp.configPath = mcpConfigPath;

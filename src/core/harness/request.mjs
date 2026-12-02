@@ -44,7 +44,8 @@ export const REQUEST_FIELDS = Object.freeze({
     id: F('string|null', 'refuse', 'the catalog model id; null or absent: the harness decides'),
     harnessDefault: F('boolean', 'drop', "true: the harness's own default model, named by none (\"Let Codex decide\")"),
     effort: F('string', 'drop', 'reasoning effort'),
-    env: F('object', 'refuse', "the model's routing env (until the connection contract, step 7)"),
+    env: F('object', 'refuse', "the model's routing env, as a caller resolved it (until every caller sets the connection)"),
+    connection: F('{kind, via?, model?, provider?, api?}', 'refuse', 'how the model reaches the harness (harness/connection.mjs); the adapter connects it'),
   }),
   session: Object.freeze({
     resume: F('string', 'drop', 'a stored session id to continue'),

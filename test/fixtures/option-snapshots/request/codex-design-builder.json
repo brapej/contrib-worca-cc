@@ -4,12 +4,7 @@
       "level": "write",
       "mcp": {
         "only": true
-      },
-      "search": true,
-      "shell": true,
-      "skills": false,
-      "subagents": false,
-      "web": true
+      }
     },
     "billing": {
       "kind": "phase",

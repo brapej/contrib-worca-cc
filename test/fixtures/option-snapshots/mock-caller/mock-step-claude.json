@@ -20,12 +20,7 @@
   "requests": [
     {
       "access": {
-        "level": "write",
-        "search": true,
-        "shell": false,
-        "skills": false,
-        "subagents": false,
-        "web": false
+        "level": "write"
       },
       "extras": {
         "claude": {

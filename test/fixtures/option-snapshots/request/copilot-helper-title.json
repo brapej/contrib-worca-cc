@@ -1,12 +1,7 @@
 [
   {
     "access": {
-      "level": "read",
-      "search": false,
-      "shell": false,
-      "skills": false,
-      "subagents": false,
-      "web": false
+      "level": "read"
     },
     "billing": {
       "kind": "aux"
