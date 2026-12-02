@@ -42,7 +42,9 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
 - runStep refuses a connection whose gateway front no live run passed (connectionRefusal); every front but Claude
   Code's is off. No caller sets `model.connection` or `connection.tag` yet.
 - 5c: chat turns build one request (ask/chat-request.mjs chatRequest) and run it through runStep.
-- Left: the rest of 5d, 5e, 5f, the rest of 6, 11, 12.
+- 5d: helper jobs key routing env and file reading on the facts (presets takesRoutingEnv, readsOwnFiles); auxTextCall
+  still builds the older options.
+- Left: 5e, 5f, the rest of 6, 11, 12.
 
 ### Step 0a. Close the F17 fix
 

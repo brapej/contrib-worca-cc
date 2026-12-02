@@ -18,6 +18,7 @@ import { rmSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { writeFilesMcpConfig } from '../engines/codex-files-mcp.mjs';
+import { readsOwnFiles, takesRoutingEnv } from '../harness/presets.mjs';
 
 export const CLASSIFIER_TIMEOUT_MS = 90_000;
 // The bounded repo look (spec D6 amendment, 2026-09-07): the classifier may Read/Grep/Glob
@@ -313,8 +314,11 @@ export async function classifyTask(input, deps = {}) {
   }
   const known = new Set(agents.map((a) => a.key));
   // Never 'cursor': its helper jobs run on Claude (model-env.mjs helperEngineFor).
-  const onClaude = !engine || engine === 'claude';
-  const systemPrompt = buildClassifierSystemPrompt({ agents, models, humanInLoop, repoLook, requireModel, repoRoot: repoLook && !onClaude ? cwd : null, workspace });
+  // The default harness reads the repo with its own tools; another reads it through worca's file server, locked down;
+  // routing env only where the harness was checked on Anthropic Messages (harness/presets.mjs, from the facts).
+  const ownFiles = readsOwnFiles(engine);
+  const routed = takesRoutingEnv(engine);
+  const systemPrompt = buildClassifierSystemPrompt({ agents, models, humanInLoop, repoLook, requireModel, repoRoot: repoLook && !ownFiles ? cwd : null, workspace });
   const nudge = repoLook ? ' Do not spend more tool calls: reply with the shape now.' : '';
   let fb = [...feedback];
   let prior = priorShape;
@@ -323,7 +327,7 @@ export async function classifyTask(input, deps = {}) {
   // D8/D11: the classifier runs on the run's engine. Another engine gets no Claude routing env, a read-only
   // sandbox, and the repo look's file tools with its tool calls capped by the adapter (codex.mjs maxTurns).
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const mcpConfigPath = repoLook && !onClaude ? writeFilesMcpConfig({ dir: join(worcaHome(), 'tmp', 'classifier'), roots: [cwd, ...addDirs], name: 'classifier' }) : null;
+    const mcpConfigPath = repoLook && !ownFiles ? writeFilesMcpConfig({ dir: join(worcaHome(), 'tmp', 'classifier'), roots: [cwd, ...addDirs], name: 'classifier' }) : null;
     const prompt = buildClassifierUserPrompt({ taskText, extras, fingerprint, feedback: fb, priorShape: prior });
     const ctrl = new AbortController();
     let timedOut = false;
@@ -339,18 +343,18 @@ export async function classifyTask(input, deps = {}) {
     let text = '';
     try {
       const res = await run({
-        cwd, systemPrompt, prompt, model, modelEnv: onClaude ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined,
+        cwd, systemPrompt, prompt, model, modelEnv: routed ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined,
         // A locked-down chat's classifier (ask/workflow-deps.mjs) runs on that chat's engine through the chat's own
         // lockdown with no MCP server (askLockdown): text only, no read-only helper mode needed.
-        ...(onClaude ? {} : { engine, sandbox: 'read-only', ...(askLockdown ? { askLockdown: true } : {}), ...(mcpConfigPath ? { mcpConfigPath } : {}) }),
+        ...(ownFiles ? {} : { engine, sandbox: 'read-only', ...(askLockdown ? { askLockdown: true } : {}), ...(mcpConfigPath ? { mcpConfigPath } : {}) }),
         effort: effort || 'medium', permissionMode: 'acceptEdits',
         // Text-only: no built-in tools at all. Repo look: the three read-only tools, hard-capped
         // by --max-turns (the prompt budget is smaller, so a normal reply lands first).
         allowedTools: repoLook ? [...REPO_LOOK_TOOLS] : [], tools: repoLook ? [...REPO_LOOK_TOOLS] : [],
         ...(repoLook ? { maxTurns: REPO_LOOK_MAX_TURNS } : {}),
         // Legacy-mode workspace: the non-primary worktrees (on another engine they are file-tool roots above, never writable dirs).
-        ...(repoLook && onClaude && addDirs.length ? { addDirs: [...addDirs] } : {}),
-        signal: ctrl.signal, bin, mock, envScrub: askLockdown && !onClaude ? true : envScrub, envAllowlist,
+        ...(repoLook && ownFiles && addDirs.length ? { addDirs: [...addDirs] } : {}),
+        signal: ctrl.signal, bin, mock, envScrub: askLockdown && !ownFiles ? true : envScrub, envAllowlist,
         onEvent: normalizingOnEvent((e) => {
           // ONLY the terminal `result` event is booked: its `usage` is the whole call
           // (per-message usage arrives separately), and it carries the cost — so cost

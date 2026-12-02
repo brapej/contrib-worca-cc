@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runClaude } from './claude-runner.mjs';
 import { getEngine } from './engines/index.mjs';
-import { textCallOptions, readOnlyHolds } from './harness/presets.mjs';
+import { textCallOptions, readOnlyHolds, takesRoutingEnv } from './harness/presets.mjs';
 import { resolveModelEnv, engineOfModel, PREDEFINED_MODELS } from './config.mjs';
 import { listGlobalModels } from './settings.mjs';
 import { listPluginModels } from './plugin-models.mjs';
@@ -87,7 +87,7 @@ export function canTestModel(id) {
  * @returns {Promise<{ok:true, text:string}|{ok:false, errorClass:(string|null), message:string, hint?:string}>}
  */
 export async function testModel(id, { signal, bin, run = runClaude, signedOut = failedBecauseSignedOut, engine = engineOfModel(id) || 'claude' } = {}) {
-  const onClaude = engine === 'claude';
+  const routed = takesRoutingEnv(engine);   // Claude Code today: its routing env, its sign-in hints
   const ctrl = new AbortController();
   const onOuterAbort = () => ctrl.abort();
   if (signal) {
@@ -117,7 +117,7 @@ export async function testModel(id, { signal, bin, run = runClaude, signedOut = 
     // a harness with none runs it in a scratch folder: the prompt is worca's own text (harness/presets.mjs).
     const { text } = await run({
       ...textCallOptions({ harness: engine, cwd: scratch || process.cwd(), systemPrompt: SYSTEM, prompt: 'Reply with exactly OK.', model: id,
-        modelEnv: onClaude ? resolveModelEnv(id) : undefined, level: readOnlyHolds(engine, getEngine) ? 'read' : 'write',
+        modelEnv: routed ? resolveModelEnv(id) : undefined, level: readOnlyHolds(engine, getEngine) ? 'read' : 'write',
         // Copilot refuses --reasoning-effort on a model without reasoning (Claude Haiku 4.5: "does not support reasoning
         // effort configuration"), and its built-in rows cannot tell which: the test names no effort there.
         effort: engine === 'copilot' ? undefined : AUX_EFFORT,
@@ -152,13 +152,13 @@ export async function testModel(id, { signal, bin, run = runClaude, signedOut = 
     // A signed-out CLI is not this model's token: a first-party model needs the
     // Claude Code sign-in (and signed out the CLI may only say `unrecognized_model`),
     // so say that instead of the generic advice.
-    const cliSignedOut = onClaude && !(err && err.bridgeReason) && !bridgeFailure
+    const cliSignedOut = routed && !(err && err.bridgeReason) && !bridgeFailure
       && await signedOut({ message, model: id, ...(bin ? { bin } : {}) });
     const hint = err && err.bridgeReason ? bridgeHintFor(err.bridgeReason, err.bridgeProvider)
       : bridgeFailure && bridgeFailure.message && errorClass === 'network' ? ''
       : cliSignedOut ? CLAUDE_SIGNED_OUT_HINT
-      : !onClaude && hasCodexEndpoint(id) ? (errorClass === 'network' ? CODEX_ENDPOINT_NETWORK_HINT : hintFor(errorClass))
-      : !onClaude && errorClass === 'auth' ? (SIGNED_OUT_HINTS[engine] || CODEX_SIGNED_OUT_HINT)
+      : !routed && hasCodexEndpoint(id) ? (errorClass === 'network' ? CODEX_ENDPOINT_NETWORK_HINT : hintFor(errorClass))
+      : !routed && errorClass === 'auth' ? (SIGNED_OUT_HINTS[engine] || CODEX_SIGNED_OUT_HINT)
       : isFreeDailyLimit(message) ? freeDailyHint(message)
       : hintFor(errorClass);
     return { ok: false, errorClass, message, ...(hint ? { hint } : {}) };
