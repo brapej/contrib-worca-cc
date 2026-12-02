@@ -29,12 +29,12 @@
       "mcpConfigPath": "<MCP_DIR>/mcp.json",
       "model": "gpt-5.5",
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": [
         "<SECRET>"
       ],
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {

@@ -304,9 +304,12 @@ const fatalDetail = (lines) => {
 export async function runFamilyProcess(spec, {
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal, bin, resumeSessionId,
   addDirs, writableDirs, sandbox, askLockdown, envScrub, envAllowlist, asAgent, mcpConfigPath, spawnEnv: runSpawnEnv,
-  redactValues, maxTurns, permissionRules, noGit = false, probe = null, tryGuard = null,
+  redactValues, maxTurns, permissionRules: legacyRules, rules, noGit = false, probe = null, tryGuard = null,
 } = {}) {
   const { name, label, prefix } = spec;
+  // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
+  // Claude-format list for a direct caller.
+  const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   const ask = !!askLockdown;
   if (ask && !spec.askLockdown) throw new Error(`${bin}: worca does not lock ${label} down for a chat — Chat on ${label} is unavailable`);

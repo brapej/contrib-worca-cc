@@ -1,10 +1,10 @@
 // src/core/harness/rules.mjs — guardrail deny rules in worca's own form (the harness contract, plans/harness-contract-
 // design.md C1). A rule says what it denies, where it came from, and keeps its original text, so a harness that takes
 // Claude Code's format gets it back unchanged and every other harness reads the structured fields instead of parsing.
-//   { deny: 'command', prefix: ['git','push'], origin, text: 'Bash(git push:*)' }
-//   { deny: 'path', op: 'read'|'write', glob, origin, text }
+//   { deny: 'command', prefix: ['git','push'], origin, text: 'Bash(git push:*)' }   prefix [] = every command (`Bash`)
+//   { deny: 'path', op: 'read'|'write', glob, origin, text }                        glob null = every path (`Edit`)
 //   { deny: 'mcp', server, tool?, origin, text }
-//   { deny: 'web', origin, text }
+//   { deny: 'web', tool: 'search'|'fetch', domain?, origin, text }
 //   { deny: 'other', origin, text }      anything else, kept as written
 // `origin`: 'set' (the guardrail set), 'project' (the project's own settings), 'floor' (worca's own, never judged).
 // Pure: no fs, no imports.
@@ -38,13 +38,17 @@ const PATH_OPS = Object.freeze({ Read: 'read', Edit: 'write', Write: 'write', Mu
 /** One Claude Code deny rule in worca's form. Never throws: an unknown shape is `other`. */
 export function ruleFromClaude(text, origin = 'set') {
   const t = String(text);
+  const bare = t.trim();
+  if (bare === 'Bash') return { deny: 'command', prefix: [], origin, text: t };
+  if (Object.hasOwn(PATH_OPS, bare)) return { deny: 'path', op: PATH_OPS[bare], glob: null, origin, text: t };
+  const web = /^Web(Fetch|Search)(?:\((?:domain:)?(.*)\))?$/.exec(bare);
+  if (web) return { deny: 'web', tool: web[1] === 'Fetch' ? 'fetch' : 'search', ...(web[2] !== undefined ? { domain: web[2] } : {}), origin, text: t };
   const prefix = bashPrefix(t);
   if (prefix) return { deny: 'command', prefix, origin, text: t };
   const mcp = mcpTarget(t);
   if (mcp) return { deny: 'mcp', ...mcp, origin, text: t };
   const p = /^([A-Za-z]+)\((.+)\)$/.exec(t.trim());
   if (p && Object.hasOwn(PATH_OPS, p[1])) return { deny: 'path', op: PATH_OPS[p[1]], glob: p[2].trim(), origin, text: t };
-  if (/^Web(Fetch|Search)(\(.*\))?$/.test(t.trim())) return { deny: 'web', origin, text: t };
   return { deny: 'other', origin, text: t };
 }
 

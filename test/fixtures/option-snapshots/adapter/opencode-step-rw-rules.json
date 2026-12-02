@@ -26,19 +26,55 @@
       "mcpConfigPath": "<undefined>",
       "model": "anthropic/claude-sonnet-4-5",
       "onEvent": "<function>",
-      "permissionRules": {
-        "deny": [
-          "Bash(git push:*)",
-          "Bash(curl:*)",
-          "Read(~/.ssh/**)",
-          "Edit(/etc/**)",
-          "WebFetch",
-          "mcp__github__delete_repo"
-        ]
-      },
       "prompt": "<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": [
+        {
+          "deny": "command",
+          "origin": "set",
+          "prefix": [
+            "git",
+            "push"
+          ],
+          "text": "Bash(git push:*)"
+        },
+        {
+          "deny": "command",
+          "origin": "set",
+          "prefix": [
+            "curl"
+          ],
+          "text": "Bash(curl:*)"
+        },
+        {
+          "deny": "path",
+          "glob": "~/.ssh/**",
+          "op": "read",
+          "origin": "set",
+          "text": "Read(~/.ssh/**)"
+        },
+        {
+          "deny": "path",
+          "glob": "/etc/**",
+          "op": "write",
+          "origin": "set",
+          "text": "Edit(/etc/**)"
+        },
+        {
+          "deny": "web",
+          "origin": "set",
+          "text": "WebFetch",
+          "tool": "fetch"
+        },
+        {
+          "deny": "mcp",
+          "origin": "set",
+          "server": "github",
+          "text": "mcp__github__delete_repo",
+          "tool": "delete_repo"
+        }
+      ],
       "sandbox": "<undefined>",
       "serverAliasSeed": "<undefined>",
       "signal": "<signal>",

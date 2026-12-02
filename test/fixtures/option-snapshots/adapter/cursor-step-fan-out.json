@@ -14,10 +14,10 @@
       "model": "gpt-5",
       "noGit": false,
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
