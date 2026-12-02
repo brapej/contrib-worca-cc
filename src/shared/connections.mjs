@@ -6,7 +6,8 @@
 //   env       routing env for Claude Code (ANTHROPIC_BASE_URL …): an Anthropic-format endpoint. Claude Code only.
 //   provider  a provider worca knows (`upstream`: copilot / openai / anthropic over a wire protocol). Claude Code
 //             reaches every one through worca's bridge; Codex reaches an OpenAI-compatible Responses endpoint
-//             itself (engines/codex-endpoint.mjs). Copilot and the sign-in engines (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code) take no endpoint.
+//             itself (engines/codex-endpoint.mjs). Copilot and the sign-in engines (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code)
+//             take one through the gateway once a live run checked their front (facts endpoint.gateway); today none.
 // The `copilot` PROVIDER (GitHub Copilot's API, reached through the bridge) is not the Copilot harness: a Copilot
 // sign-in row (`engine:'copilot'`) runs on the Copilot CLI only.
 // ONE source for the server and the browser (served as-is under /src/shared). Import-free but for engine-switch.

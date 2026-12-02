@@ -82,7 +82,7 @@
  "ui/public/engine-settings-view.mjs": 12,
  "ui/public/marketplace/install-view.mjs": 1,
  "ui/public/models-view.mjs": 7,
- "ui/public/models/add-model-dialog.mjs": 8,
+ "ui/public/models/add-model-dialog.mjs": 7,
  "ui/public/models/brand-marks.mjs": 2,
  "ui/public/models/catalogue-model.mjs": 3,
  "ui/public/models/harness-tiles.mjs": 1,

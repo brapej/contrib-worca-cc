@@ -20,6 +20,7 @@ import { estimateInputTokens } from './translate/response.mjs';
 import { bridgeErrors, PAYLOAD_CEILING_BYTES } from './errors.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
 import { toAnthropicRequest, neutralReply } from './neutral.mjs';
+import { bridgeMeterFor } from './telemetry.mjs';
 import { chatToNeutral, chatRenderer } from './fronts/openai-chat.mjs';
 import { responsesToNeutral, responsesRenderer } from './fronts/openai-responses.mjs';
 import { geminiToNeutral, geminiRenderer } from './fronts/gemini.mjs';
@@ -204,7 +205,23 @@ async function handle(req, res) {
   };
   const headers = {};
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k.toLowerCase()] = v;
-  await handleMessages({ entry, body, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken }, reply);
+  await handleMessages({ entry, body, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken }, metered(reply, tag));
+}
+
+/** The core's reply, also fed to `tag`'s usage meter when one is open (telemetry.mjs setBridgeMeter): the core writes
+ *  Anthropic Messages whatever the front, so one reader counts every answer. An error answer counts nothing. */
+function metered(reply, tag) {
+  const meter = bridgeMeterFor(tag);
+  if (!meter) return reply;
+  const m = meter.reply('/v1/messages');
+  let ok = true;
+  const bytes = (c) => (typeof c === 'string' ? Buffer.from(c) : c);
+  return {
+    status: (code, headers) => { ok = code < 400; return reply.status(code, headers); },
+    write: (chunk) => { if (ok) m.push(bytes(chunk)); return reply.write(chunk); },
+    end: () => { m.end(); return reply.end(); },
+    json: (code, obj, headers) => { if (code < 400) { m.push(Buffer.from(JSON.stringify(obj))); m.end(); } return reply.json(code, obj, headers); },
+  };
 }
 
 /** Each front by its path: how its request becomes the neutral form, its answer writer, and whether it is Google's
@@ -258,5 +275,5 @@ async function handleFront(req, res, url, m) {
   // The core streams to the reader when the front streams; a one-body answer is read whole.
   anthropic.stream = !!sse;
   await handleMessages({ entry, body: anthropic, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken },
-    neutralReply(renderer));
+    metered(neutralReply(renderer), tag));
 }

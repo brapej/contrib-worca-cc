@@ -8,14 +8,19 @@ import { ENDPOINT_PRESETS, OPENROUTER_PRESET, infoTip, wheresFor } from '../brid
 import { providerState } from './provider-state.mjs';
 import { renderHarnessTiles } from './harness-tiles.mjs';
 import { markedSelect, markTile } from './brand-marks.mjs';
+import { HARNESS_FACTS } from '../../../src/shared/engine-switch.mjs';
 
 export const ADD_PROVIDERS = Object.freeze(['copilot', 'openrouter', 'openai', 'anthropic']);
 export const ADD_PROVIDER_LABELS = Object.freeze({ copilot: 'GitHub Copilot', openrouter: 'OpenRouter', openai: 'OpenAI-compatible', anthropic: 'Anthropic-compatible' });
-/** The providers a harness runs on. Codex speaks only OpenAI's API: OpenRouter and OpenAI-compatible, both of which the
- *  model form stores as `openai` (bridge-view's applyConnectionModeIn offers Codex nothing else). Claude Code, and a
- *  harness wheresFor gives no provider card, keep all four. */
-const CODEX_PROVIDERS = Object.freeze(ADD_PROVIDERS.filter((p) => p === 'openrouter' || p === 'openai'));
-const providersFor = (engine) => (engine === 'codex' ? CODEX_PROVIDERS : ADD_PROVIDERS);
+/** The providers a harness runs on, from its harness facts: through worca's gateway (`endpoint.gateway`) every one; a
+ *  harness that reaches only its own API (`endpoint.direct`: Codex, OpenAI's Responses) only OpenRouter and
+ *  OpenAI-compatible, both of which the model form stores as `openai` (bridge-view's applyConnectionModeIn offers Codex
+ *  nothing else). A harness wheresFor gives no provider card keeps all four. */
+const OPENAI_PROVIDERS = Object.freeze(ADD_PROVIDERS.filter((p) => p === 'openrouter' || p === 'openai'));
+const providersFor = (engine) => {
+  const ep = HARNESS_FACTS[engine || 'claude']?.endpoint || {};
+  return !(ep.gateway || []).length && (ep.direct || []).length ? OPENAI_PROVIDERS : ADD_PROVIDERS;
+};
 
 /** Step 1's cards, in the order they show (ADD-2). */
 const WHERE_CARDS = Object.freeze([

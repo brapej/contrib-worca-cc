@@ -45,6 +45,15 @@ export function recordBridgeError({ tag, catalogId, provider, status, message, a
   bridgeEvents.emit('failure', { tag: tag || '', catalogId, provider, status, message, account });
 }
 
+// A tag's usage meter (exec-env/relay-usage.mjs createRouteMeter): worca's own count of what a spawn on a gateway model
+// used, fed every answer the gateway's core writes for that tag (bridge/server.mjs metered). A harness that reports no
+// cost of its own is booked by it (harness/run-step.mjs). Set while the spawn runs.
+const meters = new Map();   // tag -> route meter
+/** Open (`meter`) or close (null) the usage meter of `tag`. */
+export function setBridgeMeter(tag, meter) { if (!tag) return; if (meter) meters.set(tag, meter); else meters.delete(tag); }
+/** The open usage meter of `tag`, or null. */
+export function bridgeMeterFor(tag) { return (tag && meters.get(tag)) || null; }
+
 /** Counters for a tag: {initiated, continued, errors, free}; zeros when unseen. */
 export function bridgeCallsFor(tag) {
   const s = calls.get(tag || '');
@@ -82,4 +91,4 @@ export function bridgeCostFor(tag) {
 export function forgetBridgeTag(tag) { calls.delete(tag || ''); costs.delete(tag || ''); }
 
 /** Test hook. */
-export function _resetBridgeTelemetry() { calls.clear(); costs.clear(); }
+export function _resetBridgeTelemetry() { calls.clear(); costs.clear(); meters.clear(); }

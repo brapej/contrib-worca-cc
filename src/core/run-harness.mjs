@@ -9238,8 +9238,10 @@ export class RunHarness extends EventEmitter {
     if (measured.unpriced.length) { this._warnUnpriced(relay.messages, measured.unpriced, attr); return measured.costUsd; }
     const gap = Number.isFinite(cliCost) ? Math.abs(cliCost - measured.costUsd) : 0;
     if (gap > Math.max(0.01, 0.25 * Math.max(cliCost, measured.costUsd))) {
-      this._log('orchestrator', 'warn', `the sandbox reported $${cliCost.toFixed(4)} for this call, the model relay measured $${measured.costUsd.toFixed(4)}` +
-        ` (${relay.messages} model ${relay.messages === 1 ? 'reply' : 'replies'}); worca books the relay's figure`, attr);
+      // A local spawn on a gateway model is measured at worca's gateway (harness/run-step.mjs gatewayMetered).
+      const [claim, meter, own] = relay.source === 'gateway' ? ['the CLI', "worca's gateway", "the gateway's"] : ['the sandbox', 'the model relay', "the relay's"];
+      this._log('orchestrator', 'warn', `${claim} reported $${cliCost.toFixed(4)} for this call, ${meter} measured $${measured.costUsd.toFixed(4)}` +
+        ` (${relay.messages} model ${relay.messages === 1 ? 'reply' : 'replies'}); worca books ${own} figure`, attr);
     }
     return measured.costUsd;
   }

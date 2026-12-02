@@ -95,20 +95,57 @@ export async function runStep(request) {
   const opts = adapterOptions(request, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
   // A connection the caller named and did not resolve itself: the adapter connects it (harness/connection.mjs). Claude
   // Code takes it as its model env; another adapter reads `connected` (what points its CLI at the endpoint).
+  // `connection.tag`: the spawn's own gateway tag (the step's execution, as Claude Code's model env names it); a run's id
+  // otherwise, which other spawns may share.
   const connection = request.model?.connection;
   let done = () => {};
   if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
-    let connected = (await engine.connect(connection, { tag: request.billing?.runId })) || {};
+    const tag = connection.tag ?? request.billing?.runId;
+    let connected = (await engine.connect(connection, { tag })) || {};
     if (Object.hasOwn(opts, 'modelEnv')) { if (connected.env) opts.modelEnv = connected.env; }
     else if (engine.reads?.includes('connected')) {
+      const gateway = connection.kind === 'endpoint' && connection.via === 'gateway' && Object.keys(connected).length > 0;
       // With the credential broker on, the gateway's key becomes a token minted for this spawn (harness/broker-route.mjs);
       // Claude Code's adapter mints its own (engines/claude.mjs runViaBroker).
-      if (connection.kind === 'endpoint' && connection.via === 'gateway' && brokerEnabled()) {
-        ({ connected, done } = await brokeredConnection(request, connection, connected));
-      }
+      if (gateway && brokerEnabled()) ({ connected, done } = await brokeredConnection(request, connection, connected));
       opts.connected = connected;
+      // A local spawn on its own tag is metered at the gateway: the run books worca's count (gatewayMetered).
+      if (gateway && connection.tag && !execEnv?.remote) {
+        const revoke = done;
+        const meter = await gatewayMetered(connection.tag, opts);
+        done = () => { meter.close(); revoke(); };
+      }
     }
   }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   try { return await engine.run(opts); } finally { done(); }
+}
+
+/**
+ * Meter a spawn's model calls at the gateway (bridge/telemetry.mjs setBridgeMeter), as the sandbox relay meters a
+ * remote one (exec-env/relay-usage.mjs): each `result` event carries what the gateway counted since the last as `relay`,
+ * which the run books in place of the CLI's own figure (run-harness.mjs _relayedCost), so a cost limit counts a harness
+ * that reports no cost. What no result covered goes out as `relayCost` when the spawn ends. Rewires `opts.onEvent`.
+ * @returns {Promise<{close:()=>void}>}
+ */
+async function gatewayMetered(tag, opts) {
+  const [{ createRouteMeter }, { setBridgeMeter }] = await Promise.all([import('../exec-env/relay-usage.mjs'), import('../bridge/telemetry.mjs')]);
+  const meter = createRouteMeter();
+  setBridgeMeter(tag, meter);
+  const onEvent = opts.onEvent;
+  opts.onEvent = (e) => {
+    if (e?.type !== 'result') return onEvent(e);
+    const taken = meter.take();
+    return onEvent(taken.messages ? { ...e, relay: { ...taken, source: 'gateway' } } : e);
+  };
+  let closed = false;
+  return {
+    close() {
+      if (closed) return;
+      closed = true;
+      setBridgeMeter(tag, null);
+      const rest = meter.take();
+      if (rest.messages) { try { onEvent({ type: 'relayCost', messages: rest.messages, byModel: rest.byModel }); } catch { /* listener */ } }
+    },
+  };
 }

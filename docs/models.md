@@ -1,11 +1,12 @@
 # Models, providers and the bridge
 
-Every model call Worca makes goes through the Claude Code CLI, which speaks
-one wire protocol: the Anthropic Messages API. This page covers how a model
-gets into the catalog, how it reaches its endpoint, and what Worca's built-in
-**bridge** does for endpoints that do not speak that protocol, GitHub Copilot
-first, then any OpenAI-compatible endpoint, with no LiteLLM and no second
-daemon.
+Worca runs its agents on a harness: Claude Code, Codex, GitHub Copilot, Cursor,
+Gemini CLI, Goose, OpenCode or Qwen Code. This page covers how a model gets into
+the catalog, how it reaches its endpoint, and what Worca's built-in **bridge**
+(the gateway) does for endpoints that do not speak the harness's own API —
+GitHub Copilot first, then any OpenAI-compatible endpoint — with no LiteLLM and
+no second daemon. How Worca talks to every harness the same way is in
+[harness-contract.md](harness-contract.md).
 
 One page holds all of it: **Models**, in the sidebar's Add-ons group, at the
 **Expert** level (see [ui-levels.md](ui-levels.md)). It has three tabs:
@@ -702,6 +703,11 @@ credited under "Brand marks" in `THIRD_PARTY_NOTICES.md`.
 - The bridge listens on `127.0.0.1` on a random port, one per Worca process,
   and accepts only a per-process secret the CLI carries. It never runs as a
   separate service and holds no credentials on disk beyond `settings.json`.
+- Besides the Messages API, the bridge answers OpenAI chat completions, the
+  OpenAI Responses API and Gemini's `generateContent`, so other harnesses can
+  reach the same providers. Each is switched on for a harness only after a
+  live run with that harness's tool passed; today only Claude Code's is on. See
+  [harness-contract.md](harness-contract.md#turning-a-front-on-for-a-harness).
 
 A bridged model's side panel on Models › Catalogue names its *Provider*, and a
 translated model's adds **Limits** (its reasoning, no web search). A model whose
