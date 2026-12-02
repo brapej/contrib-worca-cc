@@ -30,6 +30,11 @@ How the contract in plans/harness-contract-design.md is built: one branch, one p
 
 ## Build order
 
+Order as built: 0a, 0b, 1, 2, 3, 4, 5a, 5b, then 6 before 5c–5f. Legacy callers keep working through runClaude while
+the adapters move onto the request, and the branches 5c–5f remove (a helper job's `onClaude` spreads, the chat turn's
+harness branches) can only go once the adapters read neutral access. Then 7, 8, 10 and 12; 9 and 11 last, because
+their live runs need the CLIs installed and signed in and a go for paid runs.
+
 ### Step 0a. Close the F17 fix
 
 Branch `fix/let-codex-decide-reaches-codex` holds two uncommitted edits (`src/core/claude-runner.mjs`,
