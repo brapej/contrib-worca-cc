@@ -400,7 +400,9 @@ them: you only set a model elsewhere to override a role.
 Each role tile on Models › Jobs lists these jobs as its **Covers:** line, from the same table the jobs resolve with
 (`src/shared/model-jobs.mjs`). An empty role runs Worca's default for it on Claude Code and Codex; when that cannot run
 (Claude Code signed out), the job is refused with "Set the <role> role in Models › Jobs …", unless the role is "Let
-<tool> decide". Cursor, Gemini, Goose, OpenCode and Qwen runs' helper jobs run on Claude Code and follow Claude's roles.
+<tool> decide". Cursor, Gemini, Goose, OpenCode and Qwen runs' helper jobs run on Claude Code and follow Claude's roles,
+unless **Helper jobs of other harnesses run on** (Models › Jobs) names OpenAI Codex or GitHub Copilot: they then run
+there and follow that harness's roles. Codex and Copilot runs keep their helper jobs on their own harness.
 
 Where a slot looks, in order:
 
@@ -1281,7 +1283,7 @@ worca can run pipelines on Cursor's headless CLI agent. Chat does not run on Cur
 
 **Cost.** Cursor reports no cost, so a Cursor run's cost shows as *cost unknown*, never $0.00. A pipeline cost limit cannot count Cursor's spend; the run log says so.
 
-**Helper jobs run on Claude.** On a Cursor run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run on Claude, as on a Claude run. They read text worca did not write, and Cursor's shell cannot be switched off. Their models are Claude Code's helper jobs on Models › Jobs. The memory defrag and a workspace scan run on Cursor itself. The memory defrag uses the model you name at start, else Cursor's Quick jobs role (Models › Jobs › Roles), else a Steps override for the memory defragmenter, else Cursor's default model. A workspace scan uses the model you pick, else Cursor's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the engine with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
+**Helper jobs run on Claude** (or the harness Models › Jobs names for them). On a Cursor run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run on Claude, as on a Claude run. They read text worca did not write, and Cursor's shell cannot be switched off. Their models are Claude Code's helper jobs on Models › Jobs. The memory defrag and a workspace scan run on Cursor itself. The memory defrag uses the model you name at start, else Cursor's Quick jobs role (Models › Jobs › Roles), else a Steps override for the memory defragmenter, else Cursor's default model. A workspace scan uses the model you pick, else Cursor's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the engine with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
 
 **What Cursor holds, and what it does not.**
 

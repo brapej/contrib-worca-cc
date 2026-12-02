@@ -10,6 +10,7 @@ import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { AUX_EFFORT, helperEngineFor } from './model-env.mjs';
+import { helperHarness } from './settings.mjs';
 import { upsertSubAgent } from './artifacts.mjs';
 import { worcaHome } from './projects.mjs';
 import { mkdirSync } from 'node:fs';
@@ -93,7 +94,7 @@ const refusalWarned = new Set();
  */
 export async function triagePrComment({ body, author, projectKey = null, engine = 'claude', pipelineId = null, cwd = scratchDir(), signal,
   runClaudeImpl = _runClaude, pickModel = modelForJob } = {}) {
-  const helper = helperEngineFor(engine);
+  const helper = helperEngineFor(engine, helperHarness());
   const onClaude = helper === 'claude';
   const pick = await pickModel('prTriage', { engine: helper, scope: projectKey ? { projectKey } : null });
   if (pick.refusal) {

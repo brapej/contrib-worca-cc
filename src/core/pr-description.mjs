@@ -15,6 +15,7 @@ import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs'
 import { resolveJobModel, modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { runsOn } from '../shared/connections.mjs';
 import { AUX_EFFORT, helperEngineFor } from './model-env.mjs';
+import { helperHarness } from './settings.mjs';
 import {
   lookupPipelineRow, runDirForRow, upsertSubAgent, readPipelineExtras, runEngineOfRow, projectDirOfRow,
 } from './artifacts.mjs';
@@ -141,7 +142,7 @@ export async function generatePrDescription(key, id, {
   const row = lookupPipelineRow(key, id);
   if (!row) throw new Error('pipeline not found');
   const dir = await runDirForRow(row);
-  const engine = helperEngineFor(runEngineOfRow(row));   // a Cursor run's PR description runs on Claude
+  const engine = helperEngineFor(runEngineOfRow(row), helperHarness());   // a Cursor run's: the helper harness
   const onClaude = engine === 'claude';
 
   // The PR description job (model-jobs.mjs `prDescription`): an explicit pick, the slot (project > user), the Quick

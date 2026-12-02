@@ -68,8 +68,7 @@ import {
   OPENCODE_ZEN_RE,
   assertModelUpstream, upstreamEnvConflict, modelEnvRef, codexUpstreamProblem,
   UPSTREAM_PROVIDERS, COPILOT_ACCOUNT_TYPES, DEFAULT_PROVIDER_CONCURRENCY, MAX_PROVIDER_CONCURRENCY,
-  isUpstreamBaseUrl, REASONING_EFFORT_LEVELS, OPENROUTER_SORTS, isReadableModelEnvKey, maskModelEnvValue,
-} from './model-env.mjs';
+  isUpstreamBaseUrl, REASONING_EFFORT_LEVELS, OPENROUTER_SORTS, isReadableModelEnvKey, maskModelEnvValue, HELPER_HARNESSES } from './model-env.mjs';
 import { isVaultRef } from './secrets/refs.mjs';
 import { refsDropped, resolveSettingsSecretSync, settingsSecretField, settingsSecretRefs, settingsSecretSlots } from './secrets/settings-resolver.mjs';
 import { MODEL_ROLES } from '../shared/model-roles.mjs';
@@ -2150,6 +2149,42 @@ export async function setAgentGenModel(input, { models = null } = {}) {
   else settings.agentGenModel = pair.effort ? pair : { model: pair.model };
   await persistSettings(settings);
   return { agentGenModel: agentGenModel() };
+}
+
+// ── Helper harness (Models › Jobs › Helper jobs) ───
+// `helperHarness`: the harness a run's helper jobs (title, overview, PR description, classifier, night decider) run on
+// when the run's own harness runs none (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code). A harness that runs helper
+// jobs itself (model-env.mjs HELPER_HARNESSES); unset = Claude Code, as before.
+
+/** The stored helper harness, or 'claude' when unset or not one that runs helper jobs. Sync; never throws. */
+export function helperHarness() {
+  if (homeGuarded()) return 'claude';
+  const v = readSettings().helperHarness;
+  return typeof v === 'string' && HELPER_HARNESSES.includes(v) ? v : 'claude';
+}
+
+/** Why `input` cannot be the helper harness, or null (null and '' clear it). */
+export function helperHarnessProblem(input) {
+  if (input === null || input === '' || input === undefined) return null;
+  return typeof input === 'string' && HELPER_HARNESSES.includes(input) ? null
+    : `helperHarness must be one of ${HELPER_HARNESSES.join(', ')} (a harness that runs helper jobs itself)`;
+}
+
+/** Throws (status 400) when `input` cannot be the helper harness: POST /api/settings checks every key before any write. */
+export function assertHelperHarnessInput(input) {
+  const problem = helperHarnessProblem(input);
+  if (problem) throw Object.assign(new Error(problem), { status: 400 });
+}
+
+/** Store the helper harness (null or '' clears it). Throws on a harness that runs no helper jobs. */
+export async function setHelperHarness(input) {
+  const problem = helperHarnessProblem(input);
+  if (problem) throw Object.assign(new Error(problem), { status: 400 });
+  const settings = readSettings();
+  if (input === null || input === '' || input === undefined || input === 'claude') delete settings.helperHarness;
+  else settings.helperHarness = input;
+  await persistSettings(settings);
+  return { helperHarness: helperHarness() };
 }
 
 // ── Run naming model (Models › Jobs › Helper jobs › Run naming) ───

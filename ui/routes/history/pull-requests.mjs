@@ -13,6 +13,7 @@ import { anyPrHost, hasGh, listRemoteBranches, listRemotes, prBaseBranch, prChec
 import { INTERACTIVE_TTL_MS, commitsBetween, fetchRemote, isSafeBranchName, isSafeRemoteName } from '../../../src/core/git-sync.mjs';
 import { actorOf, byActor } from '../../../src/core/identity.mjs';
 import { helperEngineFor } from '../../../src/core/model-env.mjs';
+import { helperHarness } from '../../../src/core/settings.mjs';
 import { PR_BODY_MAX, generatePrDescription } from '../../../src/core/pr-description.mjs';
 import { getWatch, setWatch } from '../../../src/core/pr-watch.mjs';
 import { limitBlocked, readLimitKeyOfPrUrl } from '../../../src/core/host-rate-limit.mjs';
@@ -365,7 +366,7 @@ app.post('/api/pr/describe', async (req, res) => {
     if (err instanceof JobModelRefusal) return res.status(409).json({ code: err.code, error: err.message, role: err.role });
     const msg = err && err.message ? err.message : String(err);
     // Only a Claude run's failure can be the Claude sign-in (§4.3).
-    if (msg !== 'pipeline not found' && helperEngineFor(state.runEngine || 'claude') === 'claude' && await failedBecauseSignedOut({ message: msg })) {
+    if (msg !== 'pipeline not found' && helperEngineFor(state.runEngine || 'claude', helperHarness()) === 'claude' && await failedBecauseSignedOut({ message: msg })) {
       return res.status(409).json({ code: CLAUDE_SIGNED_OUT_CODE, error: CLAUDE_SIGNED_OUT_MESSAGE });
     }
     res.status(msg === 'pipeline not found' ? 404 : 500).json({ error: msg });

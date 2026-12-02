@@ -164,7 +164,28 @@ function jobCard(doc, s) {
  *       "Show all"|"Show less" (when canFold); drawn only when moreText is not empty or canFold
  *   div.mdl-savebar[hidden unless vm.dirty]: span.note (dirtyText), button.btn.mdl-discard "Discard",
  *     button.btn.btn-primary.mdl-save "Save" */
-export function renderJobs(vm, { doc = globalThis.document, engines = null, locks = [] } = {}) {
+/** The helper harness line (harness contract step 10): where the helper jobs of a run whose harness runs none go.
+ *  div.mdl-helper-line[data-min-level=advanced]: label "Helper jobs of other harnesses run on" + select.input.input-sm
+ *  .mdl-helper-harness (one option per harness that runs helper jobs, `value` selected) + span.mdl-helper-sub. */
+function helperHarnessLine(doc, { value, options = [], labels = {} }) {
+  const line = make(doc, 'div', 'mdl-helper-line');
+  line.dataset.minLevel = 'advanced';
+  const label = make(doc, 'label', 'mdl-helper-label', 'Helper jobs of other harnesses run on');
+  const select = make(doc, 'select', 'input input-sm mdl-helper-harness');
+  select.id = 'jobs-helper-harness';
+  label.htmlFor = select.id;
+  for (const o of options) {
+    const opt = make(doc, 'option', null, labels[o] || o);
+    opt.value = o;
+    if (o === value) opt.selected = true;
+    select.append(opt);
+  }
+  line.append(label, select, make(doc, 'span', 'mdl-helper-sub',
+    'The title, overview, PR description, classifier and night decider of a Cursor, Gemini CLI, Goose, OpenCode or Qwen Code run.'));
+  return line;
+}
+
+export function renderJobs(vm, { doc = globalThis.document, engines = null, locks = [], helper = null } = {}) {
   const root = make(doc, 'div', 'mdl-jobs');
   const harness = block(doc, 'Harness', 'expert');
   harness.append(renderHarnessTiles(doc, { engines, locks, picked: vm.engine, defaultEngine: vm.defaultEngine, showDefault: true }));
@@ -174,6 +195,7 @@ export function renderJobs(vm, { doc = globalThis.document, engines = null, lock
   for (const r of vm.roles || []) tiles.append(roleTile(doc, r));
   roles.append(tiles);
   root.append(harness, harnessLine(doc, vm), roles);
+  if (helper && Array.isArray(helper.options) && helper.options.length > 1) root.append(helperHarnessLine(doc, helper));
   for (const s of vm.sections || []) root.append(jobCard(doc, s));
   const bar = make(doc, 'div', 'mdl-savebar');
   bar.hidden = !vm.dirty;
