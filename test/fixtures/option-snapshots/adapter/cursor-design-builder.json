@@ -6,12 +6,7 @@
         "level": "write",
         "mcp": {
           "only": true
-        },
-        "search": true,
-        "shell": true,
-        "skills": false,
-        "subagents": false,
-        "web": true
+        }
       },
       "asAgent": true,
       "bin": "<FAKE_DIR>/cursor-agent",

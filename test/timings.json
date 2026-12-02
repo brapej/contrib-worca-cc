@@ -1090,6 +1090,7 @@
  "test/guardrails.test.mjs": 0.13,
  "test/harness-access.test.mjs": 0.11,
  "test/harness-cli-flags.test.mjs": 0.29,
+ "test/harness-connection.test.mjs": 0.63,
  "test/harness-connections.test.mjs": 0.11,
  "test/harness-drain.test.mjs": 4.44,
  "test/harness-facts.test.mjs": 0.35,

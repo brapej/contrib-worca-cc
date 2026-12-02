@@ -91,6 +91,14 @@ export async function runStep(request) {
   const extraSettings = typeof engine.prepare === 'function' ? await engine.prepare(request) : undefined;
   // Only the fields this adapter reads reach it (its registry entry's `reads`; Claude Code reads them all).
   const opts = adapterOptions(request, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
+  // A connection the caller named and did not resolve itself: the adapter connects it (harness/connection.mjs). Claude
+  // Code takes it as its model env; another adapter reads `connected` (what points its CLI at the endpoint).
+  const connection = request.model?.connection;
+  if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
+    const connected = (await engine.connect(connection, { tag: request.billing?.runId })) || {};
+    if (Object.hasOwn(opts, 'modelEnv')) { if (connected.env) opts.modelEnv = connected.env; }
+    else if (engine.reads?.includes('connected')) opts.connected = connected;
+  }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   return engine.run(opts);
 }

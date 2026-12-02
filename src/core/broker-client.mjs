@@ -29,6 +29,16 @@ export function brokerEngineRefusal(engine, env = process.env) {
   return `the credential broker is on, and ${engine} signs in with its own credentials, which the broker cannot bill or revoke`;
 }
 
+/**
+ * The broker's refusal of a model's connection on `harness` (the harness contract C4): a harness's own sign-in is one
+ * the broker can neither bill nor revoke (brokerEngineRefusal); an endpoint through worca's gateway is metered by worca,
+ * on a harness the gateway reaches (facts endpoint.verified). Today only Claude Code's: the answer is the engine's.
+ */
+export function brokerConnectionRefusal(connection, harness, env = process.env, { gatewayReaches = () => false } = {}) {
+  if (connection?.kind === 'endpoint' && connection.via === 'gateway' && gatewayReaches(harness)) return null;
+  return brokerEngineRefusal(harness, env);
+}
+
 /** {url, secret, error}: the broker's address without a trailing slash, and the secret. */
 export function brokerConfig(env = process.env, readFile = readFileSync) {
   if (!brokerEnabled(env)) return null;

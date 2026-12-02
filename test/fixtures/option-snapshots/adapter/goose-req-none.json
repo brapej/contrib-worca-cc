@@ -3,12 +3,7 @@
     "engine": "goose",
     "opts": {
       "access": {
-        "level": "locked",
-        "search": false,
-        "shell": false,
-        "skills": false,
-        "subagents": false,
-        "web": false
+        "level": "locked"
       },
       "asAgent": "<undefined>",
       "bin": "<FAKE_DIR>/goose",

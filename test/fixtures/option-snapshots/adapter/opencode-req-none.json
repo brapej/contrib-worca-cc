@@ -3,12 +3,7 @@
     "engine": "opencode",
     "opts": {
       "access": {
-        "level": "locked",
-        "search": false,
-        "shell": false,
-        "skills": false,
-        "subagents": false,
-        "web": false
+        "level": "locked"
       },
       "allowedTools": [],
       "appendSubagentSystemPrompt": "<undefined>",

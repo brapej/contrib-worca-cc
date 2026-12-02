@@ -3,12 +3,7 @@
     "engine": "copilot",
     "opts": {
       "access": {
-        "level": "read",
-        "search": false,
-        "shell": false,
-        "skills": false,
-        "subagents": false,
-        "web": false
+        "level": "read"
       },
       "addDirs": "<undefined>",
       "agents": "<undefined>",

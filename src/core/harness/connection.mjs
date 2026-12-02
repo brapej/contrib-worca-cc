@@ -1,0 +1,67 @@
+// src/core/harness/connection.mjs — how a model reaches a harness (the harness contract C4,
+// plans/harness-contract-design.md): over the harness's own sign-in, or over an endpoint.
+//   { kind: 'signin', harness, model }
+//   { kind: 'endpoint', via: 'gateway'|'direct'|'routing', model, provider?, api? }
+//     gateway: worca's gateway (the model bridge) serves an API the harness speaks and forwards to the provider;
+//     direct:  the harness's CLI reaches the provider's API itself (Codex on an OpenAI Responses endpoint);
+//     routing: the catalog entry's own endpoint env (an Anthropic-style ANTHROPIC_BASE_URL).
+// Each adapter's `connect(connection, o)` returns what points its CLI at the connection: `{ env?, args?, secrets?,
+// refusal? }`. A step request carries the connection as `model.connection` (the run's model routing env, `model.env`,
+// stays until every caller sets the connection instead).
+import { findBridgedEntry } from '../bridge/registry.mjs';
+import { modelHasBaseUrlRouting } from '../config.mjs';
+import { findCodexEndpointEntry } from '../engines/codex-endpoint.mjs';
+import { factsOf, defaultHarness } from '../../shared/harness/index.mjs';
+import { GATEWAY_FRONTS } from '../../shared/connections.mjs';
+
+/**
+ * The connection of `modelId` on `harness`: an endpoint when the catalog routes it (bridged through the gateway,
+ * a harness's own direct endpoint, or a routing env), else the harness's own sign-in. Never throws.
+ * @param {string|null|undefined} modelId
+ * @param {string} [harness]
+ */
+export function connectionFor(modelId, harness = defaultHarness()) {
+  const id = typeof modelId === 'string' ? modelId.trim() : '';
+  const h = harness || defaultHarness();
+  if (!id) return { kind: 'signin', harness: h, model: null };
+  const facts = factsOf(h);
+  try {
+    const direct = findCodexEndpointEntry(id);
+    if (direct && (facts?.endpoint?.direct || []).includes(direct.upstream.api)) {
+      return { kind: 'endpoint', via: 'direct', model: direct.id, provider: direct.upstream.provider, api: direct.upstream.api };
+    }
+  } catch { /* an unreadable catalog leaves the sign-in */ }
+  try {
+    const bridged = findBridgedEntry(id);
+    if (bridged) return { kind: 'endpoint', via: 'gateway', model: bridged.id, provider: bridged.upstream.provider, api: bridged.upstream.api || null };
+  } catch { /* as above */ }
+  try {
+    if (modelHasBaseUrlRouting(id)) return { kind: 'endpoint', via: 'routing', model: id };
+  } catch { /* as above */ }
+  return { kind: 'signin', harness: h, model: id };
+}
+
+/**
+ * Whether `harness` can take `connection`, or why not: a sign-in belongs to its own harness; an endpoint needs an API
+ * the harness was verified on (through the gateway: one the gateway serves; directly: the provider's own; by routing:
+ * Anthropic Messages). The routed-model refusal of the run-start gate reads this.
+ * @returns {string|null}
+ */
+export function connectionRefusal(connection, harness) {
+  const h = harness || defaultHarness();
+  const verified = factsOf(h)?.endpoint?.verified || [];
+  if (!connection || connection.kind === 'signin') return null;
+  const m = connection.model ? `model "${connection.model}"` : 'the model';
+  if (connection.via === 'routing') return verified.includes('anthropic-messages') ? null : `${m} is routed to a custom endpoint for Claude Code and cannot run on ${h}`;
+  if (connection.via === 'direct') return verified.includes(connection.api) ? null : `${m} is on its own ${connection.api} endpoint, which ${h} does not reach`;
+  return GATEWAY_FRONTS.some((api) => verified.includes(api)) ? null : `${m} runs through worca's model bridge, which ${h} cannot use yet`;
+}
+
+/**
+ * What points `harness`'s CLI at `connection` (its adapter's `connect`), or `{}` when it has none. Resolves.
+ * @param {(name:string)=>object} adapterOf  engines/index.mjs getEngine
+ */
+export async function connect(connection, harness, { adapterOf, tag } = {}) {
+  const adapter = adapterOf(harness || defaultHarness());
+  return typeof adapter?.connect === 'function' ? ((await adapter.connect(connection, { tag })) || {}) : {};
+}
