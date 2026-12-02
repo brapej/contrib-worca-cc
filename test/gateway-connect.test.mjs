@@ -20,9 +20,12 @@ import { codexConnect } from '../src/core/engines/codex-connect.mjs';
 import { runStep } from '../src/core/harness/run-step.mjs';
 import { requestFromLegacy } from '../src/core/harness/legacy.mjs';
 import { withRequest } from '../src/core/harness/request.mjs';
+import { _setGatewayFrontsForTests } from '../src/core/harness/connection.mjs';
 import { HARNESS_FAKES } from './helpers/harness-fakes.mjs';
 import { fakeGatewayQwen } from './helpers/fake-gateway-qwen.mjs';
 
+// The simulated runs treat every harness's gateway front as switched on (the facts keep them off until a live run).
+const ALL_FRONTS = Object.freeze({ copilot: ['anthropic-messages'], opencode: ['openai-chat'], goose: ['openai-chat'], qwen: ['openai-chat'], gemini: ['gemini'], codex: ['openai-responses'] });
 const POSIX = process.platform === 'win32' ? { skip: 'the fake CLIs are POSIX shell or node scripts' } : {};
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, WORCA_HOME: process.env.WORCA_HOME, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
 const scratch = [];
@@ -31,6 +34,7 @@ let upstream;
 const CONNECTION = Object.freeze({ kind: 'endpoint', via: 'gateway', model: 'gw-model' });
 
 before(async () => {
+  _setGatewayFrontsForTests(ALL_FRONTS);
   const home = tmp('worca-gwc-home-');
   process.env.HOME = home; process.env.USERPROFILE = home; process.env.WORCA_HOME = tmp('worca-gwc-whome-');
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
@@ -56,6 +60,7 @@ before(async () => {
 });
 
 after(async () => {
+  _setGatewayFrontsForTests(null);
   await stopBridge();
   await new Promise((r) => upstream.close(r));
   for (const [k, v] of [['HOME', prev.HOME], ['USERPROFILE', prev.USERPROFILE], ['WORCA_HOME', prev.WORCA_HOME], ['WORCA_TEST_ALLOW_HOME_FALLBACK', prev.ALLOW]]) {
@@ -97,6 +102,14 @@ for (const harness of Object.keys(CALLS)) {
     assert.equal(textOf(JSON.parse(res.text)), 'PONG');
   });
 }
+
+test('runStep refuses a gateway connection on a harness whose front no live run passed (the facts today)', async () => {
+  _setGatewayFrontsForTests(null);
+  try {
+    await assert.rejects(runStep(withRequest(requestFromLegacy({ engine: 'qwen', prompt: 'p', mock: false }), { model: { connection: CONNECTION } })),
+      (err) => err.errorClass === 'config' && /cannot use yet/.test(err.message));
+  } finally { _setGatewayFrontsForTests(ALL_FRONTS); }
+});
 
 test('a connection not through the gateway gets nothing from gatewayConnect; the facts keep every front off but Claude Code\'s', async () => {
   assert.deepEqual(await gatewayConnect('qwen', { kind: 'signin', harness: 'qwen', model: 'qwen3-coder' }), {});

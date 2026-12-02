@@ -109,9 +109,10 @@ sandbox's model relay, which keeps the key on this machine.
 
 ## Cost
 
-A harness that reports no cost of its own is still counted: for a local spawn on a gateway model, the gateway counts
-the provider's own token figures, and the run books that, as it does for sandbox runs. Cost limits therefore hold on
-every harness.
+For a local spawn on a gateway model with its own tag, the gateway counts the provider's own token figures, and the
+run books that count, as it does for sandbox runs. This lets a cost limit count a harness that reports no cost of its
+own. It is wired but not used yet: no caller gives a spawn its own gateway tag, and a harness on its own sign-in that
+reports no cost (Cursor, for example) is not counted this way.
 
 ## What is not checked yet
 

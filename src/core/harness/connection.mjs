@@ -41,10 +41,16 @@ export function connectionFor(modelId, harness = defaultHarness()) {
   return { kind: 'signin', harness: h, model: id };
 }
 
+// Tests only: the gateway fronts to treat as switched on per harness, in place of the facts' (null: the facts).
+let testFronts = null;
+/** Tests only: simulate switched-on gateway fronts (`{ qwen: ['openai-chat'] }`), or null to read the facts again. */
+export function _setGatewayFrontsForTests(fronts) { testFronts = fronts || null; }
+
 /**
  * Whether `harness` can take `connection`, or why not: a sign-in belongs to its own harness; an endpoint needs an API
- * the harness was verified on (through the gateway: one the gateway serves; directly: the provider's own; by routing:
- * Anthropic Messages). The routed-model refusal of the run-start gate reads this.
+ * the harness was checked on: through the gateway, a front its facts' `endpoint.gateway` lists (a live run passed);
+ * directly, the provider's own API in `endpoint.verified`; by routing, Anthropic Messages. runStep and the routed-model
+ * refusal of the run-start gate read this.
  * @returns {string|null}
  */
 export function connectionRefusal(connection, harness) {
@@ -54,7 +60,9 @@ export function connectionRefusal(connection, harness) {
   const m = connection.model ? `model "${connection.model}"` : 'the model';
   if (connection.via === 'routing') return verified.includes('anthropic-messages') ? null : `${m} is routed to a custom endpoint for Claude Code and cannot run on ${h}`;
   if (connection.via === 'direct') return verified.includes(connection.api) ? null : `${m} is on its own ${connection.api} endpoint, which ${h} does not reach`;
-  const fronts = factsOf(h)?.endpoint?.gateway || [];
+  // `unchecked`: the endpoint probe's own run (tools/harness-endpoint-probe.mjs), the live check a front needs first.
+  if (connection.unchecked === true) return null;
+  const fronts = (testFronts ? testFronts[h] : factsOf(h)?.endpoint?.gateway) || [];
   return GATEWAY_FRONTS.some((api) => fronts.includes(api)) ? null : `${m} runs through worca's model bridge, which ${h} cannot use yet`;
 }
 

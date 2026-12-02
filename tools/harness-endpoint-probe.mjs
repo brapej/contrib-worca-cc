@@ -48,7 +48,7 @@ export async function probeEndpoint({ harness, model, bin, yes = false } = {}) {
     // Read-only where the harness holds it; the others run in a throwaway folder, told to use no tool.
     const level = readOnlyHolds(harness, getEngine) ? 'read' : 'write';
     const request = withRequest(textCallRequest({ harness, cwd, prompt: PROMPT, model, ...(bin ? { bin } : {}), level }),
-      { workspace: { git: false }, model: { connection }, billing: { runId: tag } });
+      { workspace: { git: false }, model: { connection: { ...connection, unchecked: true } }, billing: { runId: tag } });
     const r = await runStep(request);
     text = String(r?.text ?? r?.result ?? '');
   } catch (err) { error = String(err?.message || err); } finally { rmSync(cwd, { recursive: true, force: true }); }
