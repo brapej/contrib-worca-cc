@@ -69,6 +69,7 @@ import {
   assertModelUpstream, upstreamEnvConflict, modelEnvRef, codexUpstreamProblem,
   UPSTREAM_PROVIDERS, COPILOT_ACCOUNT_TYPES, DEFAULT_PROVIDER_CONCURRENCY, MAX_PROVIDER_CONCURRENCY,
   isUpstreamBaseUrl, REASONING_EFFORT_LEVELS, OPENROUTER_SORTS, isReadableModelEnvKey, maskModelEnvValue, HELPER_HARNESSES } from './model-env.mjs';
+import { defaultHarness } from '../shared/harness/index.mjs';
 import { isVaultRef } from './secrets/refs.mjs';
 import { refsDropped, resolveSettingsSecretSync, settingsSecretField, settingsSecretRefs, settingsSecretSlots } from './secrets/settings-resolver.mjs';
 import { MODEL_ROLES } from '../shared/model-roles.mjs';
@@ -2181,7 +2182,7 @@ export async function setHelperHarness(input) {
   const problem = helperHarnessProblem(input);
   if (problem) throw Object.assign(new Error(problem), { status: 400 });
   const settings = readSettings();
-  if (input === null || input === '' || input === undefined || input === 'claude') delete settings.helperHarness;
+  if (input === null || input === '' || input === undefined || input === defaultHarness()) delete settings.helperHarness;
   else settings.helperHarness = input;
   await persistSettings(settings);
   return { helperHarness: helperHarness() };
