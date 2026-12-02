@@ -41,7 +41,8 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
   plugin rule, Models choices, docs/harness-contract.md, tools/harness-endpoint-probe.mjs), 10, 12's helper setting.
 - runStep refuses a connection whose gateway front no live run passed (connectionRefusal); every front but Claude
   Code's is off. No caller sets `model.connection` or `connection.tag` yet.
-- Left: 5c, the rest of 5d, 5e, 5f, the rest of 6, 11, 12.
+- 5c: chat turns build one request (ask/chat-request.mjs chatRequest) and run it through runStep.
+- Left: the rest of 5d, 5e, 5f, the rest of 6, 11, 12.
 
 ### Step 0a. Close the F17 fix
 

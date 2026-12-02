@@ -11,7 +11,7 @@
  "src/core/ask/spawn.mjs": 2,
  "src/core/ask/suggest.mjs": 3,
  "src/core/ask/tools.mjs": 2,
- "src/core/ask/turn.mjs": 3,
+ "src/core/ask/turn.mjs": 1,
  "src/core/auto/classify.mjs": 1,
  "src/core/auto/model.mjs": 1,
  "src/core/bridge/errors.mjs": 1,
