@@ -36,7 +36,7 @@ const CALLS = pinnedCalls();
 
 test('the snapshot net pins enough calls to judge the shim', () => {
   assert.ok(CALLS.length >= 60, `${CALLS.length} pinned calls through runClaude`);
-  assert.equal(LEGACY_OPTION_KEYS.length, 62);
+  assert.equal(LEGACY_OPTION_KEYS.length, 63);
   assert.equal(ADAPTER_OPTION_KEYS.length, 58);
 });
 

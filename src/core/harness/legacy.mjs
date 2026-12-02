@@ -9,7 +9,8 @@ import { makeRequest } from './request.mjs';
 import { accessFromLegacy, legacyFromAccess } from './access.mjs';
 import { rulesFromClaude, claudeRulesFrom } from './rules.mjs';
 
-/** Every option runClaude reads: the 61 it destructures, plus `mock` (read off the options by mockEnabled). */
+/** Every option runClaude reads: the 61 it destructures, `mock` (read off the options by mockEnabled), and
+ *  `coldRedispatch`, which only the session host reads (F20: no builder set it, so it never arrived). */
 export const LEGACY_OPTION_KEYS = Object.freeze([
   'cwd', 'systemPrompt', 'systemPromptMode', 'prompt', 'allowedTools', 'permissionMode', 'model', 'cliDefault', 'effort', 'onEvent',
   'signal', 'mcpConfigPath', 'mcpServerGrants', 'permissionRules', 'envScrub', 'envAllowlist', 'modelEnv', 'spawnEnv', 'redactValues',
@@ -18,7 +19,7 @@ export const LEGACY_OPTION_KEYS = Object.freeze([
   'appendSubagentSystemPrompt', 'addDirs', 'writableDirs', 'sandbox', 'askLockdown', 'images', 'agents', 'forwardSubagentText',
   'agentsViaFile', 'mainThreadGuard', 'rawEvents', 'pluginDirs', 'extraSettings', 'readGuard', 'writeGuard', 'noSessionPersistence',
   'memoryLoadLog', 'argvInlineLimit', 'mcpjsonProjectDir', 'noGit', 'asAgent', 'execEnv', 'engine', 'billTo', 'spawnKind', 'runId',
-  'threadId', 'serverAliasSeed', 'bin', 'mock',
+  'threadId', 'serverAliasSeed', 'bin', 'mock', 'coldRedispatch',
 ]);
 const KNOWN = new Set(LEGACY_OPTION_KEYS);
 
@@ -26,7 +27,7 @@ const KNOWN = new Set(LEGACY_OPTION_KEYS);
 export const unknownOptionKeys = (o) => Object.keys(o || {}).filter((k) => !KNOWN.has(k));
 
 /** The keys the adapter's `run` gets, in the order runClaude handed them (every key, set or not). */
-export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir'].includes(k)));
+export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch'].includes(k)));
 
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 /** An object of the given entries without the undefined ones, or undefined when none is left. */
@@ -71,7 +72,7 @@ export function requestFromLegacy(o = {}, { readMcp = true } = {}) {
     access,
     rules: r.rules,
     model: some({ id: o.model, harnessDefault: o.cliDefault, effort: o.effort, env: o.modelEnv }),
-    session: some({ resume: o.resumeSessionId, persist: o.noSessionPersistence === undefined ? undefined : !o.noSessionPersistence }),
+    session: some({ resume: o.resumeSessionId, persist: o.noSessionPersistence === undefined ? undefined : !o.noSessionPersistence, cold: o.coldRedispatch }),
     limits: some({ turns: o.maxTurns, spendUsd: o.maxBudgetUsd }),
     delegation: some({ agents: o.agents, sharedInstructions: o.appendSubagentSystemPrompt }),
     context: some({ skills: o.pluginDirs, memoryLoads: o.memoryLoadLog }),
@@ -114,7 +115,7 @@ export function legacyFromRequest(request = {}) {
     allowedTools: tl.allowed, tools: tl.offered, disallowedTools: tl.withheld,
     permissionRules: claudeRulesFrom(request.rules, c.permissionRules),
     model: m.id, cliDefault: m.harnessDefault, effort: m.effort, modelEnv: m.env,
-    resumeSessionId: s.resume, noSessionPersistence: s.persist === undefined ? undefined : !s.persist,
+    resumeSessionId: s.resume, noSessionPersistence: s.persist === undefined ? undefined : !s.persist, coldRedispatch: s.cold,
     maxTurns: l.turns, maxBudgetUsd: l.spendUsd,
     agents: d.agents, appendSubagentSystemPrompt: d.sharedInstructions,
     pluginDirs: cx.skills, memoryLoadLog: cx.memoryLoads,

@@ -49,6 +49,7 @@ export const REQUEST_FIELDS = Object.freeze({
   session: Object.freeze({
     resume: F('string', 'drop', 'a stored session id to continue'),
     persist: F('boolean', 'drop', 'false: the harness keeps no transcript of the call'),
+    cold: F('boolean', 'drop', 'a cold re-dispatch: the step starts over after its conversation was lost (the session host reads it)'),
   }),
   limits: Object.freeze({
     turns: F('number', 'drop', 'the most agent turns'),
@@ -152,6 +153,11 @@ export function withRequest(request, patch = {}) {
     } else next[k] = v;
   }
   return makeRequest(next);
+}
+
+/** Whether `x` is a step request (frozen, every key a request field) rather than runClaude's older options. */
+export function isStepRequest(x) {
+  return !!x && typeof x === 'object' && Object.isFrozen(x) && Object.keys(x).every((k) => Object.hasOwn(REQUEST_FIELDS, k));
 }
 
 /** The harness a request runs on (`claude` when it names none). */

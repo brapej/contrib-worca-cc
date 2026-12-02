@@ -71,7 +71,7 @@ test('M-4 — a managed --plugin-dir refusal inside a host drops the skills and 
   assert.deepEqual(impl.map((s) => Boolean(s.pluginDirs?.length)), [true, false], 'the retry went out without --plugin-dir');
 });
 
-test('the seam: with ctx.sessionHost the executor hands its runOpts to the host and never calls runClaude', async () => {
+test('the seam: with ctx.sessionHost the executor hands its step request to the host and never calls runClaude', async () => {
   let called = null; execT.runClaude = () => { throw new Error('runClaude must not run'); };
   try {
     // The step writes its outputs, as a real member does: the executor refuses a step that publishes nothing (#1058 E8).
@@ -84,14 +84,14 @@ test('the seam: with ctx.sessionHost the executor hands its runOpts to the host 
     assert.equal(out.summary, 'R');
     assert.equal(called.member.executionId, ctx.executionId);
     assert.match(called.member.label, / · cycle \d+$/);
-    assert.equal(typeof called.opts.prompt, 'string');
+    assert.equal(typeof called.opts.task.prompt, 'string', 'a step request (harness/request.mjs)');
     // v2 — memberInfo(full): every field, C26 reads model and effort (null when the node pins none).
     assert.deepEqual(called.member, { nodeId: 'n_planner', executionId: 'x:n_planner:1', ordinal: 1, label: 'Plan · cycle 1', model: null, effort: null, fanOut: true });
     const base = await agentCtx('implementer');
     const pinned = cur = { ...base, node: { ...base.node, fanOut: false }, ordinal: 2, claudeOpts: { mock: true, model: 'claude-sonnet-4-6', effort: 'high' }, sessionHost: host, sessionMode: 'subagents' };
     await runAgentExecution(pinned);
     assert.deepEqual([called.member.ordinal, called.member.label, called.member.model, called.member.effort, called.member.fanOut], [2, 'Implementation · cycle 2', 'claude-sonnet-4-6', 'high', false]);
-    assert.equal(called.opts.model, 'claude-sonnet-4-6', 'the runOpts reach the host unchanged');
+    assert.equal(called.opts.model.id, 'claude-sonnet-4-6', 'the step reaches the host unchanged');
   } finally { execT.runClaude = null; }
 });
 

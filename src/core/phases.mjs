@@ -1134,7 +1134,8 @@ export function stepRequest(ctx, args) {
     access,
     rules: rules.rules,
     model: some({ id: o.model, harnessDefault: o.cliDefault, effort: o.effort, env: o.modelEnv }),
-    session: some({ resume: o.resumeSessionId }),
+    // F20: a cold re-dispatch (the conversation was lost) rides the request, where the session host reads it.
+    session: some({ resume: o.resumeSessionId, cold: ctx.coldRedispatch === true ? true : undefined }),
     delegation: some({ agents: o.agents, sharedInstructions: o.appendSubagentSystemPrompt }),
     context: some({ skills: o.pluginDirs, memoryLoads: o.memoryLoadLog }),
     isolation: some({ cleanEnv: o.envScrub, envAllow: o.envAllowlist, env: o.spawnEnv, runAs: o.asAgent === true ? 'agent' : o.asAgent, where: o.execEnv,
