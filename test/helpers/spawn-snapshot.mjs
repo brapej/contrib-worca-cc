@@ -7,8 +7,8 @@
 // Fixtures: test/fixtures/argv-snapshots/<harness>/<case>.json (the CLI's side) and
 // test/fixtures/option-snapshots/{caller,request,adapter}/<case>.json (the options on the way). Two switches regenerate
 // them, so a change to how callers build their calls can never also accept a change to what a CLI gets:
-//   UPDATE_ARGV_SNAPSHOTS=1    the CLI's side and the adapter's options (what must not change while callers move)
-//   UPDATE_CALLER_SNAPSHOTS=1  what a caller hands the runner and the request runStep gets (what moves)
+//   UPDATE_ARGV_SNAPSHOTS=1    the CLI's side (what must not change while callers and adapters move onto requests)
+//   UPDATE_CALLER_SNAPSHOTS=1  what a caller hands the runner, the request runStep gets, the adapter's options (what moves)
 // Review the diff: UPDATE_…=1 WORCA_HOME=$(mktemp -d) node --test test/harness-snapshot-*.test.mjs
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

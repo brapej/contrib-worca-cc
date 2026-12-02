@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { requestFromLegacy, legacyFromRequest, adapterOptions, mockOptions, unknownOptionKeys, LEGACY_OPTION_KEYS, ADAPTER_OPTION_KEYS } from '../src/core/harness/legacy.mjs';
 import { OPTION_DIR, plainOptions } from './helpers/spawn-snapshot.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
 
 const UNDEF = '<undefined>';
 /** A pinned option shape as runClaude reads it: a key that is present but undefined is the same as a missing one. */
@@ -52,8 +53,9 @@ test('adapterOptions(requestFromLegacy(o)) is what the adapter got, for every pi
   for (const { name, caller, adapter } of CALLS) {
     if (!adapter) continue;
     const request = requestFromLegacy(present(caller), { readMcp: false });
+    const reads = adapter.engine === 'mock' ? null : getEngine(adapter.engine).reads;
     const got = adapter.engine === 'mock' ? mockOptions(request)
-      : adapterOptions(request, { adapterName: adapter.engine, defaultBin: 'claude' });
+      : adapterOptions(request, { adapterName: adapter.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) });
     // Defaults the runner applies are this process's (cwd) and a no-op listener; the pins scrubbed the first.
     const want = adapter.opts;
     const norm = plain(got);
@@ -93,7 +95,8 @@ test('adapterOptions(request) is what the adapter got, for every pinned step req
     requests.forEach((r, i) => {
       const a = adapters[i];
       if (!a || a.engine === 'mock') return;
-      const got = plain(adapterOptions(makeRequest(r), { adapterName: a.engine, defaultBin: 'claude' }));
+      const reads = getEngine(a.engine).reads;
+      const got = plain(adapterOptions(makeRequest(r), { adapterName: a.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) }));
       if (r.workspace?.cwd === undefined) got.cwd = a.opts.cwd;
       assert.deepEqual(got, a.opts, `${f}#${i}`);
       n += 1;

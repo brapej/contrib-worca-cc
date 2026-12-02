@@ -107,5 +107,6 @@ export function assertCase({ harness, name, rec, tap, scrub, leaks = [] }) {
   assertFixture(join(ARGV_DIR, harness, `${name}.json`), cli, all);
   assertFixture(join(OPTION_DIR, 'caller', `${harness}-${name}.json`), tap.caller.map((o) => plainOptions(o, scrub)), all, { kind: 'caller' });
   assertFixture(join(OPTION_DIR, 'request', `${harness}-${name}.json`), tap.requests.map((r) => plainOptions(r, scrub)), all, { kind: 'caller' });
-  assertFixture(join(OPTION_DIR, 'adapter', `${harness}-${name}.json`), tap.adapter.map((a) => ({ engine: a.engine, opts: plainOptions(a.opts, scrub) })), all);
+  // The adapter's options change shape as each adapter moves onto the request: they regenerate with the caller side.
+  assertFixture(join(OPTION_DIR, 'adapter', `${harness}-${name}.json`), tap.adapter.map((a) => ({ engine: a.engine, opts: plainOptions(a.opts, scrub) })), all, { kind: 'caller' });
 }

@@ -89,7 +89,8 @@ export async function runStep(request) {
   }
   // The harness's own preparation before a real spawn (Claude Code: the cwd's committed `.mcp.json` approvals).
   const extraSettings = typeof engine.prepare === 'function' ? await engine.prepare(request) : undefined;
-  const opts = adapterOptions(request, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings });
+  // Only the fields this adapter reads reach it (its registry entry's `reads`; Claude Code reads them all).
+  const opts = adapterOptions(request, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   return engine.run(opts);
 }
