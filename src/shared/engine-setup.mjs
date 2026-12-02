@@ -5,6 +5,7 @@
 // browser as-is under /src/shared.
 
 /** The page that tells every engine's setup. */
+import { HARNESS_FACTS } from './harness/index.mjs';
 export const MODELS_DOCS = 'https://github.com/worca-org/worca/blob/dev/docs/models.md';
 
 /**
@@ -18,7 +19,7 @@ export const MODELS_DOCS = 'https://github.com/worca-org/worca/blob/dev/docs/mod
  */
 export const ENGINE_SETUP = Object.freeze({
   claude: entry({
-    docsAnchor: 'claude-code', binVar: 'WORCA_CLAUDE_BIN',
+    docsAnchor: 'claude-code', binVar: HARNESS_FACTS.claude.cli.envVar,
     install: ['npm install -g @anthropic-ai/claude-code'],
     installNote: 'On native Windows the [native installer](https://docs.anthropic.com/en/docs/claude-code/setup) works too.',
     signIn: {
@@ -28,7 +29,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   codex: entry({
-    docsAnchor: 'codex', binVar: 'WORCA_CODEX_BIN',
+    docsAnchor: 'codex', binVar: HARNESS_FACTS.codex.cli.envVar,
     install: ['npm install -g @openai/codex'],
     installNote: 'The `codex` bundled with the ChatGPT desktop app works too. Chat needs `codex-cli` 0.162 or newer.',
     signIn: {
@@ -38,7 +39,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   copilot: entry({
-    docsAnchor: 'github-copilot-cli', binVar: 'WORCA_COPILOT_BIN',
+    docsAnchor: 'github-copilot-cli', binVar: HARNESS_FACTS.copilot.cli.envVar,
     install: ['npm install -g @github/copilot'],
     installNote: 'Chat needs 1.0.100 or newer (`copilot --version`), and a GitHub account with Copilot access (any plan, Free included).',
     signIn: {
@@ -51,7 +52,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   gemini: entry({
-    docsAnchor: 'gemini-cli-and-qwen-code', binVar: 'WORCA_GEMINI_BIN',
+    docsAnchor: 'gemini-cli-and-qwen-code', binVar: HARNESS_FACTS.gemini.cli.envVar,
     install: ['npm i -g @google/gemini-cli'],
     installNote: 'Chat needs Gemini CLI 0.65.0 or newer.',
     signIn: {
@@ -64,7 +65,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   goose: entry({
-    docsAnchor: 'goose', binVar: 'WORCA_GOOSE_BIN',
+    docsAnchor: 'goose', binVar: HARNESS_FACTS.goose.cli.envVar,
     install: ['brew install block-goose-cli'],
     installNote: 'conda-forge\'s `goose-cli` works too. Chat needs goose 1.56.0 or newer.',
     signIn: {
@@ -77,7 +78,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   opencode: entry({
-    docsAnchor: 'opencode', binVar: 'WORCA_OPENCODE_BIN',
+    docsAnchor: 'opencode', binVar: HARNESS_FACTS.opencode.cli.envVar,
     install: ['npm install -g @opencode/cli'],
     installNote: 'That is OpenCode 2.x; Homebrew\'s `opencode` formula works too, and 1.x is npm `opencode-ai`. Chat needs 2.3.2 or newer (1.x: 1.19.4).',
     signIn: {
@@ -89,7 +90,7 @@ export const ENGINE_SETUP = Object.freeze({
     },
   }),
   qwen: entry({
-    docsAnchor: 'gemini-cli-and-qwen-code', binVar: 'WORCA_QWEN_BIN',
+    docsAnchor: 'gemini-cli-and-qwen-code', binVar: HARNESS_FACTS.qwen.cli.envVar,
     install: ['npm i -g @qwen-code/qwen-code'],
     installNote: 'Chat needs Qwen Code 0.26.1 or newer.',
     signIn: {

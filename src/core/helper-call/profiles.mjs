@@ -1,6 +1,6 @@
 // Per-harness profiles of the helper call: offered engines, capabilities, runner options, words
 // (plans/requirements-9c-design.md D4, D6, D11, D12, D13, D15, D16, D18). Pure: no spawn, no fs.
-import { ENGINES, engineLabel } from '../../shared/engine-switch.mjs';
+import { ENGINES, engineLabel, HARNESS_FACTS } from '../../shared/engine-switch.mjs';
 import { ASK_ENGINES } from '../model-env.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { REPO_LOOK_TOOLS } from '../auto/classify.mjs';
@@ -18,10 +18,10 @@ export function capabilities(engine) {
   const known = Object.hasOwn(ENGINES, e);
   return {
     repo: known && ENGINES[e].helpers === true,
-    files: e === 'claude',
-    keepsCopy: ['copilot', 'gemini', 'goose', 'qwen'].includes(e),
+    files: known && HARNESS_FACTS[e].helperCalls.files === true,
+    keepsCopy: known && HARNESS_FACTS[e].helperCalls.keepsCopy === true,
     reportsCost: known && ENGINES[e].cost === true,
-    deletesSession: e === 'codex',
+    deletesSession: known && HARNESS_FACTS[e].helperCalls.deletesSession === true,
   };
 }
 

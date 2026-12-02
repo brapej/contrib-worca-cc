@@ -4,10 +4,10 @@
 import { CODEX_PRICES, CODEX_DEFAULT_MODEL } from './list-prices.mjs';
 import { modelFacts } from './model-tiers.mjs';
 import { MODEL_ROLES, ROLE_LABELS } from '../shared/model-roles.mjs';
-import { engineLabel } from '../shared/engine-switch.mjs';
+import { engineLabel, HARNESS_FACTS } from '../shared/engine-switch.mjs';
 
 /** The harnesses whose empty roles resolve to a Worca default; every other harness picks its own model. */
-export const ROLE_DEFAULT_HARNESSES = Object.freeze(['claude', 'codex']);
+export const ROLE_DEFAULT_HARNESSES = Object.freeze(Object.keys(HARNESS_FACTS).filter((n) => HARNESS_FACTS[n].roleDefaults));
 
 /** Claude Code's defaults: no effort (the step's own effort or the CLI's default effort applies). */
 export const CLAUDE_ROLE_DEFAULTS = Object.freeze({

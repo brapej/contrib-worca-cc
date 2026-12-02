@@ -47,6 +47,7 @@
 //   worca's MCP child gets the real HOME back. Provider keys then come from the env or the keyring, not ~/.config/goose.
 // - A provider that is itself an agent CLI (claude-acp, codex-acp, cursor-agent, gemini-cli, …) runs that CLI's own
 //   tools, out of goose's reach: a chat never runs on one.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { GOOSE_CLI, GOOSE_MIN_VERSION, GOOSE_CLI_FLAGS, GOOSE_UPDATE } from './cli-specs.mjs';
@@ -73,7 +74,7 @@ export const gooseDefaultBin = () => process.env.WORCA_GOOSE_BIN || 'goose';
 export const GOOSE_SESSION_PREFIX = 'goose:';
 /** The context files goose reads from its cwd up to the repository root by default, combined (`CONTEXT_FILE_NAMES`;
  *  github.com/aaif-goose/goose › documentation/docs/guides/context-engineering/using-goosehints.md). */
-export const GOOSE_INSTRUCTION_FILES = Object.freeze(['AGENTS.md', '.goosehints']);
+export const GOOSE_INSTRUCTION_FILES = HARNESS_FACTS.goose.instructionFiles;
 const SESSION_NAME_RE = /^worca-[A-Za-z0-9-]+$/;
 
 /** The goose session name in a stored session id, or null when the id is not one worca gave goose. */

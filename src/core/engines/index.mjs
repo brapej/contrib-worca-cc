@@ -4,6 +4,7 @@
 // opts.mock) resolves every known engine to the offline mock. An adapter is
 // {name, capabilities, run, classifyError[, preflight, unenforcedRules, partialRules,
 // ruleReach, ruleKind, unattachableMcp, chat]}: see the codex, copilot, cursor, gemini, goose, opencode and qwen entries below.
+import { harnessNames } from '../../shared/harness/index.mjs';
 import { runClaudeAdapter, claudeCapabilities, claudePrepare } from './claude.mjs';
 import { runMock } from './mock.mjs';
 import { normalizingOnEvent } from './claude-events.mjs';
@@ -97,6 +98,15 @@ const ENGINES = new Map([
   ['qwen', qwenAdapter],
   ['mock', mockAdapter],
 ]);
+
+// The registry and the harness facts (src/shared/harness) name the same harnesses in the same order: a harness added to
+// one and not the other stops worca at load, not at the first run on it.
+{
+  const registered = [...ENGINES.keys()].filter((n) => n !== 'mock');
+  if (registered.join(',') !== harnessNames.join(',')) {
+    throw new Error(`engines/index.mjs: the adapters (${registered.join(', ')}) and the harness facts (${harnessNames.join(', ')}) differ`);
+  }
+}
 
 /**
  * @param {string} [name]  engine name; blank means 'claude'
