@@ -1,0 +1,43 @@
+{
+  "calls": [
+    {
+      "url": "http://upstream.invalid/v1/chat/completions",
+      "body": {
+        "model": "up-chat",
+        "messages": [
+          {
+            "role": "system",
+            "content": "S"
+          },
+          {
+            "role": "user",
+            "content": "ping"
+          }
+        ],
+        "max_tokens": 100
+      }
+    }
+  ],
+  "status": 200,
+  "json": {
+    "id": "msg_bridge_<ID>",
+    "type": "message",
+    "role": "assistant",
+    "model": "g-chat",
+    "content": [
+      {
+        "type": "text",
+        "text": "PONG"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 5,
+      "output_tokens": 1,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0
+    }
+  },
+  "written": ""
+}
