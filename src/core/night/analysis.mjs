@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { writeFilesMcpConfig } from '../engines/codex-files-mcp.mjs';
 import { redactAskText } from '../ask/redact.mjs';
+import { readsOwnFiles, takesRoutingEnv } from '../harness/presets.mjs';
 
 export const NIGHT_DECIDER_SYSTEM_PROMPT = `You are worca's nightDecider. The developer is away and a run is waiting on a question they would normally answer.
 Decide as THEY would. Their stated preferences (the "Worca memory" rules below) outrank everything else.
@@ -137,11 +138,14 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
     throw Object.assign(new Error('aborted'), { name: 'AbortError', notStarted: true, costUsd: 0, priced: false, usage: {}, turnUsage: zeroTurnUsage(), turnModel: null, peakContextTokens: 0 });
   }
   // Never 'cursor': its helper jobs run on Claude (model-env.mjs helperEngineFor).
-  const onClaude = !engine || engine === 'claude';
+  // The default harness reads with its own tools; another through worca's file server, read-only; routing env only where
+  // the harness was checked on Anthropic Messages (harness/presets.mjs, from the facts).
+  const ownFiles = readsOwnFiles(engine);
+  const routed = takesRoutingEnv(engine);
   // On Codex: a read-only spawn with its shell off, reading the checkout and the plan folders through worca's
   // file tools under the same deny rules (NIGHT_DENY_RULES); maxTurns caps its tool calls (codex.mjs).
-  const roots = onClaude ? [] : [...new Set([cwd, ...(planPaths || []).map((p) => dirname(p))].filter(Boolean))];
-  const mcpConfigPath = onClaude ? null : writeFilesMcpConfig({ dir: join(worcaHome(), 'tmp', 'night'), roots, name: 'night' });
+  const roots = ownFiles ? [] : [...new Set([cwd, ...(planPaths || []).map((p) => dirname(p))].filter(Boolean))];
+  const mcpConfigPath = ownFiles ? null : writeFilesMcpConfig({ dir: join(worcaHome(), 'tmp', 'night'), roots, name: 'night' });
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   if (signal?.aborted) ctrl.abort(); else signal?.addEventListener?.('abort', onAbort, { once: true });
@@ -175,7 +179,7 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
     if (e.type !== 'result') return;
     const u = e.usage;
     // Codex streams no per-message usage: its one turn's prompt is the fullest the context got.
-    if (!onClaude && u) peakContextTokens = Math.max(peakContextTokens, (Number(u.input_tokens) || 0) + (Number(u.cache_read_input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0));
+    if (!ownFiles && u) peakContextTokens = Math.max(peakContextTokens, (Number(u.input_tokens) || 0) + (Number(u.cache_read_input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0));
     if (u) { usage.input_tokens += Number(u.input_tokens) || 0; usage.output_tokens += Number(u.output_tokens) || 0; }
     if (e.costUsd == null) return;
     // A bridged model: what the upstream said the call cost wins over the CLI's figure (the same
@@ -192,8 +196,8 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
       // `model` / `effort` = the RESOLVED decider pair (night/decider-model.mjs): env and cost follow it.
       // `bridgeTag` names this call to worca's model bridge, so a bridged model's upstream-reported cost
       // can be read back below (the CLI prices an id it does not know at $0). No-op for other models.
-      model, modelEnv: onClaude ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined, effort,
-      ...(onClaude ? {} : { engine, sandbox: 'read-only', mcpConfigPath }),
+      model, modelEnv: routed ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined, effort,
+      ...(ownFiles ? {} : { engine, sandbox: 'read-only', mcpConfigPath }),
       // The prompt carries agent-written question text, so the spawn is sandboxed like Ask Worca's:
       // no MCP servers, user hooks/plugins or slash commands, no edit mode, secret paths denied.
       permissionMode: 'dontAsk', strictMcpConfig: true, settingSources: ['project'], disableSlashCommands: true,

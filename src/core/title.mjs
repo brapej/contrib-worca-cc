@@ -9,6 +9,7 @@ import { withRecoveryRetry } from './recovery-backoff.mjs';
 import { bridgeCostFor, forgetBridgeTag } from './bridge/telemetry.mjs';
 import { findBridgedEntry, providerReadiness } from './bridge/registry.mjs';
 import { asData } from './requirements/round.mjs';
+import { defaultHarness } from '../shared/harness/index.mjs';
 
 const CLI_DEFAULT_LABEL = 'the CLI default model';
 
@@ -149,7 +150,8 @@ export function isRefusalTitle(t) {
 export async function generateTitle(prompt, opts = {}, deps) {
   const text = String(prompt || '').trim();
   if (!text) return '';
-  const engine = typeof opts.engine === 'string' && opts.engine && opts.engine !== 'claude' ? opts.engine : null;
+  // Another harness than the default one titles on its own model, locked down (auxTextCall); the default harness on the catalog's.
+  const engine = typeof opts.engine === 'string' && opts.engine && opts.engine !== defaultHarness() ? opts.engine : null;
   const report = (m, error) => {
     if (typeof opts.onError !== 'function') return;
     try { opts.onError({ model: m || (engine ? `${engine}'s default model` : null), error }); } catch { /* a logging sink must never fail the caller */ }

@@ -5,7 +5,7 @@
 // Booked on the run that created the PR (sub_agents), like the PR description.
 import { randomUUID } from 'node:crypto';
 import { runClaude } from './claude-runner.mjs';
-import { textCallOptions } from './harness/presets.mjs';
+import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -95,7 +95,7 @@ const refusalWarned = new Set();
 export async function triagePrComment({ body, author, projectKey = null, engine = 'claude', pipelineId = null, cwd = scratchDir(), signal,
   runClaudeImpl = _runClaude, pickModel = modelForJob } = {}) {
   const helper = helperEngineFor(engine, helperHarness());
-  const onClaude = helper === 'claude';
+  const routed = takesRoutingEnv(helper);
   const pick = await pickModel('prTriage', { engine: helper, scope: projectKey ? { projectKey } : null });
   if (pick.refusal) {
     const k = projectKey || '';
@@ -117,7 +117,7 @@ export async function triagePrComment({ body, author, projectKey = null, engine 
     // ~/.claude hooks, plugins or output style either, which change how the model answers.
     ({ text } = await runClaudeImpl({
       ...textCallOptions({ harness: helper, cwd, systemPrompt: TRIAGE_SYSTEM_PROMPT, prompt: buildTriagePrompt({ body, author }),
-        model: model || undefined, modelEnv: onClaude ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+        model: model || undefined, modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
         kind: 'aux', projectSettingsOnly: true }),
       signal: ctrl.signal,
       onEvent: normalizingOnEvent((e) => {

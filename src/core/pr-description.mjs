@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { runClaude } from './claude-runner.mjs';
-import { textCallOptions } from './harness/presets.mjs';
+import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { resolveJobModel, modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -143,7 +143,7 @@ export async function generatePrDescription(key, id, {
   if (!row) throw new Error('pipeline not found');
   const dir = await runDirForRow(row);
   const engine = helperEngineFor(runEngineOfRow(row), helperHarness());   // a Cursor run's: the helper harness
-  const onClaude = engine === 'claude';
+  const routed = takesRoutingEnv(engine);
 
   // The PR description job (model-jobs.mjs `prDescription`): an explicit pick, the slot (project > user), the Quick
   // role (the project's team roles too; none for a workspace run), Worca's Quick default. Never the run's own model.
@@ -172,7 +172,7 @@ export async function generatePrDescription(key, id, {
   // read-only sandbox and a scrubbed env, where a shell can still READ files, so the draft is reviewed before use.
   const { text } = await runClaudeImpl({
     ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: prDescriptionSystemPrompt(forge), prompt, model: model || undefined,
-      modelEnv: onClaude ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+      modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
       kind: 'aux' }),                 // credential broker: a short-lived token (broker-client.mjs)
     signal,
     onEvent: normalizingOnEvent((e) => {

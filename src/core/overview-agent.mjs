@@ -6,7 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runClaude } from './claude-runner.mjs';
-import { textCallOptions } from './harness/presets.mjs';
+import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -90,7 +90,7 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   if (!row) throw new Error('pipeline not found');
   const dir = await runDirForRow(row);
   const engine = helperEngineFor(runEngineOfRow(row), helperHarness());   // a Cursor run's overview: the helper harness
-  const onClaude = engine === 'claude';
+  const routed = takesRoutingEnv(engine);
   if (!force) {
     try { return JSON.parse(await readFile(join(dir, OVERVIEW_FILE), 'utf8')); } catch { /* none cached */ }
   }
@@ -114,7 +114,7 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   // them a CLI's default tool set under acceptEdits could act on the prompt's text.
   const { text } = await runClaudeImpl({
     ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: OVERVIEW_SYSTEM_PROMPT, prompt, model: runModel, effort: pick.effort ?? AUX_EFFORT,
-      modelEnv: onClaude ? resolveModelEnv(runModel) : undefined }),
+      modelEnv: routed ? resolveModelEnv(runModel) : undefined }),
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;
