@@ -679,12 +679,10 @@ export async function runCopilotProcess({
   if (typeof runSpawnEnv?.PWTEST_SOCKETS_DIR === 'string') env.PWTEST_SOCKETS_DIR = runSpawnEnv.PWTEST_SOCKETS_DIR;   // Playwright's short socket folder
   if (typeof runSpawnEnv?.GIT_CEILING_DIRECTORIES === 'string') env.GIT_CEILING_DIRECTORIES = runSpawnEnv.GIT_CEILING_DIRECTORIES;
   env.COPILOT_AUTO_UPDATE = 'false';
-  // A connection through worca's gateway (gateway-connect.mjs): BYOK offline mode at the gateway. A sandbox has its own
-  // model relay, which a gateway connection does not ride yet.
-  if (connectEnv) {
-    if (remote) throw Object.assign(new Error('copilot: a model reached through worca\'s gateway does not run in a sandbox yet; pick Local.'), { errorClass: 'config' });
-    Object.assign(env, connectEnv);
-  }
+  // A connection through worca's gateway (gateway-connect.mjs): BYOK offline mode at the gateway. In a sandbox the model
+  // relay calls the gateway from here in its place (exec-env/relay-route.mjs), and the sandbox gets only the relay.
+  const gateway = connectEnv ? { baseUrl: connectEnv.COPILOT_PROVIDER_BASE_URL, apiKey: connectEnv.COPILOT_PROVIDER_API_KEY } : null;
+  if (connectEnv && !remote) Object.assign(env, connectEnv);
   // Either would widen the allow list buildCopilotArgs sets (see the notes at the top).
   delete env.COPILOT_ALLOW_ALL;
   delete env.COPILOT_ASSISTED_APPROVAL;
@@ -694,7 +692,7 @@ export async function runCopilotProcess({
   let relayRoute = null;
   if (remote) {
     try {
-      relayRoute = remote.openEngineRoute('copilot', { spawnEnv: { ...env, ...cleanRunEnv(runSpawnEnv) }, model: copilotWireModel(String(model)) });
+      relayRoute = remote.openEngineRoute('copilot', { spawnEnv: { ...env, ...cleanRunEnv(runSpawnEnv) }, model: copilotWireModel(String(model)), ...(gateway ? { gateway } : {}) });
       childEnv = remote.envFor(env, { engine: 'copilot', keep: Object.keys(refEnv), route: relayRoute });
       await remote.ensureCli(exe);
     } catch (err) { if (relayRoute) remote.closeModelRoute(relayRoute.id); throw redacted(err); }

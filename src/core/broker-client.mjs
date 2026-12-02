@@ -10,6 +10,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { recordSecretFile } from './secret-files.mjs';
+import { gatewayOn } from './engines/gateway-connect.mjs';
 
 /** This server process's identity towards the broker: tokens issued under an older one are revoked at boot. */
 export const BOOT_ID = `srv-${randomUUID()}`;
@@ -32,9 +33,10 @@ export function brokerEngineRefusal(engine, env = process.env) {
 /**
  * The broker's refusal of a model's connection on `harness` (the harness contract C4): a harness's own sign-in is one
  * the broker can neither bill nor revoke (brokerEngineRefusal); an endpoint through worca's gateway is metered by worca,
- * on a harness the gateway reaches (facts endpoint.verified). Today only Claude Code's: the answer is the engine's.
+ * on a harness whose facts switch its gateway front on (engines/gateway-connect.mjs gatewayOn; the token is minted per
+ * spawn, harness/broker-route.mjs). Today none is switched on: the answer is the engine's.
  */
-export function brokerConnectionRefusal(connection, harness, env = process.env, { gatewayReaches = () => false } = {}) {
+export function brokerConnectionRefusal(connection, harness, env = process.env, { gatewayReaches = gatewayOn } = {}) {
   if (connection?.kind === 'endpoint' && connection.via === 'gateway' && gatewayReaches(harness)) return null;
   return brokerEngineRefusal(harness, env);
 }

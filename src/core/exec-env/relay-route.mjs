@@ -134,6 +134,22 @@ function checkBase(raw, what) {
   return url.pathname === '/' ? url.origin : url.href.replace(/\/+$/, '');
 }
 
+/** Copilot on a model reached through worca's gateway (engines/gateway-connect.mjs, the harness contract C4): the relay
+ *  calls the gateway's Anthropic front from this machine with the gateway's key (or the spawn's broker token), so a
+ *  loopback gateway works; the sandbox gets the relay URL and a dummy key, in the BYOK offline mode copilotRoute uses.
+ *  `gateway`: `{ baseUrl, apiKey }` from the spawn's connection. */
+function copilotGatewayRoute({ gateway, label }) {
+  const upstream = checkBase(gateway.baseUrl, "worca's gateway address");
+  const key = String(gateway.apiKey || '');
+  return {
+    engine: 'copilot', upstream, origin: new URL(upstream).origin, protocol: 'anthropic',
+    call: `the /v1/messages call copilot makes through worca's gateway in ${withArticle(label)}`,
+    allow: [['POST', '/v1/messages']], authHeaders: () => (key ? { 'x-api-key': key } : {}), extraHeaders: {}, forwardHeaders: [],
+    secrets: [key].filter(Boolean),
+    spawn: (baseUrl) => ({ env: { COPILOT_OFFLINE: 'true', COPILOT_PROVIDER_BASE_URL: baseUrl, COPILOT_PROVIDER_API_KEY: RELAY_DUMMY, COPILOT_PROVIDER_TYPE: 'anthropic' } }),
+  };
+}
+
 /** `-c` overrides that make codex call the relay as a custom Responses provider with a dummy key and no WebSocket
  *  (OPENAI_BASE_URL is ignored by codex 0.163), plus the switches that stop its side traffic (curated plugins, apps,
  *  remote plugins, the updater, analytics): with them codex makes no call but the model's. */
@@ -284,12 +300,12 @@ export const CURSOR_CLI_CONFIG = `${JSON.stringify({ network: { useHttp1ForAgent
  * with a dummy credential. Refuses (errorClass 'config') what a relay cannot carry or the server cannot sign.
  * `endpoint` (codex): codexEndpointSpawn's endpoint for the model; `cache`: the env's token and host cache.
  */
-export function engineModelRoute({ engine, serverEnv = {}, spawnEnv = {}, model = null, endpoint = null, label, upstreams = null,
+export function engineModelRoute({ engine, serverEnv = {}, spawnEnv = {}, model = null, endpoint = null, gateway = null, label, upstreams = null,
   fetchImpl = globalThis.fetch, now = Date.now, cache = new Map() }) {
   // By the upstream its sandbox row names (policy.mjs ENGINE_SANDBOX relay), never by engine name.
   const upstream = Object.hasOwn(ENGINE_SANDBOX, engine) ? ENGINE_SANDBOX[engine].relay?.upstream : null;
   if (upstream === 'openai') return codexRoute({ serverEnv, endpoint, upstreams, label });
-  if (upstream === 'copilot') return copilotRoute({ serverEnv, spawnEnv, model, upstreams, fetchImpl, cache, label });
+  if (upstream === 'copilot') return gateway ? copilotGatewayRoute({ gateway, label }) : copilotRoute({ serverEnv, spawnEnv, model, upstreams, fetchImpl, cache, label });
   if (upstream === 'cursor') return cursorRoute({ serverEnv, upstreams, fetchImpl, now, cache, label });
   throw refuse(`the ${engine} engine has no model route`);
 }

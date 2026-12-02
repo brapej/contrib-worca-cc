@@ -373,8 +373,8 @@ export class RemoteExecEnv {
    *  go and how worca signs them (the server's key, a token worca derives from it, or a codex endpoint model's own key).
    *  The sandbox gets only the relay URL and a dummy credential: `env`, and for codex the `-c` overrides in `args`.
    *  Throws the route's refusals (errorClass 'config'). */
-  openEngineRoute(engine, { spawnEnv = {}, model = null, endpoint = null } = {}) {
-    const route = engineModelRoute({ engine, serverEnv: this.env, spawnEnv, model, endpoint, label: this.label, upstreams: this.relayUpstreams, cache: this._authCache });
+  openEngineRoute(engine, { spawnEnv = {}, model = null, endpoint = null, gateway = null } = {}) {
+    const route = engineModelRoute({ engine, serverEnv: this.env, spawnEnv, model, endpoint, gateway, label: this.label, upstreams: this.relayUpstreams, cache: this._authCache });
     const meter = createRouteMeter();
     route.meter = meter.reply;
     const { id, baseUrl } = this.relay.addRoute(route);

@@ -834,7 +834,7 @@ export async function runCodexProcess({
   // A model on its own OpenAI-compatible endpoint (codex-endpoint.mjs): codex connects to it directly; in a sandbox the
   // relay does, from this machine. Throws (auth class) before any spawn when the endpoint has no usable key.
   // `connected` (a step request's connection, codex-connect.mjs): what the adapter's connect() resolved, in the same shape.
-  const endpoint = connected?.args ? { args: connected.args, env: connected.env || {}, secrets: connected.secrets || [], model: connected.model || model }
+  const endpoint = connected?.args ? { ...connected, env: connected.env || {}, secrets: connected.secrets || [], model: connected.model || model }
     : codexEndpointSpawn(model);
   // MCP registry §5.5.3: with registry secrets in this spawn's env, every emit, the result text and the error leave
   // redacted. The endpoint's key and header values are redacted the same way.

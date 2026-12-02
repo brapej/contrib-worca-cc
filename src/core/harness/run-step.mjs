@@ -10,6 +10,8 @@ import { remoteEngineRefusal } from '../../shared/exec-env.mjs';
 import { adapterOptions, mockOptions } from './legacy.mjs';
 import { legacyFromAccess } from './access.mjs';
 import { checkPlan } from './plan.mjs';
+import { brokerEnabled } from '../broker-client.mjs';
+import { brokeredConnection } from './broker-route.mjs';
 
 /** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner (runClaude),
  *  `fn('request', request)` each step request runStep gets, `fn('adapter', engineName, opts)` what the adapter's `run`
@@ -94,11 +96,19 @@ export async function runStep(request) {
   // A connection the caller named and did not resolve itself: the adapter connects it (harness/connection.mjs). Claude
   // Code takes it as its model env; another adapter reads `connected` (what points its CLI at the endpoint).
   const connection = request.model?.connection;
+  let done = () => {};
   if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
-    const connected = (await engine.connect(connection, { tag: request.billing?.runId })) || {};
+    let connected = (await engine.connect(connection, { tag: request.billing?.runId })) || {};
     if (Object.hasOwn(opts, 'modelEnv')) { if (connected.env) opts.modelEnv = connected.env; }
-    else if (engine.reads?.includes('connected')) opts.connected = connected;
+    else if (engine.reads?.includes('connected')) {
+      // With the credential broker on, the gateway's key becomes a token minted for this spawn (harness/broker-route.mjs);
+      // Claude Code's adapter mints its own (engines/claude.mjs runViaBroker).
+      if (connection.kind === 'endpoint' && connection.via === 'gateway' && brokerEnabled()) {
+        ({ connected, done } = await brokeredConnection(request, connection, connected));
+      }
+      opts.connected = connected;
+    }
   }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
-  return engine.run(opts);
+  try { return await engine.run(opts); } finally { done(); }
 }

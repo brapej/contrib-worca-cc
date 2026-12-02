@@ -18,10 +18,8 @@ import { writeGuardHookEntry } from '../design/write-guard.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { agentIdentity } from '../agent-user.mjs';
-import { agentIdentityFor } from '../agent-pool.mjs';
-import { brokerEnabled, brokerInfo, mintSpawnToken, revokeSpawnToken, slotBaseUrl, slotOfBaseUrl } from '../broker-client.mjs';
-import { resolveBillTo, normalizeBillTo, currentOwner } from '../billing.mjs';
+import { brokerEnabled, brokerInfo, revokeSpawnToken, slotBaseUrl, slotOfBaseUrl } from '../broker-client.mjs';
+import { mintSpawnFor, brokerSpawnError } from '../harness/broker-route.mjs';
 import { redactSecrets, redactDeep, createRedactor } from '../redact.mjs';
 import { MODEL_CREDENTIAL_ENV_KEYS } from '../broker-guard.mjs';
 import { modelSlot } from '../broker-routing.mjs';
@@ -916,13 +914,6 @@ export function extractResultCost(evt) {
 // out. The token is revoked when the process exits, and never survives in anything
 // worca stores: events and error text pass through redactSecrets.
 
-/** Error in the recovery classes the orchestrator already knows (auth pauses, never retries blindly). */
-function brokerSpawnError(message, errorClass = 'auth') {
-  const err = new Error(`worca-broker: ${message}`);
-  err.errorClass = errorClass;
-  return err;
-}
-
 function isLoopbackUrl(v) {
   try {
     const h = new URL(v).hostname.replace(/^\[|\]$/g, '');
@@ -943,8 +934,6 @@ export function brokerRouteFor(modelEnv, env = process.env) {
   try { host = new URL(base).host; } catch { /* keep the raw value */ }
   return { error: `this model routes to ${host} directly; with the credential broker on, a model must use a broker slot (set its credential on the Models page)` };
 }
-
-const SPAWN_TTL_SEC = { aux: 600, test: 600, ask: 7200, phase: 86400 };
 
 async function runViaBroker(opts) {
   // An env-style plugin model spends from its plugin's own slot, at the plugin's base path;
@@ -978,36 +967,11 @@ async function runViaBroker(opts) {
     }
     bridgeSlot = ms.slot;
   }
-  let billTo = resolveBillTo(opts.billTo);
-  if (info.mode === 'multi' && (!billTo || billTo === 'local')) {
-    billTo = normalizeBillTo(process.env.WORCA_BROKER_SYSTEM_BILL_TO);
-    if (!billTo) throw brokerSpawnError('this action has no signed-in person to bill it to. Start it from the web UI, or set WORCA_BROKER_SYSTEM_BILL_TO for work nobody in particular starts');
-  }
+  // The token mint is the broker route's (harness/broker-route.mjs), shared with every harness on a gateway model.
   const kind = ['aux', 'test', 'ask', 'phase'].includes(opts.spawnKind) ? opts.spawnKind
     : (opts.permissionMode === 'dontAsk' ? 'ask' : 'phase');
-  // Whether this spawn runs where no other person's agent can read it: an agent spawn under
-  // the paying person's own pool user (not a resumed run's starter's), or a server-side spawn
-  // when agents run under their own users (they can't read the server's processes). The
-  // broker uses a personal Claude subscription only for such spawns.
-  const owner = normalizeBillTo(currentOwner()) || billTo;
-  // A remote spawn runs in its run's own sandbox, which holds no token (the relay keeps it in worca): isolated
-  // when the paying person owns the run, not when a teammate resumes or answers it (model-relay-design §7).
-  const isolated = opts.execEnv?.remote ? owner === billTo
-    : opts.asAgent
-      ? owner === billTo && !!agentIdentityFor(owner)?.dedicated
-      : !!agentIdentity();
-  // A spawn with its own cost cap (an Ask turn's) gets the same cap as its token's budget: the
-  // CLI's --max-budget-usd is the agent's own bookkeeping, the broker's holds whatever it does.
-  const budgetUsd = typeof opts.maxBudgetUsd === 'number' && Number.isFinite(opts.maxBudgetUsd) && opts.maxBudgetUsd > 0 ? opts.maxBudgetUsd : undefined;
-  let minted;
-  try {
-    minted = await mintSpawnToken({
-      billTo: billTo || 'local', slots: [bridgeSlot || route.slot], kind, ttlSec: SPAWN_TTL_SEC[kind],
-      runId: opts.runId || null, threadId: opts.threadId || null, isolated, budgetUsd,
-    });
-  } catch (err) {
-    throw brokerSpawnError(`cannot get a token for this spawn: ${err.message}`, err.status === 401 ? 'auth' : 'network');
-  }
+  const minted = await mintSpawnFor({ billTo: opts.billTo, kind, runId: opts.runId, threadId: opts.threadId, asAgent: opts.asAgent,
+    execEnv: opts.execEnv, maxBudgetUsd: opts.maxBudgetUsd }, bridgeSlot || route.slot, info);
   const modelEnv = bridgeSlot
     // Bridged: keep the bridge URL (and the rest of the resolved env); swap the bridge's own
     // secret for the spawn token.
