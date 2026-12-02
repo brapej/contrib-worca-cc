@@ -1031,6 +1031,25 @@ async function runViaBroker(opts) {
 /** Claude Code declares every capability worca uses. */
 export const claudeCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, true])));
 
+/**
+ * The Claude adapter's preparation before a real spawn (harness/run-step.mjs): Claude Code starts every server of the
+ * cwd's committed `.mcp.json` in -p, approved or not (probed on 2.1.293), and honours `disabledMcpjsonServers` over any
+ * approval, so the unapproved ones go there. Read at every spawn, so a server an agent adds mid-run is held too.
+ * `--strict-mcp-config` loads no `.mcp.json` at all. Resolves the `extraSettings` the spawn gets.
+ * @param {object} request  harness/request.mjs
+ */
+export async function claudePrepare(request) {
+  const extraSettings = request.extras?.claude?.extraSettings;
+  if (request.access?.mcp?.only === true) return extraSettings;
+  const cwd = request.workspace?.cwd ?? process.cwd();
+  // Loaded here, not at the top: mcpjson-approval reads run-context, whose imports lead back to the runner.
+  const { unapprovedMcpjsonNames } = await import('../mcpjson-approval.mjs');
+  const off = await unapprovedMcpjsonNames(cwd, request.extras?.claude?.mcpjsonProjectDir || cwd, { git: request.workspace?.git !== false });
+  if (!off.length) return extraSettings;
+  const prev = Array.isArray(extraSettings?.disabledMcpjsonServers) ? extraSettings.disabledMcpjsonServers : [];
+  return { ...(extraSettings || {}), disabledMcpjsonServers: [...new Set([...prev, ...off])] };
+}
+
 /** The adapter's run(): every spawn, local or remote, goes through the credential broker
  *  when it is on (WORCA_BROKER_URL, runViaBroker), else straight to runClaudeProcess. A
  *  remote spawn reaches the broker through its sandbox's model relay. Raw stream-json

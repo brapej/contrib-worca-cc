@@ -38,10 +38,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { envFlag } from './model-env.mjs';
-import { DEFAULT_BIN } from './engines/claude.mjs';
-import { getEngine } from './engines/index.mjs';
-import { recordMockSpawn as recordMockSpawnImpl } from './engines/mock.mjs';
-import { remoteEngineRefusal } from '../shared/exec-env.mjs';
+import { runStep, _spawnTap } from './harness/run-step.mjs';
+import { requestFromLegacy, unknownOptionKeys } from './harness/legacy.mjs';
 export {
   buildClaudeArgs, buildEffortArgs, buildSettingsPayload, buildSettingsArgs, buildHookSettings, buildHookArgs,
   subagentHooksEnabled, debugSpawnEnabled, ARGV_INLINE_LIMIT, argvLength, redactArgvForLog,
@@ -50,9 +48,8 @@ export {
 export { DEFAULT_SIGKILL_GRACE_MS, sigkillGraceMs, buildSpawnEnv, cleanRunEnv, SPAWN_ENV_BASE } from './engines/spawn.mjs';
 export { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, MOCK_ROLE_MEMORY_DEFRAG, memoryDirsFromPrompt, mockSpawnLog, recordMockSpawn } from './engines/mock.mjs';
 
-/** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner,
- *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
-export const _spawnTap = { fn: null };
+// Test seam (test/helpers/spawn-snapshot.mjs): the step runner's tap, re-exported where the snapshot net reads it.
+export { _spawnTap };
 
 /**
  * Whether mock mode is active. Driven by WORCA_MOCK or an explicit opts.mock
@@ -140,215 +137,23 @@ export function mockEnabled(opts) {
  * @param {string[]} [o.redactValues]  secret values to redact (MCP registry §5.5.3: the spawn's registry secrets):
  *   every event, the result text and error messages, on the direct and the broker path. Absent ⇒ unchanged.
  * @returns {Promise<{text:string, exitCode:number}>}
+ * An option outside these (harness/legacy.mjs LEGACY_OPTION_KEYS) is named once and ignored; with
+ * WORCA_STRICT_OPTIONS set it throws.
  */
 export async function runClaude(o = {}) {
   if (_spawnTap.fn) _spawnTap.fn('caller', o);
-  // NOTE: this destructure + the engine.run call below are the GATE, not a
-  // pass-through. Every field must be named in BOTH places or it is silently
-  // dropped before runClaudeProcess sees it — a field added only to buildClaudeArgs would
-  // never reach argv while a builder-only test still passed
-  // (test/spawn-args.test.mjs asserts the forwarding end to end).
-  const {
-    cwd = process.cwd(),
-    systemPrompt = '',
-    systemPromptMode,
-    prompt = '',
-    allowedTools,
-    permissionMode = 'acceptEdits',
-    model,
-    // #1450: "Let Codex decide" (phases.mjs runOpts): the codex adapter then names no model of its own. Only codex reads it.
-    cliDefault,
-    effort,
-    onEvent = () => {},
-    signal,
-    mcpConfigPath,
-    mcpServerGrants,
-    permissionRules,
-    envScrub,
-    envAllowlist,
-    modelEnv,
-    spawnEnv,
-    redactValues,
-    disallowedTools,
-    workspaceWriteTargets,
-    resumeSessionId,
-    // Ask Worca sandbox hardening (ask-worca-design.md §6.3/§6.8). All default-off:
-    // undefined here ⇒ nothing emitted ⇒ every legacy argv stays byte-identical.
-    tools,
-    strictMcpConfig,
-    tryGuard,
-    pluginsOff,
-    runLoadsUserSettings,
-    settingSources,
-    disableSlashCommands,
-    includePartialMessages,
-    maxTurns,
-    maxBudgetUsd,
-    appendSubagentSystemPrompt,
-    addDirs,
-    // Directories a node writes outside its cwd (phases.mjs#runOpts). The Claude adapter
-    // ignores it; codex adds each one as a writable sandbox root.
-    writableDirs,
-    sandbox,
-    // Ask Worca on Codex (cascading-settings-design.md §4.6): the lockdown + worca MCP server, and this turn's
-    // image attachments (-i). The Claude adapter ignores both; undefined everywhere else.
-    askLockdown,
-    images,
-    agents,
-    // Session host spawn only (session groups): absent on every other spawn, so its argv stays byte-identical.
-    forwardSubagentText,
-    agentsViaFile,
-    mainThreadGuard,
-    rawEvents,
-    pluginDirs,
-    extraSettings,
-    // Requirements A8: the one file a read may open (file-read-guard.mjs). Claude only, like memoryLoadLog.
-    readGuard,
-    // Design: the folders a Design agent may write ({ allowedDirs }, design/write-guard.mjs). Claude only, like readGuard.
-    writeGuard,
-    // Requirements A8: no Claude Code session transcript of a file read. Claude only.
-    noSessionPersistence,
-    // Memory usage (memory-usage.mjs): this execution's hook file; set only when the mounted rules hold a note
-    // with `paths:`. Claude only (the InstructionsLoaded hook); other engines ignore it. Never a spawn flag of its own.
-    memoryLoadLog,
-    argvInlineLimit,
-    // The user's own project folder whose approvals decide the cwd's committed `.mcp.json` servers on Claude
-    // (mcpjson-approval.mjs). A pipeline node's cwd is a run checkout, which holds neither the untracked
-    // settings.local.json nor Claude Code's answers for the project. Default: the cwd. Never a spawn flag.
-    mcpjsonProjectDir,
-    // P1 (S31): a non-git run (runOpts) — approvals are judged and Cursor's files written without git.
-    noGit = false,
-    // A pipeline agent (phases.mjs): runs as WORCA_AGENT_USER when the container set one
-    // up (agent-user.mjs). Server-side helpers and Ask Worca leave it unset.
-    asAgent,
-    // The run's remote execution environment (src/core/exec-env/; e2b mode only): the spawn runs in its
-    // sandbox. Absent on local runs.
-    execEnv,
-    // Which engine adapter runs this spawn (engines/index.mjs). Default claude.
-    engine: engineName,
-    // Credential broker (broker-client.mjs): who pays for this spawn, what kind it is (sets
-    // its token's lifetime), and the run/thread it belongs to. All optional: the person
-    // otherwise comes from the async context (billing.mjs). Ignored with the broker off.
-    billTo,
-    spawnKind,
-    runId,
-    threadId,
-    // A chat's opencode server alias is stable per thread (opencode.mjs): the thread id seeds it. Only opencode reads
-    // it; every other engine ignores an unknown extra. Never a spawn flag.
-    serverAliasSeed,
-    bin = DEFAULT_BIN,
-  } = o;
-
-  // A8: the file-read guard is a Claude Code hook; another engine would run the read unguarded, so it never runs at all.
-  if (readGuard != null && (engineName || 'claude') !== 'claude') {
-    throw new Error(`runClaude: readGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
-  }
-  // Design: the write guard is a Claude Code hook too; another engine would write anywhere, so it never runs at all.
-  if (writeGuard != null && (engineName || 'claude') !== 'claude') {
-    throw new Error(`runClaude: writeGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
-  }
-
-  if (signal?.aborted) {
-    const err = new Error('aborted');
-    err.name = 'AbortError';
-    throw err;
-  }
-
-  // BEFORE getEngine, so a mock run is gated with the same words.
-  const engineRefusal = execEnv?.remote ? remoteEngineRefusal(execEnv.title || 'Remote', engineName) : null;
-  if (engineRefusal) throw new Error(engineRefusal);
-  const engine = getEngine(engineName || 'claude', { mock: mockEnabled(o) });
-  if (engine.name === 'mock') {
-    recordMockSpawnImpl({ engine: engineName || 'claude', sandbox, model,
-      ...(execEnv?.remote ? { execEnv: execEnv.sandboxId, ...(resumeSessionId ? { resume: resumeSessionId } : {}) } : {}) });
-    // runMock spawns nothing, so the MCP fields are meaningless to it —
-    // workspaceWriteTargets is the one option that is mock-ONLY (§8.10) and it must be
-    // named HERE too, or the mock implementer never sees it (this call is a gate, not
-    // a pass-through; test/spawn-args.test.mjs asserts the forwarding end to end).
-    // systemPromptMode is not named here on purpose: the mock has no Claude Code system
-    // prompt to replace, so it is a real-spawn-only option (the call below carries it). readGuard and writeGuard are
-    // not named either: the mock spawns nothing, so there is no tool call to guard.
-    const mockOpts = { cwd, systemPrompt, prompt, onEvent, signal, resumeSessionId, workspaceWriteTargets, permissionMode };
-    if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, mockOpts);
-    return execEnv?.remote ? execEnv.runInProcess((opts) => engine.run(opts), mockOpts) : engine.run(mockOpts);
-  }
-
-  // Claude Code starts every server of the cwd's committed `.mcp.json` in -p, approved or not (probed on 2.1.293):
-  // the unapproved ones go into disabledMcpjsonServers, which it honors over any approval. Read at every spawn, so
-  // a server an agent adds mid-run is held too. --strict-mcp-config loads no `.mcp.json` at all.
-  let settings = extraSettings;
-  if (engine.name === 'claude' && strictMcpConfig !== true) {
-    // Loaded here, not at the top: mcpjson-approval reads run-context, whose imports lead back to this runner.
-    const { unapprovedMcpjsonNames } = await import('./mcpjson-approval.mjs');
-    const off = await unapprovedMcpjsonNames(cwd, mcpjsonProjectDir || cwd, { git: !noGit });
-    if (off.length) {
-      const prev = Array.isArray(extraSettings?.disabledMcpjsonServers) ? extraSettings.disabledMcpjsonServers : [];
-      settings = { ...(extraSettings || {}), disabledMcpjsonServers: [...new Set([...prev, ...off])] };
+  // The harness contract (plans/harness-contract-design.md): these options become one step request, and the step runner
+  // hands each adapter what it got before (harness/legacy.mjs, scaffolding until every caller builds requests).
+  // An option the runner does not read was dropped without a word before; now it is named.
+  const unknown = unknownOptionKeys(o);
+  if (unknown.length) {
+    if (envFlag('WORCA_STRICT_OPTIONS')) throw new TypeError(`runClaude: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')}`);
+    for (const k of unknown) {
+      if (warnedKeys.has(k)) continue;
+      warnedKeys.add(k);
+      console.warn(`[worca] runClaude: unknown option ${JSON.stringify(k)} is ignored`);
     }
   }
-
-  const engineOpts = {
-    cwd,
-    systemPrompt,
-    systemPromptMode,
-    prompt,
-    allowedTools,
-    noGit,
-    permissionMode,
-    model,
-    cliDefault,
-    effort,
-    onEvent,
-    signal,
-    // A non-Claude engine has its own default binary: only a caller's explicit
-    // `bin` reaches it (the Claude default must not).
-    bin: engine.name === 'claude' || o.bin ? bin : undefined,
-    resumeSessionId,
-    mcpConfigPath,
-    mcpServerGrants,
-    permissionRules,
-    envScrub,
-    envAllowlist,
-    modelEnv,
-    spawnEnv,
-    redactValues,
-    disallowedTools,
-    tools,
-    strictMcpConfig,
-    tryGuard,
-    pluginsOff,
-    runLoadsUserSettings,
-    settingSources,
-    disableSlashCommands,
-    includePartialMessages,
-    maxTurns,
-    maxBudgetUsd,
-    appendSubagentSystemPrompt,
-    addDirs,
-    writableDirs,
-    sandbox,
-    askLockdown,
-    images,
-    agents,
-    forwardSubagentText,
-    agentsViaFile,
-    mainThreadGuard,
-    rawEvents,
-    pluginDirs,
-    extraSettings: settings,
-    readGuard,
-    writeGuard,
-    noSessionPersistence,
-    memoryLoadLog,
-    argvInlineLimit,
-    asAgent,
-    execEnv,
-    billTo,
-    spawnKind,
-    runId,
-    threadId,
-    serverAliasSeed,
-  };
-  if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, engineOpts);
-  return engine.run(engineOpts);
+  return runStep(requestFromLegacy(o));
 }
+const warnedKeys = new Set();

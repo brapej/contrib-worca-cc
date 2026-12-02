@@ -1,0 +1,76 @@
+// src/core/harness/access.mjs — what an agent may do, said once for every harness (the harness contract, C1).
+//   level: 'locked' (worca's own tools only: a chat, a helper over untrusted text), 'read' (no writes, no shell that
+//          could write), 'write' (the default: the step's folders)
+//   shell, search, web, subagents, skills: whether each kind of tool is offered (derived from Claude Code's tool lists
+//          when a caller still names them)
+//   mcp: { servers: [{name, def, required}], grants: [{server, tool?, text}], only: bool, configPath }
+// Until every caller speaks this form, the two older dialects map onto it here: `sandbox` + `askLockdown` (the other
+// harnesses) and Claude Code's tool lists (`allowedTools`, `tools`, `disallowedTools`), which ride along unchanged in
+// `extras.claude.toolLists` for the one harness that reads them. Pure: no fs.
+
+export const ACCESS_LEVELS = Object.freeze(['locked', 'read', 'write']);
+
+const SHELL = new Set(['Bash', 'BashOutput', 'KillShell', 'KillBash']);
+const SEARCH = new Set(['Read', 'Grep', 'Glob', 'LS']);
+const WEB = new Set(['WebFetch', 'WebSearch']);
+const SUBAGENTS = new Set(['Agent', 'Task']);
+const SKILLS = new Set(['Skill']);
+
+/** Whether a tool list (allowed or offered) holds a tool of `set`. A missing list says nothing (null). */
+const offers = (list, set) => (Array.isArray(list) ? list.some((t) => set.has(String(t).replace(/\(.*$/, ''))) : null);
+
+/** An MCP grant (`mcp__server` or `mcp__server__tool`) as `{server, tool?, text}`; an unparsable one keeps its text only. */
+export function grantFromClaude(text) {
+  const m = /^mcp__([A-Za-z0-9_-]+?)(?:__(.+))?$/.exec(String(text));
+  return m ? { server: m[1], ...(m[2] !== undefined ? { tool: m[2] } : {}), text: String(text) } : { text: String(text) };
+}
+
+/**
+ * The neutral access of a call given in the older options. Precedence: `askLockdown` gives `locked`, else
+ * `sandbox:'read-only'` gives `read`, else `write`. A `sandbox` value the level does not imply is kept as written
+ * (`sandbox`), so the older options come back exactly.
+ * @returns {object|undefined} undefined when the call said nothing about access at all
+ */
+export function accessFromLegacy({ askLockdown, sandbox, allowedTools, tools, mcpConfigPath, mcpServerGrants, strictMcpConfig, mcpServers } = {}) {
+  const level = askLockdown ? 'locked' : sandbox === 'read-only' ? 'read' : 'write';
+  const switches = {};
+  const lists = [allowedTools, tools].filter(Array.isArray);
+  if (lists.length) {
+    const any = (set) => lists.map((l) => offers(l, set)).some(Boolean);
+    Object.assign(switches, { shell: any(SHELL), search: any(SEARCH), web: any(WEB), subagents: any(SUBAGENTS), skills: any(SKILLS) });
+  }
+  const mcp = {};
+  if (mcpConfigPath !== undefined) mcp.configPath = mcpConfigPath;
+  if (mcpServers !== undefined) mcp.servers = mcpServers;
+  if (mcpServerGrants !== undefined) mcp.grants = Array.isArray(mcpServerGrants) ? mcpServerGrants.map(grantFromClaude) : mcpServerGrants;
+  if (strictMcpConfig !== undefined) mcp.only = strictMcpConfig;
+  const impliedSandbox = level === 'write' ? undefined : 'read-only';
+  return {
+    level,
+    ...switches,
+    ...(Object.keys(mcp).length ? { mcp } : {}),
+    // The older form, when the level does not say it: a lockdown with no sandbox named, or another sandbox value.
+    ...(sandbox !== impliedSandbox ? { sandbox: sandbox === undefined ? null : sandbox } : {}),
+    ...(askLockdown !== undefined && askLockdown !== true && askLockdown !== false ? { lockdownValue: askLockdown } : {}),
+    ...(askLockdown === false ? { lockdownValue: false } : {}),
+  };
+}
+
+/** The older options back from neutral access: `{askLockdown?, sandbox?, mcpConfigPath?, mcpServerGrants?, strictMcpConfig?}`. */
+export function legacyFromAccess(access) {
+  if (!access) return {};
+  const out = {};
+  if (access.level === 'locked') out.askLockdown = Object.hasOwn(access, 'lockdownValue') ? access.lockdownValue : true;
+  else if (Object.hasOwn(access, 'lockdownValue')) out.askLockdown = access.lockdownValue;
+  const implied = access.level === 'write' ? undefined : 'read-only';
+  const sandbox = Object.hasOwn(access, 'sandbox') ? (access.sandbox === null ? undefined : access.sandbox) : implied;
+  if (sandbox !== undefined) out.sandbox = sandbox;
+  const mcp = access.mcp || {};
+  if (Object.hasOwn(mcp, 'configPath')) out.mcpConfigPath = mcp.configPath;
+  if (Object.hasOwn(mcp, 'grants')) out.mcpServerGrants = Array.isArray(mcp.grants) ? mcp.grants.map((g) => g.text) : mcp.grants;
+  if (Object.hasOwn(mcp, 'only')) out.strictMcpConfig = mcp.only;
+  return out;
+}
+
+/** Whether a call may write at all (a plan's question). */
+export const mayWrite = (access) => !access || access.level === 'write';
