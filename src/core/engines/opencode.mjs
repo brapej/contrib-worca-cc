@@ -78,7 +78,9 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
-import { OPENCODE_CLI } from './cli-specs.mjs';
+import { OPENCODE_CLI, OPENCODE_MIN_VERSION, OPENCODE_MIN_V2, OPENCODE_CLI_FLAGS, OPENCODE_CLI_FLAGS_V2, OPENCODE_UPDATE } from './cli-specs.mjs';
+export { OPENCODE_MIN_VERSION, OPENCODE_MIN_V2, OPENCODE_CLI_FLAGS, OPENCODE_CLI_FLAGS_V2, OPENCODE_UPDATE } from './cli-specs.mjs';
+import { cliSupport, readCli, thenCliSupport } from './cli-support.mjs';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
@@ -706,8 +708,20 @@ export function parseOpencodeAuth(text) {
 
 export const OPENCODE_SIGNED_OUT_HINT = 'run `opencode auth login`, or set a provider key (for example ANTHROPIC_API_KEY) in worca\'s environment and, when the guardrail set scrubs the env, its allowlist';
 
+const opencodeProbeEnv = () => ({ ...process.env, OPENCODE_DISABLE_AUTOUPDATE: '1' });
+
+/** Does the installed opencode take every flag worca sends for its major, at that major's lowest checked version? Never rejects. */
+export async function opencodeCliSupport({ bin = opencodeDefaultBin(), timeoutMs = 15000 } = {}) {
+  const o = { cli: OPENCODE_CLI, bin, helpArgs: ['run', '--help'], env: opencodeProbeEnv(), timeoutMs };
+  const r = await readCli(o);
+  const v2 = Number.parseInt(String(r.version || ''), 10) >= 2;
+  return cliSupport({ ...o, flags: v2 ? OPENCODE_CLI_FLAGS_V2 : OPENCODE_CLI_FLAGS, minVersion: v2 ? OPENCODE_MIN_V2 : OPENCODE_MIN_VERSION,
+    update: OPENCODE_UPDATE, install: 'install OpenCode (opencode.ai), or point WORCA_OPENCODE_BIN at it' });
+}
+
 /**
- * The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. The binary must run.
+ * The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. The binary must run,
+ * and take every flag worca sends (opencodeCliSupport).
  * `defaultModel`: whether some spawn of the run names no model (true), every one names one (false), or unknown
  * (undefined: the readiness check). A spawn without a model refuses without the opt-in. The credential check runs with
  * the env the agent gets (`envScrub`, `envAllowlist`): a key only worca has does not count. With no credential, only
@@ -718,6 +732,10 @@ export const OPENCODE_SIGNED_OUT_HINT = 'run `opencode auth login`, or set a pro
  * `providers list`.
  */
 export function opencodePreflight({ bin = opencodeDefaultBin(), timeoutMs = 15000, envScrub, envAllowlist, defaultModel } = {}) {
+  return opencodeReady({ bin, timeoutMs, envScrub, envAllowlist, defaultModel }).then((r) => thenCliSupport(r, () => opencodeCliSupport({ bin, timeoutMs })));
+}
+
+function opencodeReady({ bin, timeoutMs, envScrub, envAllowlist, defaultModel }) {
   const allowed = defaultModelAllowed();
   const signedOut = { warning: `no provider credentials in the agent's environment — only OpenCode Zen's free models (opencode.ai) will run; ${OPENCODE_SIGNED_OUT_HINT}` };
   const { env } = composeSpawnEnv({ envScrub, envAllowlist, prefixes: OPENCODE_ENV_PREFIXES });

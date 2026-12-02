@@ -3,6 +3,8 @@
 // text; fakeCodex(dir, null, { fail: '401 Unauthorized' }) ends the turn failed.
 import { writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { shHelpPrelude } from './fake-cli-help.mjs';
+import { CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS } from '../../src/core/engines/cli-specs.mjs';
 
 /** The JSONL lines of one successful codex turn whose reply is `text`. */
 export function codexReplyLines(text) {
@@ -29,11 +31,19 @@ export function fakeCodex(dir, reply, { fail = null, exit = 0, lines: given = nu
     ? [{ type: 'thread.started', thread_id: '00000000-0000-4000-8000-0000000000ab' }, { type: 'turn.failed', error: { message: fail } }]
     : codexReplyLines(reply));
   writeFileSync(out, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-  writeFileSync(bin, `#!/bin/sh\nnode -e 'require("fs").writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(1))); require("fs").writeFileSync(${JSON.stringify(envOut)}, JSON.stringify(process.env))' -- "$@"\ncat > /dev/null\ncat ${JSON.stringify(out)}\nexit ${exit}\n`);
+  const prelude = shHelpPrelude(dir, { name: 'codex', version: 'codex-cli 0.162.0', flags: [...CODEX_CLI_FLAGS, ...CODEX_CHAT_ONLY_FLAGS] });
+  const recOut = join(dir, 'codex-record.json');
+  // The record: argv, env, cwd, stdin and the rules file of the CODEX_HOME the adapter hands codex (no single quote inside:
+  // the script rides a single-quoted sh word).
+  const record = 'const fs=require("fs"),p=require("path");const r=(f)=>{try{return fs.readFileSync(f,"utf8")}catch{return null}};' +
+    `const a=process.argv.slice(1);fs.writeFileSync(${JSON.stringify(argsOut)},JSON.stringify(a));fs.writeFileSync(${JSON.stringify(envOut)},JSON.stringify(process.env));` +
+    `const h=process.env.CODEX_HOME;fs.writeFileSync(${JSON.stringify(recOut)},JSON.stringify({args:a,env:process.env,cwd:process.cwd(),stdin:fs.readFileSync(0,"utf8"),rules:h?r(p.join(h,"rules","worca.rules")):null}))`;
+  writeFileSync(bin, `#!/bin/sh\n${prelude}node -e '${record}' -- "$@"\ncat ${JSON.stringify(out)}\nexit ${exit}\n`);
   chmodSync(bin, 0o755);
   return {
     bin,
     args: () => (existsSync(argsOut) ? JSON.parse(readFileSync(argsOut, 'utf8')) : null),
     env: () => (existsSync(envOut) ? JSON.parse(readFileSync(envOut, 'utf8')) : null),
+    record: () => (existsSync(recOut) ? JSON.parse(readFileSync(recOut, 'utf8')) : null),
   };
 }

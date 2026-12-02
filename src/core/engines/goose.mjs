@@ -49,7 +49,9 @@
 //   tools, out of goose's reach: a chat never runs on one.
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
-import { GOOSE_CLI } from './cli-specs.mjs';
+import { GOOSE_CLI, GOOSE_MIN_VERSION, GOOSE_CLI_FLAGS, GOOSE_UPDATE } from './cli-specs.mjs';
+export { GOOSE_MIN_VERSION, GOOSE_CLI_FLAGS, GOOSE_UPDATE } from './cli-specs.mjs';
+import { cliSupport, thenCliSupport } from './cli-support.mjs';
 import { join } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { agentIdentityFor } from '../agent-pool.mjs';
@@ -355,14 +357,27 @@ export function classifyGooseError(err) {
 
 export const GOOSE_SIGNED_OUT_HINT = 'run `goose configure`, or set the provider\'s key (for example GOOGLE_API_KEY or OPENAI_API_KEY) in worca\'s environment';
 
-/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. Only the binary is
- *  checked: goose keeps provider keys in its config, its keyring or the env, and none of them is readable cheaply. */
+const GOOSE_INSTALL = 'install the Goose CLI (brew install block-goose-cli), or point WORCA_GOOSE_BIN at it';
+
+/** Does the installed goose take every flag worca sends, at GOOSE_MIN_VERSION or newer? Never rejects. */
+export function gooseCliSupport({ bin = gooseDefaultBin(), timeoutMs = 10000 } = {}) {
+  return cliSupport({ cli: GOOSE_CLI, bin, flags: GOOSE_CLI_FLAGS, minVersion: GOOSE_MIN_VERSION, update: GOOSE_UPDATE,
+    install: GOOSE_INSTALL, helpArgs: ['run', '--help'], timeoutMs });
+}
+
+/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. The binary runs and
+ *  takes every flag worca sends (gooseCliSupport). No sign-in is checked: goose keeps provider keys in its config, its
+ *  keyring or the env, and none of them is readable cheaply. */
 export function goosePreflight({ bin = gooseDefaultBin(), timeoutMs = 10000 } = {}) {
+  return gooseRuns({ bin, timeoutMs }).then((r) => thenCliSupport(r, () => gooseCliSupport({ bin, timeoutMs })));
+}
+
+function gooseRuns({ bin, timeoutMs }) {
   return new Promise((resolve) => {
     execCli(GOOSE_CLI, bin, ['--version'], { timeout: timeoutMs }, (err) => {
       if (!err) { resolve({}); return; }
       resolve(/^(ENOENT|EACCES|EINVAL)$/.test(String(err.code)) || typeof err.code === 'number'
-        ? { refusal: cliRefusal({ bin, err, install: 'install the Goose CLI (brew install block-goose-cli), or point WORCA_GOOSE_BIN at it' }), cause: cliCause(err) }
+        ? { refusal: cliRefusal({ bin, err, install: GOOSE_INSTALL }), cause: cliCause(err) }
         : { warning: `could not check ${bin} (${err.message})` });
     });
   });

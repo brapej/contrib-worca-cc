@@ -4,6 +4,8 @@
 // `resumeError` (with `resumeExit`) answers a `--resume` the way the real CLI answers an unknown session: stderr only.
 import { writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { shHelpPrelude } from './fake-cli-help.mjs';
+import { GEMINI_CLI_FLAGS, GEMINI_CHAT_ONLY_FLAGS, GEMINI_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_MIN_VERSION } from '../../src/core/engines/cli-specs.mjs';
 
 /** The stream-json lines of one successful Gemini CLI run whose reply is `text`. */
 export function geminiReplyLines(text, sessionId = '00000000-0000-4000-8000-0000000000e1') {
@@ -41,7 +43,8 @@ function fakeBin(dir, name, { lines, exit = 0, stderr = '', resumeError = null, 
     'gemini:r(p.join(process.cwd(),".gemini","settings.json")),policy:i>=0?r(a[i+1]):null,system:r(process.env.QWEN_CODE_SYSTEM_SETTINGS_PATH)}))';
   const resume = resumeError
     ? `for a in "$@"; do if [ "$a" = "--resume" ]; then cat > /dev/null; echo ${JSON.stringify(resumeError)} >&2; exit ${resumeExit}; fi; done\n` : '';
-  writeFileSync(bin, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 0.0.1; exit 0; fi\n${resume}` +
+  const cli = name === 'gemini' ? { version: GEMINI_MIN_VERSION, flags: [...GEMINI_CLI_FLAGS, ...GEMINI_CHAT_ONLY_FLAGS] } : { version: QWEN_MIN_VERSION, flags: [...QWEN_CLI_FLAGS, ...QWEN_CHAT_ONLY_FLAGS] };
+  writeFileSync(bin, `#!/bin/sh\n${shHelpPrelude(dir, { name, ...cli })}${resume}` +
     `node -e '${record}' -- "$@"\ncat ${JSON.stringify(err)} >&2\ncat ${JSON.stringify(out)}\nexit ${exit}\n`);
   chmodSync(bin, 0o755);
   const read = () => (existsSync(rec) ? JSON.parse(readFileSync(rec, 'utf8')) : null);

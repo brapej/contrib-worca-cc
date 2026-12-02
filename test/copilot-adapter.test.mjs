@@ -16,6 +16,8 @@ import { getEngine, selectRunEngine } from '../src/core/engines/index.mjs';
 import { EVENT_TYPES } from '../src/core/engines/events.mjs';
 import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
 import { fakeCopilot } from './helpers/fake-copilot.mjs';
+import { helpText } from './helpers/fake-cli-help.mjs';
+import { COPILOT_CLI_FLAGS } from '../src/core/engines/copilot.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -471,7 +473,7 @@ test('preflight: a missing binary refuses the run; a working one passes', POSIX,
   assert.match((await copilotPreflight({ bin: '/nonexistent/copilot' })).refusal, /cannot run \/nonexistent\/copilot \(ENOENT\)/);
   const dir = tmp();
   const bin = join(dir, 'copilot');
-  writeFileSync(bin, '#!/bin/sh\necho "GitHub Copilot CLI 1.0.92."\n');
+  writeFileSync(bin, `#!/bin/sh\nif [ "$1" = "--help" ]; then cat <<'EOF'\n${helpText(COPILOT_CLI_FLAGS)}EOF\nexit 0; fi\necho "GitHub Copilot CLI 1.0.92."\n`);
   chmodSync(bin, 0o755);
   assert.deepEqual(await copilotPreflight({ bin }), {});
   writeFileSync(bin, '#!/bin/sh\nexit 2\n');

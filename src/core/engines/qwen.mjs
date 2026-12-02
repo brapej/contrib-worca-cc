@@ -42,7 +42,9 @@
 //   there starts a memory agent with file tools, QWEN_CODE_SAFE_MODE=1 drops the core allowlist. The chat's env sets
 //   every such switch (QWEN_ASK_ENV) to a non-empty value, and the self-test runs with the user's real files.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { QWEN_CLI } from './cli-specs.mjs';
+import { QWEN_CLI, QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_UPDATE } from './cli-specs.mjs';
+export { QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_UPDATE } from './cli-specs.mjs';
+import { cliSupport, thenCliSupport } from './cli-support.mjs';
 import { join } from 'node:path';
 import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { createClaudeNormalizer } from './claude-events.mjs';
@@ -278,8 +280,19 @@ export function qwenEnvPrefixes(given = process.env) {
   return ['QWEN_', ...(QWEN_AUTH_PREFIXES[qwenAuthType(given)] || [])];
 }
 
-/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. */
+/** Does the installed Qwen Code take every flag worca sends, at QWEN_MIN_VERSION or newer? Never rejects. */
+export function qwenCliSupport({ bin = qwenDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return cliSupport({ cli: QWEN_CLI, bin, flags: QWEN_CLI_FLAGS, minVersion: QWEN_MIN_VERSION, update: QWEN_UPDATE,
+    install: `install Qwen Code (npm i -g @qwen-code/qwen-code), or point WORCA_QWEN_BIN at it`, env: { ...process.env, ...env }, timeoutMs });
+}
+
+/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. The binary runs,
+ *  a sign-in is configured, and it takes every flag worca sends (qwenCliSupport). */
 export function qwenPreflight({ bin = qwenDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return qwenRunsSignedIn({ bin, timeoutMs, env }).then((r) => thenCliSupport(r, () => qwenCliSupport({ bin, timeoutMs, env })));
+}
+
+function qwenRunsSignedIn({ bin, timeoutMs, env }) {
   return familyPreflight({ bin, cli: QWEN_CLI, env, timeoutMs, label: 'Qwen Code (npm i -g @qwen-code/qwen-code)', binEnv: 'WORCA_QWEN_BIN',
     signedIn: qwenSignedIn, signInHint: QWEN_SIGNED_OUT_HINT });
 }
