@@ -1,0 +1,31 @@
+{
+  "args": [
+    "run",
+    "--format",
+    "json",
+    "--auto",
+    "--pure",
+    "--print-logs",
+    "--log-level",
+    "ERROR",
+    "--agent",
+    "worca-chat-<ID>",
+    "-m",
+    "anthropic/claude-sonnet-4-5",
+    "--variant",
+    "medium"
+  ],
+  "stdin": "How many runs failed today?",
+  "cwd": "<ASK_SCRATCH>",
+  "files": {},
+  "envAdded": {
+    "OPENCODE_CONFIG_CONTENT": "{\"agent\":{\"worca-chat-<ID>\":{\"mode\":\"primary\",\"description\":\"worca chat\",\"prompt\":\"{file:<WORCA_HOME>/tmp/opencode/<SCRATCH>/node.md}\",\"permission\":{\"*\":\"deny\",\"worca<ALIAS>_*\":\"allow\"}},\"general\":{\"disable\":true},\"explore\":{\"disable\":true}},\"mcp\":{\"worca<ALIAS>\":{\"type\":\"local\",\"command\":[\"<NODE>\",\"/abs/mcp-stdio.mjs\"],\"environment\":{\"SSH_AUTH_SOCK\":\"{env:SSH_AUTH_SOCK}\",\"WORCA_ASK_THREAD\":\"ask_0123abcd\"},\"enabled\":true}}}",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+    "OPENCODE_DISABLE_SHARE": "1",
+    "PWD": "<ASK_SCRATCH>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

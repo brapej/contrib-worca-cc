@@ -1,0 +1,18 @@
+[
+  {
+    "allowedTools": [],
+    "bin": "<FAKE_DIR>/codex",
+    "cwd": "<REPO>",
+    "effort": "low",
+    "engine": "codex",
+    "model": "gpt-5.5",
+    "modelEnv": "<undefined>",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "prompt": "Reply with exactly OK.",
+    "sandbox": "read-only",
+    "signal": "<signal>",
+    "spawnKind": "test",
+    "systemPrompt": "You are a connectivity check. Reply with exactly OK."
+  }
+]

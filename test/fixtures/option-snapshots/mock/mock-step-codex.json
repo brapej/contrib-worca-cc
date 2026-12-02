@@ -1,0 +1,38 @@
+{
+  "spawnLog": [
+    {
+      "engine": "codex",
+      "sandbox": null,
+      "model": "gpt-5.5"
+    }
+  ],
+  "caller": [
+    {
+      "cwd": "<CWD>",
+      "effort": "high",
+      "engine": "codex",
+      "mock": true,
+      "model": "gpt-5.5",
+      "prompt": "MOCK_ROLE: generic-producer\nTASK",
+      "systemPrompt": "SYS",
+      "writableDirs": [
+        "/abs/out"
+      ]
+    }
+  ],
+  "adapter": [
+    {
+      "engine": "mock",
+      "opts": {
+        "cwd": "<CWD>",
+        "onEvent": "<function>",
+        "permissionMode": "acceptEdits",
+        "prompt": "MOCK_ROLE: generic-producer\nTASK",
+        "resumeSessionId": "<undefined>",
+        "signal": "<undefined>",
+        "systemPrompt": "SYS",
+        "workspaceWriteTargets": "<undefined>"
+      }
+    }
+  ]
+}

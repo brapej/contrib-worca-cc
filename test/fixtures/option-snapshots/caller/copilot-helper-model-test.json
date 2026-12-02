@@ -1,0 +1,17 @@
+[
+  {
+    "allowedTools": [],
+    "bin": "<FAKE_DIR>/copilot",
+    "cwd": "<TMP>/worca-model-test-<RAND>",
+    "engine": "copilot",
+    "model": "copilot/gpt-5.5",
+    "modelEnv": "<undefined>",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "prompt": "Reply with exactly OK.",
+    "sandbox": "read-only",
+    "signal": "<signal>",
+    "spawnKind": "test",
+    "systemPrompt": "You are a connectivity check. Reply with exactly OK."
+  }
+]

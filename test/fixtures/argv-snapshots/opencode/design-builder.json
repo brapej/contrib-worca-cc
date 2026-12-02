@@ -1,0 +1,31 @@
+{
+  "args": [
+    "run",
+    "--format",
+    "json",
+    "--auto",
+    "--pure",
+    "--print-logs",
+    "--log-level",
+    "ERROR",
+    "--agent",
+    "worca-node",
+    "-m",
+    "anthropic/claude-sonnet-4-5",
+    "--variant",
+    "medium"
+  ],
+  "stdin": "Design the landing page.",
+  "cwd": "<WORCA_HOME>/design/d_0123456789ab/work/sections/hero",
+  "files": {},
+  "envAdded": {
+    "OPENCODE_CONFIG_CONTENT": "{\"agent\":{\"worca-node\":{\"mode\":\"primary\",\"description\":\"The worca pipeline agent for this call.\",\"prompt\":\"{file:<WORCA_HOME>/tmp/opencode/<SCRATCH>/node.md}\",\"steps\":61,\"permission\":{\"task\":\"deny\",\"execute\":\"deny\"}},\"general\":{\"disable\":true},\"explore\":{\"disable\":true}},\"permission\":{\"read\":{\"<UP>/..<HOME>/.ssh/**\":\"deny\",\"<HOME>/.ssh/**\":\"deny\"}}}",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+    "OPENCODE_DISABLE_SHARE": "1",
+    "PWD": "<WORCA_HOME>/design/d_0123456789ab/work/sections/hero",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "allowedTools": [
+      "Read",
+      "Edit"
+    ],
+    "bin": "<FAKE_DIR>/claude",
+    "cwd": "<WORK_DIR>",
+    "effort": "high",
+    "engine": "claude",
+    "mock": false,
+    "model": "claude-sonnet-4-5",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "prompt": "## Your role for this step\n\nSYS\n\nTASK",
+    "resumeSessionId": "<undefined>",
+    "signal": "<signal>",
+    "systemPrompt": "You are working through a worca pipeline in one conversation. Each user message gives you your role for that step and its task. Follow the latest role only."
+  }
+]

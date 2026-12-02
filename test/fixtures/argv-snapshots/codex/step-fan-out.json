@@ -1,0 +1,34 @@
+{
+  "args": [
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "--ignore-user-config",
+    "--sandbox",
+    "workspace-write",
+    "-c",
+    "agents.worca_investigator.description=\"Read-only investigator for one area; reports its findings to the agent that dispatched it.\"",
+    "-c",
+    "agents.worca_investigator.config_file=\"<WORCA_HOME>/tmp/codex-roles/worca_investigator-<SCRATCH>.toml\"",
+    "-m",
+    "gpt-5.5",
+    "-c",
+    "developer_instructions=\"## Host process protection\\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\\n\\nTOOLS\\n\\nYou are Implementation.\"",
+    "--add-dir",
+    "/abs",
+    "--add-dir",
+    "<PIPELINE_DIR>",
+    "-"
+  ],
+  "stdin": "<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    "CODEX_HOME/rules/worca.rules": null
+  },
+  "envAdded": {
+    "PWD": "<PROJECT_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

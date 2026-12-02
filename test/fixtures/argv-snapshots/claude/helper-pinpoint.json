@@ -1,0 +1,35 @@
+{
+  "args": [
+    "-p",
+    "The text comes from undefined.\n\n## Highlighted span\n<<<\n\n>>>\n\nExplain the highlighted span.",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "dontAsk",
+    "--append-system-prompt",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nYou explain one highlighted span of text to a busy software engineer. Answer in 2-4 short sentences of plain prose (inline `code` is fine; no headings, no lists, no preamble, no restating the question). Explain what the span means in its context and why it matters there. If the context does not say, say what it most likely means and that it is a guess.",
+    "--model",
+    "sonnet",
+    "--effort",
+    "low",
+    "--settings",
+    "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"\\\"<NODE>\\\" \\\"<REPO>/src/core/host-guard.mjs\\\"\"}]}]}}",
+    "--tools",
+    "",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "project",
+    "--disable-slash-commands",
+    "--include-partial-messages"
+  ],
+  "stdin": "",
+  "cwd": "<WORK_DIR>/pin",
+  "files": {},
+  "envAdded": {
+    "CLAUDE_CODE_FORK_SUBAGENT": "0",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--approval-mode",
+    "yolo",
+    "--resume",
+    "<UUID>",
+    "--model",
+    "gemini-2.5-pro",
+    "--admin-policy",
+    "<WORCA_HOME>/tmp/gemini/<SCRATCH>/worca-chat-policy.toml",
+    "--allowed-mcp-server-names",
+    "worca",
+    "--extensions",
+    "none"
+  ],
+  "stdin": "=== SYSTEM ===\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nASK SYSTEM\n=== END SYSTEM ===\n\nHow many runs failed today?",
+  "cwd": "<ASK_SCRATCH>/gemini/ask_0123abcd",
+  "files": {
+    ".gemini/settings.json": "{\n  \"mcpServers\": {\n    \"worca\": {\n      \"command\": \"<NODE>\",\n      \"args\": [\n        \"/abs/mcp-stdio.mjs\"\n      ],\n      \"env\": {\n        \"SSH_AUTH_SOCK\": \"${SSH_AUTH_SOCK}\",\n        \"WORCA_ASK_THREAD\": \"ask_0123abcd\"\n      }\n    }\n  },\n  \"tools\": {\n    \"core\": [\n      \"__worca_no_core_tool__\"\n    ],\n    \"discoveryCommand\": \"\",\n    \"callCommand\": \"\"\n  },\n  \"hooksConfig\": {\n    \"enabled\": false\n  },\n  \"modelConfigs\": {\n    \"customOverrides\": [\n      {\n        \"match\": {\n          \"model\": \"chat-base-3\"\n        },\n        \"modelConfig\": {\n          \"generateContentConfig\": {\n            \"thinkingConfig\": {\n              \"thinkingLevel\": \"MEDIUM\"\n            }\n          }\n        }\n      },\n      {\n        \"match\": {\n          \"model\": \"chat-base-2.5\"\n        },\n        \"modelConfig\": {\n          \"generateContentConfig\": {\n            \"thinkingConfig\": {\n              \"thinkingBudget\": 8192\n            }\n          }\n        }\n      }\n    ]\n  }\n}\n",
+    "policy": "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 900\ndenyMessage = \"worca chat lockdown: only worca's own tools\"\n\n[[rule]]\nmcpName = \"worca\"\ntoolName = \"*\"\ndecision = \"allow\"\npriority = 999\n"
+  },
+  "envAdded": {
+    "GEMINI_CLI_TRUST_WORKSPACE": "true",
+    "PWD": "<ASK_SCRATCH>/gemini/ask_0123abcd",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

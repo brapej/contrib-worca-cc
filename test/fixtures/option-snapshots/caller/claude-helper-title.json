@@ -1,0 +1,25 @@
+[
+  {
+    "allowedTools": [],
+    "bin": "<FAKE_DIR>/claude",
+    "cwd": "<WORK_DIR>",
+    "disableSlashCommands": "<undefined>",
+    "effort": "low",
+    "envAllowlist": "<undefined>",
+    "envScrub": "<undefined>",
+    "mcpConfigPath": "<undefined>",
+    "mock": false,
+    "model": "sonnet",
+    "modelEnv": "<undefined>",
+    "noSessionPersistence": "<undefined>",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "prompt": "Write the title for this task:\n\nAdd a README badge for the test status",
+    "settingSources": "<undefined>",
+    "signal": "<undefined>",
+    "spawnKind": "aux",
+    "strictMcpConfig": true,
+    "systemPrompt": "You write a SHORT, human-readable title for a software task. Rules: 3–8 words, Title Case-ish, no trailing period, no quotes, no markdown, no preamble. Output ONLY the title on a single line. Never ask questions, never ask for more context, never apologize or explain. If the task is vague or conversational, still output your best-guess topic title.",
+    "tools": []
+  }
+]

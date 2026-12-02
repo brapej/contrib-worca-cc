@@ -1,0 +1,40 @@
+{
+  "args": [
+    "--output-format",
+    "json",
+    "--allow-tool=worca",
+    "--no-ask-user",
+    "--no-auto-update",
+    "--no-color",
+    "--disable-builtin-mcps",
+    "--disallow-temp-dir",
+    "--no-custom-instructions",
+    "--session-id=<UUID>",
+    "--model",
+    "gpt-5.5",
+    "--reasoning-effort",
+    "medium",
+    "--agent",
+    "worca-node",
+    "--add-dir",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>",
+    "--additional-mcp-config",
+    "@<WORCA_HOME>/tmp/copilot/<SCRATCH>/mcp-config.json",
+    "--available-tools=worca",
+    "--usage-output-file",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>/usage.json"
+  ],
+  "stdin": "How many runs failed today?",
+  "cwd": "<ASK_SCRATCH>",
+  "files": {
+    "agent": "---\nname: \"worca-node\"\ndescription: \"The worca pipeline agent for this call.\"\n---\n\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nASK SYSTEM\n",
+    "investigator": null,
+    "mcp": "{\n  \"mcpServers\": {\n    \"worca\": {\n      \"type\": \"local\",\n      \"command\": \"<NODE>\",\n      \"args\": [\n        \"/abs/mcp-stdio.mjs\"\n      ],\n      \"env\": {\n        \"WORCA_ASK_THREAD\": \"ask_0123abcd\"\n      },\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}\n"
+  },
+  "envAdded": {
+    "COPILOT_AUTO_UPDATE": "false",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

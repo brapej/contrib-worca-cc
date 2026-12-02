@@ -1,0 +1,40 @@
+{
+  "args": [
+    "--output-format",
+    "json",
+    "--allow-tool=shell",
+    "--allow-tool=write",
+    "--allow-all-urls",
+    "--no-ask-user",
+    "--no-auto-update",
+    "--no-color",
+    "--disable-builtin-mcps",
+    "--session-id=<UUID>",
+    "--model",
+    "gpt-5.5",
+    "--agent",
+    "worca-node",
+    "--add-dir",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>",
+    "--add-dir",
+    "/abs",
+    "--add-dir",
+    "<PIPELINE_DIR>",
+    "--excluded-tools=web_fetch,web_search",
+    "--usage-output-file",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>/usage.json"
+  ],
+  "stdin": "<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    "agent": "---\nname: \"worca-node\"\ndescription: \"The worca pipeline agent for this call.\"\n---\n\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\n<SYSTEM_PROMPT>\n",
+    "investigator": "---\nname: \"worca-investigator\"\ndescription: \"Read-only investigator for one area; reports its findings to the agent that dispatched it.\"\ntools: [\"view\",\"rg\",\"glob\",\"bash\",\"read_bash\",\"write_bash\",\"stop_bash\",\"list_bash\"]\n---\n\nYou are a read-only investigator dispatched by a worca pipeline agent. Investigate exactly what you were asked, in the directories you were given. Never edit, write, commit, branch or spawn sub-agents. Report concrete findings with file paths, then stop.\n",
+    "mcp": null
+  },
+  "envAdded": {
+    "COPILOT_AUTO_UPDATE": "false",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

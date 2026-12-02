@@ -1,0 +1,34 @@
+{
+  "args": [
+    "--output-format",
+    "json",
+    "--no-ask-user",
+    "--no-auto-update",
+    "--no-color",
+    "--disable-builtin-mcps",
+    "--disallow-temp-dir",
+    "--session-id=<UUID>",
+    "--model",
+    "gpt-5.5",
+    "--agent",
+    "worca-node",
+    "--add-dir",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>",
+    "--available-tools=worca_no_tools",
+    "--usage-output-file",
+    "<WORCA_HOME>/tmp/copilot/<SCRATCH>/usage.json"
+  ],
+  "stdin": "Reply with exactly OK.",
+  "cwd": "<TMP>/worca-model-test-<RAND>",
+  "files": {
+    "agent": "---\nname: \"worca-node\"\ndescription: \"The worca pipeline agent for this call.\"\n---\n\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nYou are a connectivity check. Reply with exactly OK.\n",
+    "investigator": null,
+    "mcp": null
+  },
+  "envAdded": {
+    "COPILOT_AUTO_UPDATE": "false",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

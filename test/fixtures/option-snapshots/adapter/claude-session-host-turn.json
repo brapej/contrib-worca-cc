@@ -1,0 +1,84 @@
+[
+  {
+    "engine": "claude",
+    "opts": {
+      "addDirs": "<undefined>",
+      "agents": {
+        "worca-x-n_a-1-a1": {
+          "description": "n_a · cycle 1 (worca step)",
+          "effort": "high",
+          "model": "claude-sonnet-4-5",
+          "prompt": "SYS\n\n<!-- worca: step brief -->\n\nTASK",
+          "tools": [
+            "Read",
+            "Edit",
+            "TodoWrite"
+          ]
+        }
+      },
+      "agentsViaFile": true,
+      "allowedTools": [
+        "Agent",
+        "Task",
+        "Read",
+        "Edit"
+      ],
+      "appendSubagentSystemPrompt": "<undefined>",
+      "argvInlineLimit": "<undefined>",
+      "asAgent": "<undefined>",
+      "askLockdown": "<undefined>",
+      "billTo": "<undefined>",
+      "bin": "<FAKE_DIR>/claude",
+      "cliDefault": "<undefined>",
+      "cwd": "<WORK_DIR>",
+      "disableSlashCommands": "<undefined>",
+      "disallowedTools": "<undefined>",
+      "effort": "<undefined>",
+      "envAllowlist": "<undefined>",
+      "envScrub": "<undefined>",
+      "execEnv": "<undefined>",
+      "extraSettings": "<undefined>",
+      "forwardSubagentText": true,
+      "images": "<undefined>",
+      "includePartialMessages": "<undefined>",
+      "mainThreadGuard": "<undefined>",
+      "maxBudgetUsd": "<undefined>",
+      "maxTurns": 4,
+      "mcpConfigPath": "<undefined>",
+      "mcpServerGrants": "<undefined>",
+      "memoryLoadLog": "<undefined>",
+      "model": "<undefined>",
+      "modelEnv": "<undefined>",
+      "noGit": false,
+      "noSessionPersistence": "<undefined>",
+      "onEvent": "<function>",
+      "permissionMode": "acceptEdits",
+      "permissionRules": "<undefined>",
+      "pluginDirs": "<undefined>",
+      "pluginsOff": "<undefined>",
+      "prompt": "Dispatch sub-agent worca-x-n_a-1-a1 (n_a · cycle 1) now: call the Agent tool once, in the foreground, with subagent_type \"worca-x-n_a-1-a1\", a short description, the prompt \"Begin your step.\" and no other parameter. Dispatch again even if an earlier attempt exists. Then reply DONE.",
+      "rawEvents": true,
+      "readGuard": "<undefined>",
+      "redactValues": "<undefined>",
+      "resumeSessionId": "<undefined>",
+      "runId": "<undefined>",
+      "runLoadsUserSettings": "<undefined>",
+      "sandbox": "<undefined>",
+      "serverAliasSeed": "<undefined>",
+      "settingSources": "<undefined>",
+      "signal": "<signal>",
+      "spawnEnv": {
+        "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"
+      },
+      "spawnKind": "<undefined>",
+      "strictMcpConfig": "<undefined>",
+      "systemPrompt": "You are the main agent of a worca session. You never do the work yourself.\nEach user message names exactly one sub-agent. Call the Agent tool exactly once, in the foreground, with that subagent_type, a short description and the prompt \"Begin your step.\", and with no other parameter. Never call any other tool. Never run it in the background. Never summarize, check or redo its work, and never answer from earlier turns: when a message says to dispatch, dispatch, even if an earlier attempt exists. When the sub-agent returns, reply with the single word DONE and call nothing else.",
+      "systemPromptMode": "<undefined>",
+      "threadId": "<undefined>",
+      "tools": "<undefined>",
+      "tryGuard": "<undefined>",
+      "writableDirs": "<undefined>",
+      "writeGuard": "<undefined>"
+    }
+  }
+]
