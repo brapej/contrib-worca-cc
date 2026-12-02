@@ -154,14 +154,14 @@ export function legacyFromRequest(request = {}) {
 const noop = () => {};
 
 /**
- * What the adapter's `run` gets for a request, exactly as runClaude handed it: every key of ADAPTER_OPTION_KEYS
- * (undefined ones included), runClaude's defaults applied, the Claude default binary only for Claude Code or a caller's
- * own `bin`, and `extraSettings` as the run's preparation left it.
+ * What the adapter's `run` gets for a request: the keys it reads (`reads`, its registry entry's; every key of
+ * ADAPTER_OPTION_KEYS for Claude Code), undefined ones included, runClaude's defaults applied, the Claude default
+ * binary only for Claude Code or a caller's own `bin`, and `extraSettings` as the run's preparation left it.
  * @param {object} request
  * @param {{adapterName:string, defaultBin:string, extraSettings?:object}} o  `extraSettings`: the prepared settings
  *   (the Claude adapter's `.mcp.json` approvals); absent: the request's own
  */
-export function adapterOptions(request, { adapterName, defaultBin, extraSettings } = {}) {
+export function adapterOptions(request, { adapterName, defaultBin, extraSettings, reads = ADAPTER_OPTION_KEYS } = {}) {
   const L = legacyFromRequest(request);
   const withDefaults = {
     ...L,
@@ -171,7 +171,7 @@ export function adapterOptions(request, { adapterName, defaultBin, extraSettings
     bin: adapterName === 'claude' || L.bin ? (L.bin ?? defaultBin) : undefined,
     extraSettings: extraSettings !== undefined ? extraSettings : L.extraSettings,
   };
-  return Object.fromEntries(ADAPTER_OPTION_KEYS.map((k) => [k, withDefaults[k]]));
+  return Object.fromEntries(reads.map((k) => [k, withDefaults[k]]));
 }
 
 /** What the offline mock engine's `run` gets: the eight fields it reads, runClaude's defaults applied. */
