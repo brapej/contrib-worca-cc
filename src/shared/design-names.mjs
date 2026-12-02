@@ -1,6 +1,8 @@
 // src/shared/design-names.mjs
 // Design P6 (L6.9, L6.12): the names the browser and the server share. It loads nothing, so the export dialog shows
-// the very file name the server sends, and the Library uses the same kind labels.
+// the very file name the server sends, and the Library uses the same kind labels. Its one import is the harness facts
+// (import-free, served to the browser as-is).
+import { HARNESS_FACTS } from './harness/index.mjs';
 
 export const DESIGN_KIND_LABELS = Object.freeze({ web: 'Web page', presentation: 'Presentation', pitch: 'Pitch deck', video: 'Video', document: 'Document' });
 export const DECK_KINDS = Object.freeze(['presentation', 'pitch']);
@@ -17,7 +19,7 @@ export const DESIGN_PICTURES_DEFAULT = true;
 export const DESIGN_PICTURE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 // The engines Design builds on (core/design/engines.mjs DESIGN_ENGINES, gate not `refused`, the mock left out): the
 // Models page lists a Design lead and Design builders row for each.
-export const DESIGN_ENGINE_NAMES = Object.freeze(['claude', 'codex', 'copilot', 'cursor', 'gemini', 'opencode', 'qwen']);
+export const DESIGN_ENGINE_NAMES = Object.freeze(Object.keys(HARNESS_FACTS).filter((n) => HARNESS_FACTS[n].design));
 // Design's two agents, as the pills and the Models page name them.
 export const DESIGN_AGENT_LABELS = Object.freeze({ lead: 'Lead', builder: 'Builders' });
 

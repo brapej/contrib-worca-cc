@@ -75,6 +75,7 @@
 // - `--pure` keeps the user's plugins out (none ran); OPENCODE_DISABLE_PROJECT_CONFIG the checkout's config. The
 //   user's own MCP servers still start (their tools are denied); their instructions files still reach the prompt.
 // - OpenCode Zen's free models (`opencode/…`) refuse a request without the shell, so a chat never runs on them.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
@@ -175,7 +176,7 @@ export async function opencodeModelIds({ bin = opencodeDefaultBin(), timeoutMs =
 export const OPENCODE_SESSION_PREFIX = 'opencode:';
 /** The checkout's instruction files a run gives OpenCode: worca names both as `instructions` (instructionFiles below), so
  *  both load, not only OpenCode's own AGENTS.md-else-CLAUDE.md pick (docs.opencode.ai/docs/rules/). */
-export const OPENCODE_INSTRUCTION_FILES = Object.freeze(['AGENTS.md', 'CLAUDE.md']);
+export const OPENCODE_INSTRUCTION_FILES = HARNESS_FACTS.opencode.instructionFiles;
 /** The only env names besides the base set that survive scrub on OpenCode: provider keys need the allowlist. */
 const OPENCODE_ENV_PREFIXES = ['OPENCODE_'];
 /** The opt-in that lets a spawn without a model run on OpenCode's own default (possibly a free OpenCode Zen model). */

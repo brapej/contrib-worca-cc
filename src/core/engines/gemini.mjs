@@ -46,6 +46,7 @@
 //   context files). `--allowed-mcp-server-names` keeps every other MCP server off.
 // - Context files (~/.gemini/GEMINI.md, skill descriptions) still reach the prompt as text; they add no tool.
 // - Sessions live per folder (~/.gemini/tmp/<hash of the cwd>), so a chat runs in a folder of its own, the same every turn.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { assertOwnFolders } from '../agent-user.mjs';
@@ -69,7 +70,7 @@ export const geminiDefaultBin = () => process.env.WORCA_GEMINI_BIN || 'gemini';
 export const GEMINI_SESSION_PREFIX = 'gemini:';
 /** The instruction file Gemini CLI reads from its cwd: its default context file name, which worca does not change
  *  (geminicli.com/docs/cli/gemini-md/; AGENTS.md only when `context.fileName` names it). */
-export const GEMINI_INSTRUCTION_FILES = Object.freeze(['GEMINI.md']);
+export const GEMINI_INSTRUCTION_FILES = HARNESS_FACTS.gemini.instructionFiles;
 
 const GEMINI_FALSE = new Set(['systemPromptFlag', 'allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
 

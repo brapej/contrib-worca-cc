@@ -3,6 +3,7 @@
 // hands a member's unchanged runOpts to `host.run(opts, member)` (Task 45). A turn's frames go through the demux
 // (session-demux.mjs), its dollars through the harness port (Task 42), and every fact lands in the session trace
 // (session-trace.mjs), never a prompt.
+import { HARNESS_FACTS } from '../shared/harness/index.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { runClaude, mockEnabled } from './claude-runner.mjs';
 import { runMockSession, mockRestoresCutCost } from './engines/mock-session.mjs';
@@ -46,12 +47,12 @@ export const SESSION_SHARED_RUNTIME = true;
 /** Engines whose result reports the conversation's running total, so a cut turn's spend reaches the next result:
  *  Claude Code (claude-events.mjs `cumulativeCost`) and Goose (its `complete` is the session's sum, goose.mjs). Codex and
  *  OpenCode report each process's own figure. */
-const CUMULATIVE_COST_ENGINES = new Set(['claude', 'goose']);
+const CUMULATIVE_COST_ENGINES = new Set(Object.keys(HARNESS_FACTS).filter((n) => HARNESS_FACTS[n].session.cumulativeCost));
 /** Engines whose result usage is the session's sum too, never one turn's tokens (goose.mjs `complete`, `total: true`). */
-const SESSION_SUM_USAGE_ENGINES = new Set(['goose']);
+const SESSION_SUM_USAGE_ENGINES = new Set(Object.keys(HARNESS_FACTS).filter((n) => HARNESS_FACTS[n].session.sessionSumUsage));
 /** What each engine says when a `--resume` finds no conversation (C20), where its adapter does not start a fresh one
  *  itself: Claude Code, Codex, Copilot. (Goose, OpenCode, Cursor, Gemini and Qwen retry fresh and name the new id.) */
-const LOST_CONVERSATION_RES = [VANISHED_RE, CODEX_RESUME_NOT_FOUND_RE, COPILOT_RESUME_NOT_FOUND_RE];
+const LOST_CONVERSATION_RES = Object.values(HARNESS_FACTS).map((f) => f.session.lostConversation).filter(Boolean);
 /** A result of a turn that never ran: an error with no model turn. Claude Code answers a `--resume` of a lost
  *  conversation with one (`error_during_execution`, `num_turns: 0`, `errors: ["No conversation found …"]`, $0) before
  *  it exits 1 (test/fixtures/ask/bogus-resume.jsonl), so it is no sign the conversation answered (C20). Only Claude

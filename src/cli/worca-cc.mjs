@@ -33,6 +33,7 @@ import {
 } from '../core/projects.mjs';
 import { projectKey, isNoProjectKey, noProjectWorkDir, isNoProjectWorkDir } from '../core/store.mjs';
 import { NO_PROJECT_ERRORS } from '../shared/no-project.mjs';
+import { HARNESS_FACTS, defaultHarness } from '../shared/harness/index.mjs';
 import { normaliseTags } from '../shared/run-tags.mjs';
 import { formatExecLine, formatGateHeader, formatRunSummary, formatWorkflowProposal, formatResumeHints } from './render.mjs';
 import { formatSessionHostLine, manifestLabelOf } from './render.mjs';
@@ -306,7 +307,10 @@ function budgetRefusalDetail(b) {
     + `resets ${when} (in ${days}d ${hours}h)`;
 }
 
-const HELP = `worca: node-graph multi-agent pipelines
+// The harnesses `--engine` takes, from their facts (src/shared/harness/facts): the default first, the beta ones marked.
+const ENGINE_HELP = Object.values(HARNESS_FACTS).map((f) => `${f.name} (${f.name === defaultHarness() ? 'default' : f.beta ? 'beta' : ''})`.replace(' ()', '')).join(' | ');
+
+const HELP = `worca — node-graph multi-agent pipelines
 
 Usage:
   worca <subcommand> [args]
@@ -387,8 +391,8 @@ Options:
   --extras <paths>         Extra files copied into the pipeline's extras/ folder
                            (comma-separated; repeatable)
   --model <m>              Claude model id
-  --engine <name>          Agent harness for the pipeline's agent nodes: claude (default) | codex (beta) | copilot (beta) | cursor (beta) | gemini (beta) | goose (beta) | opencode (beta) | qwen (beta)
-  --exec-env <name>        Where agent and script steps execute: local (default) or a registered backend:
+  --engine <name>          Agent harness for the pipeline's agent nodes: ${ENGINE_HELP}
+  --exec-env <name>        Where agent and script steps execute: local (default) or a registered backend —
                            e2b (one E2B sandbox per run; docs/e2b.md) | docker (one local container per run;
                            docs/local-sandbox.md). List them: worca exec-env list
   --allow-unguarded-engine Run on an engine that cannot fully enforce the guardrail set's permission rules

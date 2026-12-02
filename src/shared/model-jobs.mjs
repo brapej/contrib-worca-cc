@@ -4,7 +4,7 @@
 // Models › Jobs' "Covers: …" line (coversOf) are derived from it. Served as-is to the browser (/src/shared/model-jobs.mjs).
 // HELPER_JOBS / DESIGN_JOBS copy engine-settings-view.mjs (JOB_LABELS, utilityId, DESIGN_ROW_LABELS), which still
 // serves Project settings and the setup assistant; codex keys are settings.mjs UTILITY_JOBS.
-import { CHAT_ENGINE_NAMES } from './engine-switch.mjs';
+import { CHAT_ENGINE_NAMES, ENGINE_NAMES, ENGINES } from './engine-switch.mjs';
 import { DESIGN_ENGINE_NAMES } from './design-names.mjs';
 
 const row = (r) => Object.freeze({ ...r, ...(r.roleOn ? { roleOn: Object.freeze({ ...r.roleOn }) } : {}) });
@@ -60,7 +60,8 @@ export function jobRole(engine, id) {
   return r.roleOn && Object.hasOwn(r.roleOn, engine) ? r.roleOn[engine] : r.role;
 }
 
-const HELPER_ENGINES = Object.freeze(['claude', 'codex', 'copilot']);
+// The harnesses that run a run's helper jobs themselves (their facts' `helpers`).
+const HELPER_ENGINES = Object.freeze(ENGINE_NAMES.filter((e) => ENGINES[e].helpers));
 const runsOnEngine = (r, engine, lists) => {
   switch (r.engines) {
     case 'all': return true;

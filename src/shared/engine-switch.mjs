@@ -1,7 +1,11 @@
 // src/shared/engine-switch.mjs
 // Continuing a paused run on another engine: which engines there are, what they are called, which ones a pause offers,
 // and which report a cost. ONE source for the harness, the CLI, the chat notifier, the scheduler feed and the browser.
-// Import-free: served to the browser as-is under /src/shared.
+// Imports only the harness facts (src/shared/harness/, import-free): served to the browser as-is under /src/shared.
+import { HARNESS_FACTS, harnessNames } from './harness/index.mjs';
+
+/** Every harness's facts (src/shared/harness/index.mjs), for the modules that may import only this one. */
+export { HARNESS_FACTS };
 
 /**
  * Every run engine and what the rest of worca needs to know about it, in list order. The one place an engine is
@@ -25,16 +29,11 @@
  *   sandbox   a remote execution sandbox (E2B, src/core/exec-env/) runs it; where not, it runs locally only for now and
  *             a remote run on it is refused at run start (src/shared/exec-env.mjs REMOTE_ENGINES)
  */
-export const ENGINES = Object.freeze({
-  claude: Object.freeze({ label: 'Claude Code', models: true, cost: true, subagents: true, helpers: true, beta: false, signin: false, chat: Object.freeze({ images: true, pdfs: true }), sandbox: true }),
-  codex: Object.freeze({ label: 'OpenAI Codex', models: true, cost: true, subagents: true, helpers: true, beta: true, signin: false, chat: Object.freeze({ images: true, pdfs: false }), sandbox: true }),
-  copilot: Object.freeze({ label: 'GitHub Copilot', models: true, cost: false, subagents: true, helpers: true, beta: true, signin: false, chat: Object.freeze({ images: true, pdfs: true }), sandbox: true }),
-  cursor: Object.freeze({ label: 'Cursor', models: true, cost: false, subagents: false, helpers: false, beta: true, signin: true, chat: Object.freeze({ images: false, pdfs: false, verified: false }), sandbox: true }),
-  gemini: Object.freeze({ label: 'Gemini CLI', models: true, cost: false, subagents: false, helpers: false, beta: true, signin: true, chat: Object.freeze({ images: true, pdfs: true }), sandbox: false }),
-  goose: Object.freeze({ label: 'Goose', models: true, cost: true, subagents: false, helpers: false, beta: true, signin: true, chat: Object.freeze({ images: true, pdfs: false }), sandbox: false }),
-  opencode: Object.freeze({ label: 'OpenCode', models: true, cost: true, subagents: true, helpers: false, beta: true, signin: true, chat: Object.freeze({ images: true, pdfs: true }), sandbox: false }),
-  qwen: Object.freeze({ label: 'Qwen Code', models: true, cost: false, subagents: false, helpers: false, beta: true, signin: true, chat: Object.freeze({ images: true, pdfs: true }), sandbox: false }),
-});
+export const ENGINES = Object.freeze(Object.fromEntries(harnessNames.map((n) => {
+  const f = HARNESS_FACTS[n];
+  return [n, Object.freeze({ label: f.label, models: f.models, cost: f.cost, subagents: f.subagents, helpers: f.helpers, beta: f.beta,
+    signin: f.signin, chat: f.chat, sandbox: f.sandbox })];
+})));
 
 /** The run engines. */
 export const ENGINE_NAMES = Object.freeze(Object.keys(ENGINES));
@@ -129,7 +128,8 @@ export function engineReportsCost(engine) { const e = engine || 'claude'; return
 /** The engines whose sub-agent hosting the Phase 0 spikes verified (Claude: S1–S4, S6, S7, S9; the others: S10). Every
  *  gate starts closed: a session runs as separate sessions until its engine's entry is flipped (Tasks 53, 69). The mock
  *  engine is the parity reference; the runtime treats it as verified on its own (C13). */
-export const SESSION_SUBAGENTS_VERIFIED = Object.freeze({ claude: false, codex: false, copilot: false, opencode: false });
+export const SESSION_SUBAGENTS_VERIFIED = Object.freeze(Object.fromEntries(harnessNames.filter((n) => HARNESS_FACTS[n].subagents)
+  .map((n) => [n, HARNESS_FACTS[n].session.subagentsVerified === true])));
 
 /** What a session can do on `engine`: `subagents` needs the adapter capability AND the verified gate; `shared` (one
  *  conversation) works on every engine that resumes. A missing engine is Claude; an unknown one has no sub-agents. */

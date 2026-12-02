@@ -41,6 +41,7 @@
 // - ~/.qwen/.env (and ~/.env) set any env name that is unset or empty, overriding settings: QWEN_CODE_MEMORY_TEAM=1
 //   there starts a memory agent with file tools, QWEN_CODE_SAFE_MODE=1 drops the core allowlist. The chat's env sets
 //   every such switch (QWEN_ASK_ENV) to a non-empty value, and the self-test runs with the user's real files.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { QWEN_CLI, QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_UPDATE } from './cli-specs.mjs';
 export { QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_UPDATE } from './cli-specs.mjs';
@@ -62,7 +63,7 @@ export const qwenDefaultBin = () => process.env.WORCA_QWEN_BIN || 'qwen';
 export const QWEN_SESSION_PREFIX = 'qwen:';
 /** The instruction files Qwen Code reads from its cwd, all combined (qwenlm.github.io/qwen-code-docs/en/users/features/memory/).
  *  Its personal `.qwen/QWEN.local.md` is git-ignored, so it never reaches a run checkout. */
-export const QWEN_INSTRUCTION_FILES = Object.freeze(['QWEN.md', 'AGENTS.md']);
+export const QWEN_INSTRUCTION_FILES = HARNESS_FACTS.qwen.instructionFiles;
 
 const QWEN_FALSE = new Set(['allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
 /** Qwen Code's reasoning-effort tiers (its settings' `model.reasoningEffort`, written into worca's system settings). A

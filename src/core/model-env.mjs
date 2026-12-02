@@ -12,26 +12,27 @@
 // import contract; that is why the constant does NOT live next to
 // SPAWN_ENV_BASE in claude-runner.mjs.
 
-import { ENGINES, ENGINE_NAMES, MODEL_ENGINE_NAMES, SIGN_IN_ENGINE_NAMES, CHAT_ENGINE_NAMES } from '../shared/engine-switch.mjs';
+import { ENGINES, ENGINE_NAMES, MODEL_ENGINE_NAMES, SIGN_IN_ENGINE_NAMES, CHAT_ENGINE_NAMES, HARNESS_FACTS } from '../shared/engine-switch.mjs';
 
 /** Reasoning-effort vocabulary. Canonical home is HERE (not config.mjs, which
  *  re-exports it) so settings.mjs can validate a catalog entry's `efforts`
  *  without importing the core graph. */
-export const EFFORTS = ['medium', 'high', 'xhigh', 'max'];
-export const CODEX_EFFORTS = ['minimal', 'low', 'medium', 'high'];
+export const EFFORTS = [...HARNESS_FACTS.claude.efforts];
+// Each harness's efforts are its facts' (src/shared/harness/facts).
+export const CODEX_EFFORTS = [...HARNESS_FACTS.codex.efforts];
 /** Cursor has no effort flag (engines/cursor.mjs capability `effort: false`). */
-export const CURSOR_EFFORTS = [];
+export const CURSOR_EFFORTS = [...HARNESS_FACTS.cursor.efforts];
 /** Goose's GOOSE_THINKING_EFFORT values (engines/goose.mjs); the provider decides what each one does. */
-export const GOOSE_EFFORTS = ['low', 'medium', 'high', 'max'];
+export const GOOSE_EFFORTS = [...HARNESS_FACTS.goose.efforts];
 /** OpenCode's `--variant` values (engines/opencode.mjs): the union of its providers' reasoning variants. */
-export const OPENCODE_EFFORTS = ['minimal', 'low', 'medium', 'high', 'max'];
+export const OPENCODE_EFFORTS = [...HARNESS_FACTS.opencode.efforts];
 /** Qwen Code's `model.reasoningEffort` tiers (engines/qwen.mjs), set in worca's system settings per spawn. */
-export const QWEN_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const QWEN_EFFORTS = [...HARNESS_FACTS.qwen.efforts];
 /** Gemini CLI's thinking, set per spawn in its settings' model config overrides (engines/gemini.mjs GEMINI_THINKING): a
  *  thinking level on Gemini 3, a thinking budget on Gemini 2.5. */
-export const GEMINI_EFFORTS = ['low', 'medium', 'high'];
+export const GEMINI_EFFORTS = [...HARNESS_FACTS.gemini.efforts];
 /** Copilot's `--reasoning-effort` values (engines/copilot.mjs COPILOT_EFFORTS; kept equal by a test). */
-export const COPILOT_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+export const COPILOT_EFFORTS = [...HARNESS_FACTS.copilot.efforts];
 /** A Copilot built-in's catalog id is `copilot/<the id copilot --model takes>`: the bare ids clash with Codex's built-ins
  *  (gpt-5.5) and look like Claude's, and the catalog holds one row per id. A bridge import of the Copilot API uses
  *  `copilot-<id>` (connections.mjs suggestModelHandle), so the two never meet. */
@@ -45,7 +46,7 @@ export const MODEL_ENGINES = [...MODEL_ENGINE_NAMES];
 /** The engines a run's agent nodes can run on (engines/index.mjs). */
 export const RUN_ENGINES = [...ENGINE_NAMES];
 /** Engines with helper-model slots of their own (title, overview, PR description, Auto classifier, night decider). */
-export const HELPER_ENGINES = ['claude', 'codex'];
+export const HELPER_ENGINES = ENGINE_NAMES.filter((e) => HARNESS_FACTS[e].helperSlots);
 /** The engine a run's helper jobs run on. A run on an own-sign-in engine (OWN_SIGNIN_ENGINES: Cursor, Gemini CLI, Goose,
  *  OpenCode, Qwen Code) hands them to Claude: they read untrusted text, and those engines' shells cannot be switched off (no verified read-only mode). Copilot runs its own on its default model (no helper slots). The memory defrag and
  *  the workspace scan are agent nodes of the run, not helper jobs. */
@@ -55,8 +56,7 @@ export function helperEngineFor(engine) { return RUN_ENGINES.includes(engine) &&
  *  sign-in; Goose's providers, `goose configure`; OpenCode's providers, `opencode auth login`). Cursor, Gemini CLI and
  *  Qwen Code have no effort flag either (effortsForEngine). */
 export const OWN_SIGNIN_ENGINES = [...SIGN_IN_ENGINE_NAMES];
-const OWN_SIGNIN_NOTE = Object.freeze({ cursor: 'cursor-agent connects with its own sign-in', gemini: 'gemini connects with its own sign-in',
-  goose: 'Goose connects through its own providers', opencode: 'OpenCode connects through its own providers', qwen: 'qwen connects with its own sign-in' });
+const OWN_SIGNIN_NOTE = Object.freeze(Object.fromEntries(ENGINE_NAMES.filter((e) => HARNESS_FACTS[e].signIn.note).map((e) => [e, HARNESS_FACTS[e].signIn.note])));
 /** OpenCode Zen's provider: its free models (`opencode/…`, served by opencode.ai) accept no reasoning
  *  variant at all — OpenCode 2.3.1+ refuses a `#variant` outright (`Variant unavailable for opencode/<id>: …`),
  *  where 1.x ignored it. Shared by engines/opencode.mjs (spawn argv), run-harness.mjs (never the run's default model) and settings.mjs (a Zen catalog entry
@@ -69,8 +69,7 @@ export function ownSignInNote(engine) { return OWN_SIGNIN_NOTE[engine] || ''; }
 /** A Goose or OpenCode model id is `provider/model`: goose's --provider and --model, split at the first `/`; OpenCode's as
  *  `opencode models` lists it (`-m` takes nothing else). */
 const PROVIDER_MODEL_ID_RE = /^[^/\s]+\/\S+$/;
-const MODEL_ID_HINT = Object.freeze({ goose: 'a goose model id is provider/model (for example google/gemini-2.5-flash)',
-  opencode: 'an opencode model id is provider/model (as `opencode models` lists it)' });
+const MODEL_ID_HINT = Object.freeze(Object.fromEntries(ENGINE_NAMES.filter((e) => HARNESS_FACTS[e].modelIdHint).map((e) => [e, HARNESS_FACTS[e].modelIdHint])));
 /** Why `id` cannot be a model of `engine`, or null. */
 export function modelIdProblem(engine, id) {
   return MODEL_ID_HINT[engine] && !PROVIDER_MODEL_ID_RE.test(String(id ?? '')) ? MODEL_ID_HINT[engine] : null;
@@ -86,9 +85,11 @@ export const ASK_ENGINES = [...CHAT_ENGINE_NAMES];
 /** A chat engine that runs locked down: every Ask engine but Claude. Its chat reads through worca's read_file / grep /
  *  glob and starts no registry MCP server. */
 export const lockedChatEngine = (engine) => engine !== 'claude' && ASK_ENGINES.includes(engine);
+const EFFORTS_OF = Object.freeze({ claude: EFFORTS, codex: CODEX_EFFORTS, copilot: COPILOT_EFFORTS, cursor: CURSOR_EFFORTS, gemini: GEMINI_EFFORTS,
+  goose: GOOSE_EFFORTS, opencode: OPENCODE_EFFORTS, qwen: QWEN_EFFORTS });
+/** The efforts `engine` takes (its facts'); an unknown engine takes Claude Code's. */
 export function effortsForEngine(engine) {
-  return engine === 'codex' ? CODEX_EFFORTS : engine === 'copilot' ? COPILOT_EFFORTS : engine === 'goose' ? GOOSE_EFFORTS : engine === 'opencode' ? OPENCODE_EFFORTS
-    : engine === 'qwen' ? QWEN_EFFORTS : engine === 'gemini' ? GEMINI_EFFORTS : OWN_SIGNIN_ENGINES.includes(engine) ? CURSOR_EFFORTS : EFFORTS;
+  return Object.hasOwn(EFFORTS_OF, engine) ? EFFORTS_OF[engine] : EFFORTS;
 }
 export const ALL_EFFORTS = [...new Set([...EFFORTS, ...CODEX_EFFORTS, ...COPILOT_EFFORTS])];
 

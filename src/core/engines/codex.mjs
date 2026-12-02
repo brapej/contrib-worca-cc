@@ -16,6 +16,7 @@
 // - A failed turn ends with `error` + `turn.failed`, and codex may still exit 0. A
 //   top-level `error` alone is not a failure: codex also reports its stream retries
 //   that way ("Reconnecting... 1/5 (…)") and may go on to complete the turn.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync, renameSync, readdirSync, linkSync, copyFileSync, lstatSync, readlinkSync, statSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
@@ -43,7 +44,7 @@ export const CODEX_DEFAULT_BIN = process.env.WORCA_CODEX_BIN || 'codex';
 
 /** The instruction files Codex reads from its cwd (checked against codex-cli 0.146/0.154), in its order: Codex
  *  reads only the first non-empty one per directory (learn.chatgpt.com/docs/agent-configuration/agents-md). */
-export const CODEX_INSTRUCTION_FILES = Object.freeze(['AGENTS.override.md', 'AGENTS.md']);
+export const CODEX_INSTRUCTION_FILES = HARNESS_FACTS.codex.instructionFiles;
 
 /** Stored session ids are engine-qualified so a resume never hands a codex
  *  thread to claude (or a claude session to codex). */
@@ -458,7 +459,7 @@ export function codexModelPriced(model) {
 }
 
 /** codex's answer to `exec resume <unknown thread>` (plans/ask-on-codex-spike.md (g)). */
-export const CODEX_RESUME_NOT_FOUND_RE = /no rollout found for (?:thread|conversation) id/i;
+export const CODEX_RESUME_NOT_FOUND_RE = HARNESS_FACTS.codex.session.lostConversation;
 export function codexResumeNotFound(err) { return CODEX_RESUME_NOT_FOUND_RE.test(String((err && err.message) || err || '')); }
 
 /**

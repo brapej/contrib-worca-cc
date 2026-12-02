@@ -40,6 +40,7 @@
 //   `--available-tools=<server>` the model is offered that server's tools and nothing else (no shell, no file tools,
 //   no task); a local MCP server inherits copilot's whole process env, so the env copilot gets is the env the server
 //   gets. `--no-custom-instructions` keeps AGENTS.md and ~/.copilot instructions out; the --agent body still loads.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -64,11 +65,9 @@ export const COPILOT_DEFAULT_BIN = process.env.WORCA_COPILOT_BIN || 'copilot';
 
 /** The instruction files the Copilot CLI reads from the repository root and its cwd, all combined
  *  (docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions). */
-export const COPILOT_INSTRUCTION_FILES = Object.freeze([
-  '.github/copilot-instructions.md', 'AGENTS.md', 'CLAUDE.md', '.claude/CLAUDE.md', 'GEMINI.md',
-]);
+export const COPILOT_INSTRUCTION_FILES = HARNESS_FACTS.copilot.instructionFiles;
 /** Path-specific instructions: each one applies only to files matching its `applyTo` frontmatter. */
-export const COPILOT_INSTRUCTION_GLOBS = Object.freeze(['.github/instructions/**/*.instructions.md']);
+export const COPILOT_INSTRUCTION_GLOBS = HARNESS_FACTS.copilot.instructionGlobs;
 
 /** Stored session ids are engine-qualified so a resume never hands a Copilot session to
  *  another engine (or another engine's session to Copilot). */
@@ -539,7 +538,7 @@ export function classifyCopilotError(err) {
 }
 
 /** copilot's answer to `--resume=<unknown id>`. */
-export const COPILOT_RESUME_NOT_FOUND_RE = /no session, task, or name matched/i;
+export const COPILOT_RESUME_NOT_FOUND_RE = HARNESS_FACTS.copilot.session.lostConversation;
 export function copilotResumeNotFound(err) { return COPILOT_RESUME_NOT_FOUND_RE.test(String((err && err.message) || err || '')); }
 
 /**

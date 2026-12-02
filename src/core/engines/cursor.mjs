@@ -36,6 +36,7 @@
 // - assumed absent (capability false): a system-prompt flag, an effort flag, a per-spawn tool allowlist, sub-agents,
 //   a skills folder worca can fill, a turn or spend cap, and any switch that turns the shell or file tools off — so
 //   an Ask chat (CURSOR_ASK_LOCKDOWN) and a read-only spawn refuse.
+import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { cliSupport, thenCliSupport } from './cli-support.mjs';
@@ -84,9 +85,9 @@ export const CURSOR_PROJECT_FILES = ENGINE_PROJECT_FILES.cursor;
 
 /** The instruction files the Cursor CLI reads at the project root, alongside its rules
  *  (cursor.com/docs/cli/using#rules). */
-export const CURSOR_INSTRUCTION_FILES = Object.freeze(['AGENTS.md', 'CLAUDE.md']);
+export const CURSOR_INSTRUCTION_FILES = HARNESS_FACTS.cursor.instructionFiles;
 /** Project rules: `.mdc` files only; Cursor ignores a plain `.md` there (cursor.com/docs/rules). */
-export const CURSOR_INSTRUCTION_GLOBS = Object.freeze(['.cursor/rules/**/*.mdc']);
+export const CURSOR_INSTRUCTION_GLOBS = HARNESS_FACTS.cursor.instructionGlobs;
 
 // ── permission rules ─────────────────────────────────────────────────────────
 
