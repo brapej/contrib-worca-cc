@@ -813,9 +813,9 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
     if (typeof inner === 'function') inner(e);
   };
   request = withRequest(request, { control: { signal: modelGuard ? modelGuard.signal : limit.signal }, observe: { onEvent } });
-  // The seam (Task 45): a session member goes to its SessionHost, which runs it as one host turn. The host and an
-  // injected test runner still take the older options (harness/legacy.mjs, until the session host reads requests).
-  const run = full.sessionHost ? (r) => full.sessionHost.run(legacyFromRequest(r), memberInfo(full))
+  // The seam (Task 45): a session member's request goes to its SessionHost, which runs it as one host turn. An injected
+  // test runner still takes the older options (harness/legacy.mjs).
+  const run = full.sessionHost ? (r) => full.sessionHost.run(r, memberInfo(full))
     : _testing.runClaude ? (r) => _testing.runClaude(legacyFromRequest(r)) : runStep;
   try {
     const { text } = await watchSpawns(limit.watch, () => run(request));

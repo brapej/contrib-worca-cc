@@ -4,6 +4,8 @@
 // (session-demux.mjs), its dollars through the harness port (Task 42), and every fact lands in the session trace
 // (session-trace.mjs), never a prompt.
 import { HARNESS_FACTS } from '../shared/harness/index.mjs';
+import { isStepRequest } from './harness/request.mjs';
+import { legacyFromRequest } from './harness/legacy.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { runClaude, mockEnabled } from './claude-runner.mjs';
 import { runMockSession, mockRestoresCutCost } from './engines/mock-session.mjs';
@@ -306,8 +308,10 @@ export class SessionHost {
 
   /** The executor's `run` for a member (C25: FIFO, one turn at a time). Rejects at once with an AbortError when the
    *  signal already fired or the host is closed: nothing is queued and nothing is written. */
-  run(opts, member) {
-    const o = opts || {};
+  run(input, member) {
+    // A step request (the executor's) or the older options (scaffolding: the host reads the older options inside until
+    // the Claude adapter takes over its turns, harness contract step 6).
+    const o = isStepRequest(input) ? legacyFromRequest(input) : (input || {});
     const m = member || {};
     if (o.signal?.aborted) return Promise.reject(abortError());
     if (this.closed) return Promise.reject(this._refusal());

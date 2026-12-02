@@ -1769,6 +1769,7 @@
  "test/server-restart-pauses.test.mjs": 7.84,
  "test/server-resume-engine.test.mjs": 2.63,
  "test/server-shutdown-steps.test.mjs": 1.45,
+ "test/session-cold-redispatch.test.mjs": 0.56,
  "test/session-cost-baseline.test.mjs": 0.65,
  "test/session-cost-conservation.test.mjs": 32.8,
  "test/session-cost.test.mjs": 0.46,
