@@ -1,5 +1,6 @@
 // src/core/title.mjs
-import { runClaude } from './claude-runner.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { requestFromLegacy } from './harness/legacy.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, estimateCost, isPriceableUsage, catalogHasModel } from './config.mjs';
 import { titleModel as storedTitleModel } from './settings.mjs';
@@ -197,7 +198,8 @@ export async function auxTextCall({ systemPrompt, prompt, model, engine = null }
     // A provider 429 (a shared free pool) is retried with the recovery backoff;
     // nothing else is — a title is cosmetic, and an unspawnable CLI (stamped
     // network) would only make the run wait for it.
-    const { text } = await withRecoveryRetry(() => (opts.run || runClaude)({
+    // A test's runner gets the older options; otherwise the call runs as a step request (harness/run-step.mjs).
+    const { text } = await withRecoveryRetry(() => (opts.run || ((o) => runStep(requestFromLegacy(o))))({
       cwd: opts.cwd || process.cwd(),
       systemPrompt,
       prompt,
