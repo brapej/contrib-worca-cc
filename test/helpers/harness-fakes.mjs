@@ -94,8 +94,8 @@ export function caseScrubber(pairs) {
 }
 
 /**
- * Pin one case: the CLI side under argv-snapshots/<harness>/<case>.json, the caller and adapter option shapes under
- * option-snapshots/{caller,adapter}/<harness>-<case>.json.
+ * Pin one case: the CLI side under argv-snapshots/<harness>/<case>.json, the caller options, the step request and the
+ * adapter options under option-snapshots/{caller,request,adapter}/<harness>-<case>.json.
  */
 export function assertCase({ harness, name, rec, tap, scrub, leaks = [] }) {
   const cli = {
@@ -105,6 +105,7 @@ export function assertCase({ harness, name, rec, tap, scrub, leaks = [] }) {
   };
   const all = [...leaks, `PID ${process.pid}`];
   assertFixture(join(ARGV_DIR, harness, `${name}.json`), cli, all);
-  assertFixture(join(OPTION_DIR, 'caller', `${harness}-${name}.json`), tap.caller.map((o) => plainOptions(o, scrub)), all);
+  assertFixture(join(OPTION_DIR, 'caller', `${harness}-${name}.json`), tap.caller.map((o) => plainOptions(o, scrub)), all, { kind: 'caller' });
+  assertFixture(join(OPTION_DIR, 'request', `${harness}-${name}.json`), tap.requests.map((r) => plainOptions(r, scrub)), all, { kind: 'caller' });
   assertFixture(join(OPTION_DIR, 'adapter', `${harness}-${name}.json`), tap.adapter.map((a) => ({ engine: a.engine, opts: plainOptions(a.opts, scrub) })), all);
 }

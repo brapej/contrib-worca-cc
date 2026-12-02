@@ -1,0 +1,79 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "search": true,
+      "shell": true,
+      "skills": true,
+      "subagents": false,
+      "web": true
+    },
+    "bin": "<FAKE_DIR>/qwen",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "extraSettings": {
+          "autoMemoryEnabled": false
+        },
+        "permissionMode": "acceptEdits",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill"
+          ],
+          "offered": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill",
+            "WebFetch",
+            "ToolSearch"
+          ]
+        }
+      }
+    },
+    "harness": "qwen",
+    "isolation": {
+      "runAs": "agent"
+    },
+    "model": {
+      "id": "qwen3-coder"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "session": {
+      "resume": "qwen:<UUID>"
+    },
+    "task": {
+      "instructions": "<SYSTEM_PROMPT>",
+      "prompt": "## Resumed session\n\nYou were interrupted mid-task and this session has been resumed. First verify the\nstate of your previous work (files/artifacts you already wrote), then continue the\nORIGINAL task below to completion. Do not redo work that is already done.\n\n<PROMPT>"
+    },
+    "test": {
+      "mock": false,
+      "mockWriteTargets": []
+    },
+    "workspace": {
+      "cwd": "<PROJECT_DIR>",
+      "writeDirs": [
+        "/abs",
+        "<PIPELINE_DIR>"
+      ]
+    }
+  }
+]

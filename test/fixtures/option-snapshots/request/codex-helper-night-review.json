@@ -1,0 +1,289 @@
+[
+  {
+    "access": {
+      "level": "read",
+      "mcp": {
+        "configPath": "<WORCA_HOME>/tmp/night/mcp-night-<ID>.json",
+        "only": true,
+        "servers": [
+          {
+            "def": {
+              "args": [
+                "--disable-warning=ExperimentalWarning",
+                "<REPO>/src/core/engines/codex-files-mcp.mjs",
+                "--root",
+                "<WORK_DIR>"
+              ],
+              "command": "<NODE>",
+              "type": "stdio"
+            },
+            "name": "worca_files"
+          }
+        ]
+      },
+      "search": true,
+      "shell": false,
+      "skills": false,
+      "subagents": false,
+      "web": false
+    },
+    "billing": {
+      "kind": "aux"
+    },
+    "bin": "<FAKE_DIR>/codex",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "disableSlashCommands": true,
+        "permissionMode": "dontAsk",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Grep",
+            "Glob"
+          ],
+          "offered": [
+            "Read",
+            "Grep",
+            "Glob"
+          ]
+        }
+      }
+    },
+    "harness": "codex",
+    "limits": {
+      "turns": 12
+    },
+    "model": {
+      "effort": "medium",
+      "id": "gpt-5.5"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "rules": [
+      {
+        "deny": "other",
+        "origin": "set",
+        "text": "Bash"
+      },
+      {
+        "deny": "other",
+        "origin": "set",
+        "text": "Edit"
+      },
+      {
+        "deny": "other",
+        "origin": "set",
+        "text": "Write"
+      },
+      {
+        "deny": "other",
+        "origin": "set",
+        "text": "NotebookEdit"
+      },
+      {
+        "deny": "web",
+        "origin": "set",
+        "text": "WebFetch"
+      },
+      {
+        "deny": "web",
+        "origin": "set",
+        "text": "WebSearch"
+      },
+      {
+        "deny": "other",
+        "origin": "set",
+        "text": "Skill"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/worca-cc.db*",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/worca-cc.db*)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/worca.db*",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/worca.db*)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/secrets.json",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/secrets.json)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/worca-vault*",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/worca-vault*)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.env*",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.env*)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/settings.json",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/settings.json)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/plugins/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/plugins/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/tmp/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/tmp/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/logs/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/logs/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/mcp/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/mcp/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/.worca-cc/skills/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/.worca-cc/skills/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.ssh/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.ssh/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.aws/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.aws/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.gnupg/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.gnupg/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.kube/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.kube/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.docker/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.docker/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.claude/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.claude/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.netrc",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.netrc)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.npmrc",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.npmrc)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.config/gh/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.config/gh/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//proc/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//proc/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//**/proxy-login.json*",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//**/proxy-login.json*)"
+      },
+      {
+        "deny": "path",
+        "glob": "//run/secrets/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//run/secrets/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//var/run/secrets/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//var/run/secrets/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "//worca/egress/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(//worca/egress/**)"
+      }
+    ],
+    "task": {
+      "instructions": "You are worca's nightDecider. The developer is away and a run is waiting on a question they would normally answer.\nDecide as THEY would. Their stated preferences (the \"Worca memory\" rules below) outrank everything else.\nYou may read the repository at <WORK_DIR> and the plan files with the read_file, grep and glob tools (absolute paths) to check conventions and scope; never modify anything.\nScore EVERY option of EVERY question on each criterion from 0 (worst) to 10 (best):\n- matchesMemory: agrees with the developer's stated preferences and prior decisions\n- reversible: easy to undo later (fewest irreversible effects: no data loss, no public API/schema commitments)\n- smallestScope: the smallest change that satisfies the task\n- codebaseConventions: fits how this codebase already does things\n- cost: cheaper to build and run\nReply with ONLY this JSON (no prose, no fences):\n{\"decisions\":[{\"id\":\"<question id>\",\"choice\":\"<one option, verbatim>\",\"confidence\":<0-100>,\"rationale\":\"<2-3 sentences>\",\"reversible\":<true|false>,\"scores\":{\"<option>\":{\"matchesMemory\":n,\"reversible\":n,\"smallestScope\":n,\"codebaseConventions\":n,\"cost\":n}}}]}",
+      "prompt": "## Task\n\nT\n\n## Worca memory (the developer's stated preferences)\n\n(none recorded)\n\n## Criteria and weights\n\n## Questions\n\n- id: q1\n  question: undefined\n  options:\n    - \"a\"\n    - \"b\""
+    },
+    "workspace": {
+      "cwd": "<WORK_DIR>"
+    }
+  }
+]

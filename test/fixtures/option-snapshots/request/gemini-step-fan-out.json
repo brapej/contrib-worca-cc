@@ -1,0 +1,83 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "search": true,
+      "shell": true,
+      "skills": true,
+      "subagents": true,
+      "web": true
+    },
+    "bin": "<FAKE_DIR>/gemini",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "extraSettings": {
+          "autoMemoryEnabled": false
+        },
+        "permissionMode": "acceptEdits",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill",
+            "Task",
+            "Agent"
+          ],
+          "offered": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill",
+            "Task",
+            "Agent",
+            "WebFetch",
+            "ToolSearch"
+          ]
+        }
+      }
+    },
+    "harness": "gemini",
+    "isolation": {
+      "env": {
+        "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY": "8"
+      },
+      "runAs": "agent"
+    },
+    "model": {
+      "id": "gemini-2.5-pro"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "task": {
+      "instructions": "<SYSTEM_PROMPT>",
+      "prompt": "<PROMPT>"
+    },
+    "test": {
+      "mock": false,
+      "mockWriteTargets": []
+    },
+    "workspace": {
+      "cwd": "<PROJECT_DIR>",
+      "writeDirs": [
+        "/abs",
+        "<PIPELINE_DIR>"
+      ]
+    }
+  }
+]

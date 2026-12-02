@@ -1,0 +1,69 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "search": true,
+      "shell": false,
+      "skills": false,
+      "subagents": true,
+      "web": false
+    },
+    "bin": "<FAKE_DIR>/claude",
+    "control": {
+      "signal": "<signal>"
+    },
+    "delegation": {
+      "agents": {
+        "worca-x-n_a-1-a1": {
+          "description": "n_a · cycle 1 (worca step)",
+          "effort": "high",
+          "model": "claude-sonnet-4-5",
+          "prompt": "SYS\n\n<!-- worca: step brief -->\n\nTASK",
+          "tools": [
+            "Read",
+            "Edit",
+            "TodoWrite"
+          ]
+        }
+      }
+    },
+    "extras": {
+      "claude": {
+        "agentsViaFile": true,
+        "permissionMode": "acceptEdits",
+        "rawEvents": true,
+        "toolLists": {
+          "allowed": [
+            "Agent",
+            "Task",
+            "Read",
+            "Edit"
+          ]
+        }
+      }
+    },
+    "harness": "claude",
+    "isolation": {
+      "env": {
+        "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"
+      }
+    },
+    "limits": {
+      "turns": 4
+    },
+    "observe": {
+      "onEvent": "<function>",
+      "subagentText": true
+    },
+    "task": {
+      "instructions": "You are the main agent of a worca session. You never do the work yourself.\nEach user message names exactly one sub-agent. Call the Agent tool exactly once, in the foreground, with that subagent_type, a short description and the prompt \"Begin your step.\", and with no other parameter. Never call any other tool. Never run it in the background. Never summarize, check or redo its work, and never answer from earlier turns: when a message says to dispatch, dispatch, even if an earlier attempt exists. When the sub-agent returns, reply with the single word DONE and call nothing else.",
+      "prompt": "Dispatch sub-agent worca-x-n_a-1-a1 (n_a · cycle 1) now: call the Agent tool once, in the foreground, with subagent_type \"worca-x-n_a-1-a1\", a short description, the prompt \"Begin your step.\" and no other parameter. Dispatch again even if an earlier attempt exists. Then reply DONE."
+    },
+    "test": {
+      "mock": false
+    },
+    "workspace": {
+      "cwd": "<WORK_DIR>"
+    }
+  }
+]

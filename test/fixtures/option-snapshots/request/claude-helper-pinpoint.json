@@ -1,0 +1,51 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "mcp": {
+        "only": true
+      },
+      "search": false,
+      "shell": false,
+      "skills": false,
+      "subagents": false,
+      "web": false
+    },
+    "billing": {
+      "kind": "aux"
+    },
+    "bin": "<FAKE_DIR>/claude",
+    "extras": {
+      "claude": {
+        "disableSlashCommands": true,
+        "permissionMode": "dontAsk",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [],
+          "offered": []
+        }
+      }
+    },
+    "isolation": {
+      "cleanEnv": true,
+      "envAllow": []
+    },
+    "model": {
+      "effort": "low",
+      "id": "sonnet"
+    },
+    "observe": {
+      "onEvent": "<function>",
+      "partialText": true
+    },
+    "task": {
+      "instructions": "You explain one highlighted span of text to a busy software engineer. Answer in 2-4 short sentences of plain prose (inline `code` is fine; no headings, no lists, no preamble, no restating the question). Explain what the span means in its context and why it matters there. If the context does not say, say what it most likely means and that it is a guess.",
+      "prompt": "The text comes from undefined.\n\n## Highlighted span\n<<<\n\n>>>\n\nExplain the highlighted span."
+    },
+    "workspace": {
+      "cwd": "<WORK_DIR>/pin"
+    }
+  }
+]

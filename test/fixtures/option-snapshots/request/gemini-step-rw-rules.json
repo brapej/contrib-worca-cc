@@ -1,0 +1,126 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "search": true,
+      "shell": true,
+      "skills": true,
+      "subagents": false,
+      "web": true
+    },
+    "bin": "<FAKE_DIR>/gemini",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "extraSettings": {
+          "autoMemoryEnabled": false
+        },
+        "permissionMode": "acceptEdits",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill"
+          ],
+          "offered": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill",
+            "WebFetch",
+            "ToolSearch"
+          ]
+        }
+      }
+    },
+    "harness": "gemini",
+    "isolation": {
+      "cleanEnv": true,
+      "envAllow": [
+        "SSH_AUTH_SOCK"
+      ],
+      "runAs": "agent"
+    },
+    "model": {
+      "effort": "high",
+      "id": "gemini-2.5-pro"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "rules": [
+      {
+        "deny": "command",
+        "origin": "set",
+        "prefix": [
+          "git",
+          "push"
+        ],
+        "text": "Bash(git push:*)"
+      },
+      {
+        "deny": "command",
+        "origin": "set",
+        "prefix": [
+          "curl"
+        ],
+        "text": "Bash(curl:*)"
+      },
+      {
+        "deny": "path",
+        "glob": "~/.ssh/**",
+        "op": "read",
+        "origin": "set",
+        "text": "Read(~/.ssh/**)"
+      },
+      {
+        "deny": "path",
+        "glob": "/etc/**",
+        "op": "write",
+        "origin": "set",
+        "text": "Edit(/etc/**)"
+      },
+      {
+        "deny": "web",
+        "origin": "set",
+        "text": "WebFetch"
+      },
+      {
+        "deny": "mcp",
+        "origin": "set",
+        "server": "github",
+        "text": "mcp__github__delete_repo",
+        "tool": "delete_repo"
+      }
+    ],
+    "task": {
+      "instructions": "<SYSTEM_PROMPT>",
+      "prompt": "<PROMPT>"
+    },
+    "test": {
+      "mock": false,
+      "mockWriteTargets": []
+    },
+    "workspace": {
+      "cwd": "<PROJECT_DIR>",
+      "writeDirs": [
+        "/abs",
+        "<PIPELINE_DIR>"
+      ]
+    }
+  }
+]

@@ -1,0 +1,48 @@
+[
+  {
+    "access": {
+      "level": "locked",
+      "mcp": {
+        "configPath": "<ASK_SCRATCH>/mcp-msg1.json",
+        "servers": [
+          {
+            "def": {
+              "args": [
+                "/abs/mcp-stdio.mjs"
+              ],
+              "command": "<NODE>",
+              "env": {
+                "WORCA_ASK_THREAD": "ask_0123abcd"
+              }
+            },
+            "name": "worca"
+          }
+        ]
+      }
+    },
+    "bin": "<FAKE_DIR>/opencode",
+    "extras": {
+      "opencode": {
+        "serverAliasSeed": "ask_0123abcd"
+      }
+    },
+    "harness": "opencode",
+    "isolation": {
+      "cleanEnv": true,
+      "envAllow": [
+        "SSH_AUTH_SOCK"
+      ]
+    },
+    "model": {
+      "effort": "medium",
+      "id": "anthropic/claude-sonnet-4-5"
+    },
+    "task": {
+      "instructions": "ASK SYSTEM",
+      "prompt": "How many runs failed today?"
+    },
+    "workspace": {
+      "cwd": "<ASK_SCRATCH>"
+    }
+  }
+]

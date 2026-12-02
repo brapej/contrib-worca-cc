@@ -6,17 +6,6 @@
       "model": null
     }
   ],
-  "caller": [
-    {
-      "allowedTools": [],
-      "cwd": "<CWD>",
-      "engine": "copilot",
-      "mock": true,
-      "prompt": "TITLE",
-      "sandbox": "read-only",
-      "systemPrompt": "SYS"
-    }
-  ],
   "adapter": [
     {
       "engine": "mock",

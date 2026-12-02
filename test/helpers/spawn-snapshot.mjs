@@ -5,8 +5,11 @@
 // work can prove each change leaves every command line as it was.
 //
 // Fixtures: test/fixtures/argv-snapshots/<harness>/<case>.json (the CLI's side) and
-// test/fixtures/option-snapshots/{caller,adapter}/<case>.json (the options). Regenerate after a DELIBERATE change,
-// review the diff: UPDATE_ARGV_SNAPSHOTS=1 WORCA_HOME=$(mktemp -d) node --test test/harness-snapshot-*.test.mjs
+// test/fixtures/option-snapshots/{caller,request,adapter}/<case>.json (the options on the way). Two switches regenerate
+// them, so a change to how callers build their calls can never also accept a change to what a CLI gets:
+//   UPDATE_ARGV_SNAPSHOTS=1    the CLI's side and the adapter's options (what must not change while callers move)
+//   UPDATE_CALLER_SNAPSHOTS=1  what a caller hands the runner and the request runStep gets (what moves)
+// Review the diff: UPDATE_…=1 WORCA_HOME=$(mktemp -d) node --test test/harness-snapshot-*.test.mjs
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -17,7 +20,7 @@ import { _spawnTap } from '../../src/core/claude-runner.mjs';
 export const REPO = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 export const ARGV_DIR = join(REPO, 'test', 'fixtures', 'argv-snapshots');
 export const OPTION_DIR = join(REPO, 'test', 'fixtures', 'option-snapshots');
-export const updating = () => process.env.UPDATE_ARGV_SNAPSHOTS === '1';
+export const updating = (kind = 'argv') => process.env[kind === 'caller' ? 'UPDATE_CALLER_SNAPSHOTS' : 'UPDATE_ARGV_SNAPSHOTS'] === '1';
 
 /**
  * A scrubber: each [from, to] pair replaced, longest `from` first, then the per-run temp names the runner and the
@@ -62,17 +65,18 @@ export function envDropped(childEnv, watch) {
  * @param {unknown} actual
  * @param {string[]} [leaks]
  */
-export function assertFixture(file, actual, leaks = []) {
+export function assertFixture(file, actual, leaks = [], { kind = 'argv' } = {}) {
   const text = `${JSON.stringify(actual, null, 2)}\n`;
   for (const leak of leaks.filter(Boolean)) assert.equal(text.includes(leak), false, `${file}: un-normalised value leaked: ${leak}`);
-  if (updating()) {
+  if (updating(kind)) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text, 'utf8');
     return;
   }
-  assert.ok(existsSync(file), `${file}: no snapshot yet; regenerate with UPDATE_ARGV_SNAPSHOTS=1 (see test/helpers/spawn-snapshot.mjs)`);
+  const sw = kind === 'caller' ? 'UPDATE_CALLER_SNAPSHOTS' : 'UPDATE_ARGV_SNAPSHOTS';
+  assert.ok(existsSync(file), `${file}: no snapshot yet; regenerate with ${sw}=1 (see test/helpers/spawn-snapshot.mjs)`);
   assert.equal(text, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'),
-    `${file}: what the harness receives changed. If deliberate, review the diff and regenerate with UPDATE_ARGV_SNAPSHOTS=1.`);
+    `${file}: ${kind === 'caller' ? 'what a caller hands the runner' : 'what the harness receives'} changed. If deliberate, review the diff and regenerate with ${sw}=1.`);
 }
 
 /**
@@ -101,18 +105,23 @@ export function plainOptions(o, scrub) {
 }
 
 /**
- * Listen to the runner while `fn` runs: every caller option set (what reaches runClaude) and every adapter option set
- * (what the adapter's run gets), in order.
- * @returns {Promise<{result:unknown, error:unknown, caller:object[], adapter:Array<{engine:string, opts:object}>}>}
+ * Listen to the runner while `fn` runs: every caller option set (what reaches runClaude), every step request (what
+ * runStep gets) and every adapter option set (what the adapter's run gets), in order.
+ * @returns {Promise<{result:unknown, error:unknown, caller:object[], requests:object[], adapter:Array<{engine:string, opts:object}>}>}
  */
 export async function tapRunner(fn) {
   const caller = [];
+  const requests = [];
   const adapter = [];
   const prev = _spawnTap.fn;
-  _spawnTap.fn = (kind, a, b) => { if (kind === 'caller') caller.push(a); else adapter.push({ engine: a, opts: b }); };
+  _spawnTap.fn = (kind, a, b) => {
+    if (kind === 'caller') caller.push(a);
+    else if (kind === 'request') requests.push(a);
+    else adapter.push({ engine: a, opts: b });
+  };
   try {
     let result; let error = null;
     try { result = await fn(); } catch (err) { error = err; }
-    return { result, error, caller, adapter };
+    return { result, error, caller, requests, adapter };
   } finally { _spawnTap.fn = prev; }
 }

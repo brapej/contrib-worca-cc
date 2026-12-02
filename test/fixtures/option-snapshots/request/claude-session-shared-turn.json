@@ -1,0 +1,45 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "search": true,
+      "shell": false,
+      "skills": false,
+      "subagents": false,
+      "web": false
+    },
+    "bin": "<FAKE_DIR>/claude",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "permissionMode": "acceptEdits",
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Edit"
+          ]
+        }
+      }
+    },
+    "harness": "claude",
+    "model": {
+      "effort": "high",
+      "id": "claude-sonnet-4-5"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "task": {
+      "instructions": "You are working through a worca pipeline in one conversation. Each user message gives you your role for that step and its task. Follow the latest role only.",
+      "prompt": "## Your role for this step\n\nSYS\n\nTASK"
+    },
+    "test": {
+      "mock": false
+    },
+    "workspace": {
+      "cwd": "<WORK_DIR>"
+    }
+  }
+]

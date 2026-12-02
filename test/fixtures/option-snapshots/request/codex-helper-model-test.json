@@ -1,0 +1,42 @@
+[
+  {
+    "access": {
+      "level": "read",
+      "search": false,
+      "shell": false,
+      "skills": false,
+      "subagents": false,
+      "web": false
+    },
+    "billing": {
+      "kind": "test"
+    },
+    "bin": "<FAKE_DIR>/codex",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "permissionMode": "acceptEdits",
+        "toolLists": {
+          "allowed": []
+        }
+      }
+    },
+    "harness": "codex",
+    "model": {
+      "effort": "low",
+      "id": "gpt-5.5"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "task": {
+      "instructions": "You are a connectivity check. Reply with exactly OK.",
+      "prompt": "Reply with exactly OK."
+    },
+    "workspace": {
+      "cwd": "<REPO>"
+    }
+  }
+]
