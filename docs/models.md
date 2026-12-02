@@ -61,6 +61,9 @@ run a model follows from its connection, never from a setting:
 | Through a provider: chat completions, OpenRouter routing, GitHub Copilot, Anthropic-compatible | Claude Code (through the bridge) |
 
 Copilot, Cursor and Goose take no endpoint: they run their own sign-in's models.
+Copilot, Gemini CLI, Goose, OpenCode and Qwen Code can reach provider models
+through the bridge once a live run with their tool has checked it; until then
+this table holds. See [harness-contract.md](harness-contract.md#turning-a-front-on-for-a-harness).
 
 - A model that runs on two harnesses is added once. Models › Catalogue lists it
   in both harness groups and counts it once, every picker on a run of either
