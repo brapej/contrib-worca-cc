@@ -1,0 +1,35 @@
+{
+  "spawnLog": [
+    {
+      "engine": "copilot",
+      "sandbox": "read-only",
+      "model": null
+    }
+  ],
+  "caller": [
+    {
+      "allowedTools": [],
+      "cwd": "<CWD>",
+      "engine": "copilot",
+      "mock": true,
+      "prompt": "TITLE",
+      "sandbox": "read-only",
+      "systemPrompt": "SYS"
+    }
+  ],
+  "adapter": [
+    {
+      "engine": "mock",
+      "opts": {
+        "cwd": "<CWD>",
+        "onEvent": "<function>",
+        "permissionMode": "acceptEdits",
+        "prompt": "TITLE",
+        "resumeSessionId": "<undefined>",
+        "signal": "<undefined>",
+        "systemPrompt": "SYS",
+        "workspaceWriteTargets": "<undefined>"
+      }
+    }
+  ]
+}

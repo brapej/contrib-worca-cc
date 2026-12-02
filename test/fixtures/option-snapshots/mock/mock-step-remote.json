@@ -1,0 +1,43 @@
+{
+  "spawnLog": [
+    {
+      "engine": "claude",
+      "sandbox": null,
+      "model": "sonnet",
+      "execEnv": "sbx-1",
+      "resume": "sess-2"
+    }
+  ],
+  "caller": [
+    {
+      "cwd": "<CWD>",
+      "engine": "claude",
+      "execEnv": {
+        "remote": true,
+        "runInProcess": "<function>",
+        "sandboxId": "sbx-1",
+        "title": "E2B"
+      },
+      "mock": true,
+      "model": "sonnet",
+      "prompt": "MOCK_ROLE: generic-producer\nTASK",
+      "resumeSessionId": "sess-2",
+      "systemPrompt": "SYS"
+    }
+  ],
+  "adapter": [
+    {
+      "engine": "mock",
+      "opts": {
+        "cwd": "<CWD>",
+        "onEvent": "<function>",
+        "permissionMode": "acceptEdits",
+        "prompt": "MOCK_ROLE: generic-producer\nTASK",
+        "resumeSessionId": "sess-2",
+        "signal": "<undefined>",
+        "systemPrompt": "SYS",
+        "workspaceWriteTargets": "<undefined>"
+      }
+    }
+  ]
+}

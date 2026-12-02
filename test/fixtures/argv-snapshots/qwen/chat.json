@@ -1,0 +1,46 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--approval-mode",
+    "yolo",
+    "--session-id",
+    "<UUID>",
+    "--model",
+    "qwen3-coder",
+    "--append-system-prompt",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nASK SYSTEM",
+    "--allowed-mcp-server-names",
+    "worca",
+    "--core-tools",
+    "__worca_no_core_tool__",
+    "--exclude-tools",
+    "exec,edit,write_file,read_file,zoom_image,grep_search,glob,run_shell_command,todo_write,save_memory,manage_memory,search_memory,agent,skill,exit_plan_mode,enter_plan_mode,web_fetch,web_search,image_gen,list_directory,lsp,ask_user_question,cron_create,cron_list,cron_delete,loop_wakeup,create_sub_session,list_agents,task_stop,task_create,task_update,task_list,team_create,team_delete,team_plan_approval,request_shutdown,send_message,structured_output,monitor,notebook_edit,tool_call,tool_search,read_mcp_resource,advisor,enter_worktree,exit_worktree,workflow,artifact,record_artifact,record_source,report_findings,get_goal,update_goal,omni_downsample_image,omni_downscale_video,omni_downsample_audio,omni_extract_keyframes,omni_extract_audio,omni_clip_video,omni_convert_image,omni_transcribe_audio,omni_clip_image,omni_clip_audio,omni_caption_image,omni_caption_audio,omni_ocr_image,omni_understand_video_segments,omni_recall_media_memory,propose_goal,display_image"
+  ],
+  "stdin": "How many runs failed today?",
+  "cwd": "<ASK_SCRATCH>",
+  "files": {
+    ".qwen/settings.json": null,
+    "system": "{\n  \"mcpServers\": {\n    \"worca\": {\n      \"command\": \"<NODE>\",\n      \"args\": [\n        \"/abs/mcp-stdio.mjs\"\n      ],\n      \"env\": {\n        \"SSH_AUTH_SOCK\": \"${SSH_AUTH_SOCK}\",\n        \"WORCA_ASK_THREAD\": \"ask_0123abcd\"\n      }\n    }\n  },\n  \"model\": {\n    \"reasoningEffort\": \"medium\"\n  },\n  \"tools\": {\n    \"toolSearch\": {\n      \"enabled\": false\n    },\n    \"discoveryCommand\": \"\",\n    \"callCommand\": \"\"\n  },\n  \"mcp\": {\n    \"serverCommand\": \"\"\n  },\n  \"memory\": {\n    \"enableManagedAutoMemory\": false,\n    \"enableManagedAutoDream\": false,\n    \"enableAutoSkill\": false,\n    \"enableTeamMemory\": false,\n    \"enableTeamMemorySync\": false,\n    \"enableStructuredRecall\": false,\n    \"mem0\": null\n  },\n  \"disableAllHooks\": true\n}\n"
+  },
+  "envAdded": {
+    "PWD": "<ASK_SCRATCH>",
+    "QWEN_CODE_DISABLE_ARTIFACT": "1",
+    "QWEN_CODE_DISABLE_CRON": "1",
+    "QWEN_CODE_DISABLE_WORKFLOWS": "1",
+    "QWEN_CODE_ENABLE_AGENT_COLLABORATION": "0",
+    "QWEN_CODE_ENABLE_AGENT_TEAM": "0",
+    "QWEN_CODE_ENABLE_ARTIFACT": "0",
+    "QWEN_CODE_ENABLE_OMNI": "0",
+    "QWEN_CODE_ENABLE_WORKFLOWS": "0",
+    "QWEN_CODE_MEMORY_STRUCTURED_RECALL": "0",
+    "QWEN_CODE_MEMORY_TEAM": "0",
+    "QWEN_CODE_MEMORY_TEAM_SYNC": "0",
+    "QWEN_CODE_SAFE_MODE": "0",
+    "QWEN_CODE_SUPPRESS_YOLO_WARNING": "1",
+    "QWEN_CODE_SYSTEM_SETTINGS_PATH": "<WORCA_HOME>/tmp/qwen/<SCRATCH>/system-settings.json",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

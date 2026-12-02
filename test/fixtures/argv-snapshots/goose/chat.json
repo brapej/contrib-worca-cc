@@ -1,0 +1,44 @@
+{
+  "args": [
+    "run",
+    "-q",
+    "--output-format",
+    "stream-json",
+    "--no-profile",
+    "--provider",
+    "openai",
+    "--model",
+    "gpt-5.4",
+    "--system",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nASK SYSTEM",
+    "--with-extension",
+    "'<WORCA_HOME>/tmp/goose/worca-<SCRATCH>/worca'",
+    "--name",
+    "worca-<SCRATCH>",
+    "-i",
+    "-"
+  ],
+  "stdin": "How many runs failed today?",
+  "cwd": "<ASK_SCRATCH>",
+  "files": {
+    "wrappers": {
+      "<WORCA_HOME>/tmp/goose/worca-<SCRATCH>/worca": "#!/bin/sh\n# worca: MCP server worca for goose (engines/goose.mjs)\nSSH_AUTH_SOCK=\"$WORCAMCP1_SSH_AUTH_SOCK\"; export SSH_AUTH_SOCK; unset WORCAMCP1_SSH_AUTH_SOCK\nHOME=\"$WORCAMCP1_HOME\"; export HOME; unset WORCAMCP1_HOME\nWORCA_ASK_THREAD=\"$WORCAMCP1_WORCA_ASK_THREAD\"; export WORCA_ASK_THREAD; unset WORCAMCP1_WORCA_ASK_THREAD\nexec '<NODE>' '/abs/mcp-stdio.mjs'\n"
+    }
+  },
+  "envAdded": {
+    "GOOSE_MODE": "auto",
+    "GOOSE_THINKING_EFFORT": "medium",
+    "HOME": "<WORCA_HOME>/engines/goose/chat-home",
+    "PWD": "<ASK_SCRATCH>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>",
+    "WORCAMCP1_HOME": "<HOME>",
+    "WORCAMCP1_SSH_AUTH_SOCK": "/var/run/com.apple.launchd.DP6zUsvzL7/Listeners",
+    "WORCAMCP1_WORCA_ASK_THREAD": "ask_0123abcd",
+    "XDG_CACHE_HOME": "<WORCA_HOME>/engines/goose/chat-home/.cache",
+    "XDG_CONFIG_HOME": "<WORCA_HOME>/engines/goose/chat-home/.config",
+    "XDG_DATA_HOME": "<WORCA_HOME>/engines/goose/chat-home/.local/share",
+    "XDG_STATE_HOME": "<WORCA_HOME>/engines/goose/chat-home/.local/state"
+  }
+}

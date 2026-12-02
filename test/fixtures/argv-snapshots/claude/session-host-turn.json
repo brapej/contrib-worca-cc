@@ -1,0 +1,34 @@
+{
+  "args": [
+    "-p",
+    "Dispatch sub-agent worca-x-n_a-1-a1 (n_a · cycle 1) now: call the Agent tool once, in the foreground, with subagent_type \"worca-x-n_a-1-a1\", a short description, the prompt \"Begin your step.\" and no other parameter. Dispatch again even if an earlier attempt exists. Then reply DONE.",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "acceptEdits",
+    "--append-system-prompt",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\nYou are the main agent of a worca session. You never do the work yourself.\nEach user message names exactly one sub-agent. Call the Agent tool exactly once, in the foreground, with that subagent_type, a short description and the prompt \"Begin your step.\", and with no other parameter. Never call any other tool. Never run it in the background. Never summarize, check or redo its work, and never answer from earlier turns: when a message says to dispatch, dispatch, even if an earlier attempt exists. When the sub-agent returns, reply with the single word DONE and call nothing else.",
+    "--settings",
+    "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"\\\"<NODE>\\\" \\\"<REPO>/src/core/host-guard.mjs\\\"\"}]}]}}",
+    "--allowedTools",
+    "Agent,Task,Read,Edit",
+    "--max-turns",
+    "4",
+    "--forward-subagent-text",
+    "--agents",
+    "<TMP>/worca-claude-<RAND>/agents.json"
+  ],
+  "stdin": "",
+  "cwd": "<WORK_DIR>",
+  "files": {
+    "--agents": "{\"worca-x-n_a-1-a1\":{\"description\":\"n_a · cycle 1 (worca step)\",\"prompt\":\"SYS\\n\\n<!-- worca: step brief -->\\n\\nTASK\",\"tools\":[\"Read\",\"Edit\",\"TodoWrite\"],\"model\":\"claude-sonnet-4-5\",\"effort\":\"high\"}}"
+  },
+  "envAdded": {
+    "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+    "CLAUDE_CODE_FORK_SUBAGENT": "0",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

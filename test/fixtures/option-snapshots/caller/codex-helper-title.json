@@ -1,0 +1,27 @@
+[
+  {
+    "allowedTools": [],
+    "bin": "<FAKE_DIR>/codex",
+    "cwd": "<WORK_DIR>",
+    "disableSlashCommands": "<undefined>",
+    "effort": "low",
+    "engine": "codex",
+    "envAllowlist": "<undefined>",
+    "envScrub": "<undefined>",
+    "mcpConfigPath": "<undefined>",
+    "mock": false,
+    "model": "gpt-5.5",
+    "modelEnv": "<undefined>",
+    "noSessionPersistence": "<undefined>",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "prompt": "Write the title for this task:\n\nAdd a README badge for the test status",
+    "sandbox": "read-only",
+    "settingSources": "<undefined>",
+    "signal": "<undefined>",
+    "spawnKind": "aux",
+    "strictMcpConfig": "<undefined>",
+    "systemPrompt": "You write a SHORT, human-readable title for a software task. Rules: 3–8 words, Title Case-ish, no trailing period, no quotes, no markdown, no preamble. Output ONLY the title on a single line. Never ask questions, never ask for more context, never apologize or explain. If the task is vague or conversational, still output your best-guess topic title.",
+    "tools": "<undefined>"
+  }
+]

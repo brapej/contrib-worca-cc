@@ -1,0 +1,34 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--approval-mode",
+    "yolo",
+    "--session-id",
+    "<UUID>",
+    "--model",
+    "qwen3-coder",
+    "--append-system-prompt",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\n<SYSTEM_PROMPT>",
+    "--include-directories",
+    "/abs",
+    "--include-directories",
+    "<PIPELINE_DIR>",
+    "--allowed-mcp-server-names",
+    "__worca_no_mcp_server__"
+  ],
+  "stdin": "<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    ".qwen/settings.json": null,
+    "system": "{\n  \"permissions\": {\n    \"deny\": [\n      \"Bash(git push:*)\",\n      \"Bash(curl:*)\",\n      \"Read(~/.ssh/**)\",\n      \"Edit(/etc/**)\",\n      \"WebFetch\",\n      \"mcp__github__delete_repo\"\n    ]\n  },\n  \"model\": {\n    \"reasoningEffort\": \"high\"\n  }\n}\n"
+  },
+  "envAdded": {
+    "PWD": "<PROJECT_DIR>",
+    "QWEN_CODE_SUPPRESS_YOLO_WARNING": "1",
+    "QWEN_CODE_SYSTEM_SETTINGS_PATH": "<WORCA_HOME>/tmp/qwen/<SCRATCH>/system-settings.json",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

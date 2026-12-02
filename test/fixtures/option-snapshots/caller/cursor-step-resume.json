@@ -1,0 +1,66 @@
+[
+  {
+    "addDirs": "<undefined>",
+    "agents": "<undefined>",
+    "allowedTools": [
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Bash",
+      "Grep",
+      "Glob",
+      "Skill"
+    ],
+    "appendSubagentSystemPrompt": "<undefined>",
+    "asAgent": true,
+    "bin": "<FAKE_DIR>/cursor-agent",
+    "cwd": "<PROJECT_DIR>",
+    "disallowedTools": "<undefined>",
+    "effort": "<undefined>",
+    "engine": "cursor",
+    "envAllowlist": "<undefined>",
+    "envScrub": "<undefined>",
+    "execEnv": "<undefined>",
+    "extraSettings": {
+      "autoMemoryEnabled": false
+    },
+    "mcpConfigPath": "<undefined>",
+    "mcpServerGrants": "<undefined>",
+    "mcpjsonProjectDir": "<undefined>",
+    "memoryLoadLog": "<undefined>",
+    "mock": false,
+    "model": "gpt-5",
+    "modelEnv": "<undefined>",
+    "onEvent": "<function>",
+    "permissionMode": "acceptEdits",
+    "permissionRules": "<undefined>",
+    "pluginDirs": "<undefined>",
+    "prompt": "## Resumed session\n\nYou were interrupted mid-task and this session has been resumed. First verify the\nstate of your previous work (files/artifacts you already wrote), then continue the\nORIGINAL task below to completion. Do not redo work that is already done.\n\n<PROMPT>",
+    "redactValues": "<undefined>",
+    "resumeSessionId": "cursor:<UUID>",
+    "settingSources": [
+      "project"
+    ],
+    "signal": "<signal>",
+    "spawnEnv": "<undefined>",
+    "systemPrompt": "<SYSTEM_PROMPT>",
+    "tools": [
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "Bash",
+      "Grep",
+      "Glob",
+      "Skill",
+      "WebFetch",
+      "ToolSearch"
+    ],
+    "workspaceWriteTargets": [],
+    "writableDirs": [
+      "/abs",
+      "<PIPELINE_DIR>"
+    ]
+  }
+]

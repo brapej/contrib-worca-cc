@@ -1,0 +1,31 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--approval-mode",
+    "yolo",
+    "--resume",
+    "<UUID>",
+    "--model",
+    "gemini-2.5-pro",
+    "--include-directories",
+    "/abs",
+    "--include-directories",
+    "<PIPELINE_DIR>",
+    "--allowed-mcp-server-names",
+    "__worca_no_mcp_server__"
+  ],
+  "stdin": "=== SYSTEM ===\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\n<SYSTEM_PROMPT>\n=== END SYSTEM ===\n\n## Resumed session\n\nYou were interrupted mid-task and this session has been resumed. First verify the\nstate of your previous work (files/artifacts you already wrote), then continue the\nORIGINAL task below to completion. Do not redo work that is already done.\n\n<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    ".gemini/settings.json": null,
+    "policy": null
+  },
+  "envAdded": {
+    "GEMINI_CLI_TRUST_WORKSPACE": "true",
+    "PWD": "<PROJECT_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

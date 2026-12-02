@@ -1,0 +1,34 @@
+{
+  "args": [
+    "run",
+    "-q",
+    "--output-format",
+    "stream-json",
+    "--no-profile",
+    "--with-builtin",
+    "developer",
+    "--provider",
+    "openai",
+    "--model",
+    "gpt-5.4",
+    "--system",
+    "## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\n<SYSTEM_PROMPT>",
+    "--resume",
+    "--name",
+    "worca-00000000",
+    "-i",
+    "-"
+  ],
+  "stdin": "## Resumed session\n\nYou were interrupted mid-task and this session has been resumed. First verify the\nstate of your previous work (files/artifacts you already wrote), then continue the\nORIGINAL task below to completion. Do not redo work that is already done.\n\n<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    "wrappers": {}
+  },
+  "envAdded": {
+    "GOOSE_MODE": "auto",
+    "PWD": "<PROJECT_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

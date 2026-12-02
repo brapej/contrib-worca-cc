@@ -1,0 +1,29 @@
+{
+  "args": [
+    "run",
+    "--format",
+    "json",
+    "--auto",
+    "--pure",
+    "--print-logs",
+    "--log-level",
+    "ERROR",
+    "--agent",
+    "worca-node",
+    "-m",
+    "anthropic/claude-sonnet-4-5"
+  ],
+  "stdin": "<PROMPT>",
+  "cwd": "<PROJECT_DIR>",
+  "files": {},
+  "envAdded": {
+    "OPENCODE_CONFIG_CONTENT": "{\"agent\":{\"worca-node\":{\"mode\":\"primary\",\"description\":\"The worca pipeline agent for this call.\",\"prompt\":\"{file:<WORCA_HOME>/tmp/opencode/<SCRATCH>/node.md}\",\"permission\":{\"task\":{\"*\":\"deny\",\"worca-investigator\":\"allow\"},\"execute\":\"deny\"}},\"worca-investigator\":{\"mode\":\"subagent\",\"description\":\"Read-only investigator for a worca pipeline agent: give it an area, a question and the directories to look in.\",\"prompt\":\"{file:<WORCA_HOME>/tmp/opencode/<SCRATCH>/investigator.md}\",\"permission\":{\"*\":\"deny\",\"read\":{\"*\":\"allow\"},\"glob\":\"allow\",\"grep\":\"allow\",\"list\":\"allow\",\"external_directory\":\"allow\"}},\"general\":{\"disable\":true},\"explore\":{\"disable\":true}}}",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+    "OPENCODE_DISABLE_SHARE": "1",
+    "PWD": "<PROJECT_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

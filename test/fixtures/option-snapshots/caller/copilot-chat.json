@@ -1,0 +1,20 @@
+[
+  {
+    "askLockdown": true,
+    "bin": "<FAKE_DIR>/copilot",
+    "cwd": "<ASK_SCRATCH>",
+    "effort": "medium",
+    "engine": "copilot",
+    "envAllowlist": [
+      "SSH_AUTH_SOCK"
+    ],
+    "envScrub": true,
+    "mcpConfigPath": "<ASK_SCRATCH>/mcp-msg1.json",
+    "model": "copilot/gpt-5.5",
+    "onEvent": "<undefined>",
+    "prompt": "How many runs failed today?",
+    "sandbox": "read-only",
+    "signal": "<undefined>",
+    "systemPrompt": "ASK SYSTEM"
+  }
+]

@@ -50,6 +50,10 @@ export {
 export { DEFAULT_SIGKILL_GRACE_MS, sigkillGraceMs, buildSpawnEnv, cleanRunEnv, SPAWN_ENV_BASE } from './engines/spawn.mjs';
 export { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, MOCK_ROLE_MEMORY_DEFRAG, memoryDirsFromPrompt, mockSpawnLog, recordMockSpawn } from './engines/mock.mjs';
 
+/** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner,
+ *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
+export const _spawnTap = { fn: null };
+
 /**
  * Whether mock mode is active. Driven by WORCA_MOCK or an explicit opts.mock
  * passed through by the orchestrator (handled by caller mapping mock->env or
@@ -138,6 +142,7 @@ export function mockEnabled(opts) {
  * @returns {Promise<{text:string, exitCode:number}>}
  */
 export async function runClaude(o = {}) {
+  if (_spawnTap.fn) _spawnTap.fn('caller', o);
   // NOTE: this destructure + the engine.run call below are the GATE, not a
   // pass-through. Every field must be named in BOTH places or it is silently
   // dropped before runClaudeProcess sees it — a field added only to buildClaudeArgs would
@@ -264,6 +269,7 @@ export async function runClaude(o = {}) {
     // prompt to replace, so it is a real-spawn-only option (the call below carries it). readGuard and writeGuard are
     // not named either: the mock spawns nothing, so there is no tool call to guard.
     const mockOpts = { cwd, systemPrompt, prompt, onEvent, signal, resumeSessionId, workspaceWriteTargets, permissionMode };
+    if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, mockOpts);
     return execEnv?.remote ? execEnv.runInProcess((opts) => engine.run(opts), mockOpts) : engine.run(mockOpts);
   }
 
@@ -281,7 +287,7 @@ export async function runClaude(o = {}) {
     }
   }
 
-  return engine.run({
+  const engineOpts = {
     cwd,
     systemPrompt,
     systemPromptMode,
@@ -342,5 +348,7 @@ export async function runClaude(o = {}) {
     runId,
     threadId,
     serverAliasSeed,
-  });
+  };
+  if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, engineOpts);
+  return engine.run(engineOpts);
 }

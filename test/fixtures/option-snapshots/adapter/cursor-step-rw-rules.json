@@ -1,0 +1,103 @@
+[
+  {
+    "engine": "cursor",
+    "opts": {
+      "addDirs": "<undefined>",
+      "agents": "<undefined>",
+      "agentsViaFile": "<undefined>",
+      "allowedTools": [
+        "Read",
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "Bash",
+        "Grep",
+        "Glob",
+        "Skill"
+      ],
+      "appendSubagentSystemPrompt": "<undefined>",
+      "argvInlineLimit": "<undefined>",
+      "asAgent": true,
+      "askLockdown": "<undefined>",
+      "billTo": "<undefined>",
+      "bin": "<FAKE_DIR>/cursor-agent",
+      "cliDefault": "<undefined>",
+      "cwd": "<PROJECT_DIR>",
+      "disableSlashCommands": "<undefined>",
+      "disallowedTools": "<undefined>",
+      "effort": "high",
+      "envAllowlist": [
+        "SSH_AUTH_SOCK"
+      ],
+      "envScrub": true,
+      "execEnv": "<undefined>",
+      "extraSettings": {
+        "autoMemoryEnabled": false
+      },
+      "forwardSubagentText": "<undefined>",
+      "images": "<undefined>",
+      "includePartialMessages": "<undefined>",
+      "mainThreadGuard": "<undefined>",
+      "maxBudgetUsd": "<undefined>",
+      "maxTurns": "<undefined>",
+      "mcpConfigPath": "<undefined>",
+      "mcpServerGrants": "<undefined>",
+      "memoryLoadLog": "<undefined>",
+      "model": "gpt-5",
+      "modelEnv": "<undefined>",
+      "noGit": false,
+      "noSessionPersistence": "<undefined>",
+      "onEvent": "<function>",
+      "permissionMode": "acceptEdits",
+      "permissionRules": {
+        "deny": [
+          "Bash(git push:*)",
+          "Bash(curl:*)",
+          "Read(~/.ssh/**)",
+          "Edit(/etc/**)",
+          "WebFetch",
+          "mcp__github__delete_repo"
+        ]
+      },
+      "pluginDirs": "<undefined>",
+      "pluginsOff": "<undefined>",
+      "prompt": "<PROMPT>",
+      "rawEvents": "<undefined>",
+      "readGuard": "<undefined>",
+      "redactValues": "<undefined>",
+      "resumeSessionId": "<undefined>",
+      "runId": "<undefined>",
+      "runLoadsUserSettings": "<undefined>",
+      "sandbox": "<undefined>",
+      "serverAliasSeed": "<undefined>",
+      "settingSources": [
+        "project"
+      ],
+      "signal": "<signal>",
+      "spawnEnv": "<undefined>",
+      "spawnKind": "<undefined>",
+      "strictMcpConfig": "<undefined>",
+      "systemPrompt": "<SYSTEM_PROMPT>",
+      "systemPromptMode": "<undefined>",
+      "threadId": "<undefined>",
+      "tools": [
+        "Read",
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "Bash",
+        "Grep",
+        "Glob",
+        "Skill",
+        "WebFetch",
+        "ToolSearch"
+      ],
+      "tryGuard": "<undefined>",
+      "writableDirs": [
+        "/abs",
+        "<PIPELINE_DIR>"
+      ],
+      "writeGuard": "<undefined>"
+    }
+  }
+]

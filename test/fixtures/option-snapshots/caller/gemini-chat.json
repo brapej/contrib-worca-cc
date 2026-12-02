@@ -1,0 +1,20 @@
+[
+  {
+    "askLockdown": true,
+    "bin": "<FAKE_DIR>/gemini",
+    "cwd": "<ASK_SCRATCH>/gemini/ask_0123abcd",
+    "effort": "medium",
+    "engine": "gemini",
+    "envAllowlist": [
+      "SSH_AUTH_SOCK"
+    ],
+    "envScrub": true,
+    "mcpConfigPath": "<ASK_SCRATCH>/mcp-msg1.json",
+    "model": "gemini-2.5-pro",
+    "onEvent": "<undefined>",
+    "prompt": "How many runs failed today?",
+    "sandbox": "read-only",
+    "signal": "<undefined>",
+    "systemPrompt": "ASK SYSTEM"
+  }
+]

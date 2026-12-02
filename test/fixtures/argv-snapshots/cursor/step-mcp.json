@@ -1,0 +1,25 @@
+{
+  "args": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--force",
+    "--approve-mcps",
+    "--model",
+    "gpt-5",
+    "=== SYSTEM ===\n## Host process protection\nYou run under the worca app server (PID <PID>, `node ui/server.mjs`). Never kill it, and never kill any process you did not spawn yourself.\nPattern kills are forbidden and a PreToolUse hook blocks them on every OS: `pkill`, `killall`, `xargs kill`, `taskkill /IM`, `Stop-Process -Name`, `wmic process … delete`, and any `kill` fed from a pipe, variable, or substitution (e.g. `ps aux | grep … | while read p; do kill $p; done`).\nTo stop a process you started: record its PID when you spawn it (or list PIDs with `ps`, which is always allowed), then run `kill <literal pid>`.\n\n<SYSTEM_PROMPT>\n=== END SYSTEM ===\n\n<PROMPT>"
+  ],
+  "stdin": null,
+  "cwd": "<PROJECT_DIR>",
+  "files": {
+    ".cursor/cli.json": null,
+    ".cursor/mcp.json": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"gh-mcp\",\n      \"args\": [\n        \"--stdio\"\n      ],\n      \"env\": {\n        \"GITHUB_TOKEN\": \"${env:MCPSECRET_GITHUB}\"\n      }\n    }\n  }\n}\n"
+  },
+  "envAdded": {
+    "MCPSECRET_GITHUB": "<SECRET>",
+    "PWD": "<PROJECT_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "args": [
+    "run",
+    "--format",
+    "json",
+    "--auto",
+    "--pure",
+    "--print-logs",
+    "--log-level",
+    "ERROR",
+    "--agent",
+    "worca-chat-<ID>",
+    "-m",
+    "anthropic/claude-sonnet-4-5"
+  ],
+  "stdin": "What does this repo do?",
+  "cwd": "<REPO_DIR>",
+  "files": {},
+  "envAdded": {
+    "OPENCODE_CONFIG_CONTENT": "{\"agent\":{\"worca-chat-<ID>\":{\"mode\":\"primary\",\"description\":\"worca chat\",\"prompt\":\"{file:<WORCA_HOME>/tmp/opencode/<SCRATCH>/node.md}\",\"permission\":{\"*\":\"deny\"}},\"general\":{\"disable\":true},\"explore\":{\"disable\":true}}}",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+    "OPENCODE_DISABLE_SHARE": "1",
+    "PWD": "<REPO_DIR>",
+    "WORCA_HOME": "<AGENT_HOME>",
+    "WORCA_HOST_PID": "<PID>",
+    "WORCA_TEST_CONCURRENCY": "<N>"
+  }
+}
