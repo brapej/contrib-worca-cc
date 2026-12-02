@@ -404,6 +404,22 @@ test('runClaude forwards images and askLockdown to the codex adapter', POSIX, as
   assert.ok(args.includes('shell_tool'));
 });
 
+test('"Let Codex decide" (#1450) reaches codex through runOpts and runClaude: no -m; without it worca names its default', POSIX, async () => {
+  const { runOpts } = await import('../src/core/phases.mjs');
+  const dir = tmp();
+  const fake = fakeCodex(dir, 'ok');
+  // A step's own options, as the executor builds them (graph/executor.mjs spawnAgent).
+  const opts = (c) => runOpts({ projectDir: dir, claudeOpts: { engine: 'codex', bin: fake.bin, ...c } }, { role: 'implementer', prompt: 'P', systemPrompt: 'S' });
+  const prev = process.env.WORCA_MOCK; delete process.env.WORCA_MOCK;
+  try {
+    await runClaude(opts({ cliDefault: true }));
+    assert.equal(fake.args().includes('-m'), false, 'codex picks its own model');
+    await runClaude(opts({}));
+    const args = fake.args();
+    assert.equal(args[args.indexOf('-m') + 1], CODEX_DEFAULT_MODEL);
+  } finally { if (prev !== undefined) process.env.WORCA_MOCK = prev; }
+});
+
 test('normalizer: codex\'s native web search surfaces as WebSearch with its query', () => {
   const n = createCodexNormalizer({ model: 'gpt-5.5' });
   const out = n.push({ type: 'item.completed', item: { id: 'w1', type: 'web_search', query: 'worca' } });
