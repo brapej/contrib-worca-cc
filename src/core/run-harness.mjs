@@ -82,6 +82,7 @@ import {
 import { fanoutCap, mapWithCap } from './fanout.mjs';
 import { modelLabelOf, resolveStepModels, observeModelCost, resolveModelCost, modelCostConfig, readTeamMetricsPrefs, modelHasBaseUrlRouting, bridgedModelInfo, catalogHasModel, engineOfModel, enginesOfModel, modelRunsOn, modelConnection, foreignRunModel, modelForEngine, listModels, liveCostRates, listCostRates, estimateCost, resolveModelEnv } from './config.mjs';
 import { getEngine, selectRunEngine, CAPABILITY_FALLBACKS, describeUnattachableMcp } from './engines/index.mjs';
+import { ruleGate } from './harness/plan.mjs';
 import { bridgeCallsFor, bridgeCostFor, forgetBridgeTag } from './bridge/telemetry.mjs';
 import { readGuardrailSet, defaultGuardrailSetId } from './guardrail-store.mjs';
 import { unionGuardrails, guardrailsToPermissionRules, mergePermissionRules, gateRules } from './guardrails.mjs';
@@ -3979,20 +3980,20 @@ export class RunHarness extends EventEmitter {
     return null;
   }
 
-  /** The deny rules of `rules` a harness (`name`, the run's by default) cannot hold: all of them on an engine without
-   *  permission rules, the adapter's answer on one that holds part (codex: command prefixes), none on Claude. */
+  /** The deny rules of `rules` a harness (`name`, the run's by default) cannot hold, from its plan: all of them on an
+   *  engine without permission rules, those it cannot hold on one that holds part (codex: command prefixes), none on Claude. */
   _engineUnenforced(rules, name = this.claude.engine || 'claude') {
-    if (name === 'claude' || !hasPermissionRules(rules)) return [];
-    const adapter = getEngine(name);
-    if (adapter.capabilities.permissionRules === false) return Object.values(rules).flat().filter((r) => typeof r === 'string');
-    return typeof adapter.unenforcedRules === 'function' ? adapter.unenforcedRules(rules) : [];
+    return this._ruleGate(rules, name).unenforced;
+  }
+
+  /** The harness's plan (engines/<name>-plan.mjs) for a rule set: the rules it cannot hold and those it holds in part. */
+  _ruleGate(rules, name) {
+    return ruleGate(name, rules, { adapterOf: getEngine, ctx: { remote: !!this._execBackend } });
   }
 
   /** The deny rules of `rules` a harness holds only in part (codex: command rules, CODEX_COMMAND_RULE_REACH). */
   _enginePartial(rules, name = this.claude.engine || 'claude') {
-    if (name === 'claude' || !hasPermissionRules(rules)) return [];
-    const adapter = getEngine(name);
-    return adapter.capabilities.permissionRules !== false && typeof adapter.partialRules === 'function' ? adapter.partialRules(rules) : [];
+    return this._ruleGate(rules, name).partial;
   }
 
   /** In words, how far this run's engine holds the rules it holds only in part (the adapter's `ruleReach`). */
@@ -4354,9 +4355,12 @@ export class RunHarness extends EventEmitter {
       const adapter = getEngine(name);
       if (this.claude.mock || (remote && helperEngineFor(name) !== name) || typeof adapter.preflight !== 'function') continue;
       // The run's bin belongs to the run's engine: a harness only steps reach is checked on its own default binary.
-      const r = await adapter.preflight({ ...(name === dflt && this.claude.bin ? { bin: this.claude.bin } : {}), ...(name === 'codex' ? { signIn: this._codexSignIn } : {}),
-        ...(name === 'opencode' ? { defaultModel: await this._opencodeOnDefaultModel(), envScrub: !!guardrails?.envScrub,
-          envAllowlist: guardrails?.envScrub ? guardrails.envAllowlist : undefined } : {}) });
+      // One neutral argument object for every harness's run-start check; each reads what it needs (the sign-in, whether
+      // some step names no model, the env the agent gets).
+      const r = await adapter.preflight({ ...(name === dflt && this.claude.bin ? { bin: this.claude.bin } : {}),
+        usesSignIn: name === 'codex' ? this._codexSignIn : undefined,
+        usesDefaultModel: name === 'opencode' ? await this._opencodeOnDefaultModel() : undefined,
+        cleanEnv: !!guardrails?.envScrub, envAllow: guardrails?.envScrub ? guardrails.envAllowlist : undefined });
       if (r?.refusal && !remote) throw engineRefusal(name, r.refusal, plan.steps[name]);
       const why = r?.refusal || r?.warning;
       if (why && !quiet) {

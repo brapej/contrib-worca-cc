@@ -739,7 +739,9 @@ export function parseLoginStatus({ code, stdout = '', stderr = '' } = {}) {
  * `{}` when it can. `signIn: false` (every model the run uses is on its own endpoint)
  * skips the sign-in. Either way the codex must take every flag worca sends (codexCliSupport).
  */
-export function codexPreflight({ bin = CODEX_DEFAULT_BIN, timeoutMs = 10000, signIn = true } = {}) {
+export function codexPreflight({ bin = CODEX_DEFAULT_BIN, timeoutMs = 10000, signIn, usesSignIn } = {}) {
+  // `usesSignIn`: the run gate's neutral argument (harness contract); `signIn`, the older name, still read.
+  signIn = usesSignIn ?? signIn ?? true;
   return codexSignedIn({ bin, timeoutMs, signIn }).then((r) => thenCliSupport(r, () => codexCliSupport({ bin, timeoutMs })));
 }
 

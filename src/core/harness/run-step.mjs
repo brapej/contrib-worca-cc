@@ -9,10 +9,18 @@ import { recordMockSpawn } from '../engines/mock.mjs';
 import { remoteEngineRefusal } from '../../shared/exec-env.mjs';
 import { adapterOptions, mockOptions } from './legacy.mjs';
 import { legacyFromAccess } from './access.mjs';
+import { checkPlan } from './plan.mjs';
 
 /** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner (runClaude),
  *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
 export const _spawnTap = { fn: null };
+
+/** The request fields whose drop a step says in the run log (dropped or held only in part), with their words. */
+export const DROP_LOG_FIELDS = Object.freeze(['model.effort', 'delegation.agents', 'delegation.sharedInstructions', 'context.skills',
+  'task.attachments', 'limits.spendUsd']);
+const DROP_WORDS = Object.freeze({ 'model.effort': 'the effort', 'delegation.agents': 'the sub-agent definitions',
+  'delegation.sharedInstructions': "the sub-agents' instructions", 'context.skills': 'the skills', 'task.attachments': 'the attached images',
+  'limits.spendUsd': 'the spend cap' });
 
 /** Whether a request runs on the offline mock: its own `test.mock`, or WORCA_MOCK / ORCH_MOCK. */
 export function mockRequested(request) {
@@ -30,14 +38,17 @@ export function mockRequested(request) {
 export async function runStep(request) {
   const engineName = request.harness;
   const harness = engineName || 'claude';
+  // The harness's plan (engines/<name>-plan.mjs): what it holds of this request. A file limit it cannot hold (the read
+  // and write guards are Claude Code hooks; another harness would run the call unguarded) stops the step here.
+  const planned = getEngine(harness);
+  const answers = typeof planned?.plan === 'function' ? checkPlan(request, planned.plan(request, { remote: !!request.isolation?.where?.remote })) : [];
   const limits = request.workspace?.fileLimits || {};
   const writeGuard = request.extras?.claude?.writeGuard;
-  // A8: the file-read guard is a Claude Code hook; another harness would run the read unguarded, so it never runs at all.
-  if (limits.readOnly != null && harness !== 'claude') {
+  const fileLimitRefused = answers.some((a) => a.field === 'workspace.fileLimits' && a.answer === 'refused') || (writeGuard != null && harness !== 'claude');
+  if (fileLimitRefused && limits.readOnly != null) {
     throw new Error(`runClaude: readGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
   }
-  // Design: the write guard is a Claude Code hook too; another harness would write anywhere, so it never runs at all.
-  if ((limits.writeOnly != null || writeGuard != null) && harness !== 'claude') {
+  if (fileLimitRefused) {
     throw new Error(`runClaude: writeGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
   }
   const signal = request.control?.signal;
@@ -60,6 +71,16 @@ export async function runStep(request) {
     const opts = mockOptions(request);
     if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
     return execEnv?.remote ? execEnv.runInProcess((o) => engine.run(o), opts) : engine.run(opts);
+  }
+  // A setting this step asked for that the harness drops or holds only in part is said in the run log, one line each:
+  // only the fields of DROP_LOG_FIELDS (the runner sets the rest on every harness, whatever it is).
+  const onEvent = request.observe?.onEvent;
+  if (typeof onEvent === 'function') {
+    for (const a of answers) {
+      const field = a.field.replace(/\[\d+\]$/, '');
+      if (!DROP_LOG_FIELDS.includes(field) || (a.answer !== 'dropped' && a.answer !== 'partly')) continue;
+      try { onEvent({ type: 'stderr', stream: 'err', text: `[worca] ${harness}: ${DROP_WORDS[field]} ${a.answer === 'partly' ? 'only in part' : 'not held'}${a.how ? ` — ${a.how}` : ''}` }); } catch { /* a listener never fails the step */ }
+    }
   }
   // The harness's own preparation before a real spawn (Claude Code: the cwd's committed `.mcp.json` approvals).
   const extraSettings = typeof engine.prepare === 'function' ? await engine.prepare(request) : undefined;
