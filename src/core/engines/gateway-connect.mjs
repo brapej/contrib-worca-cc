@@ -47,7 +47,8 @@ export async function gatewayConnect(harness, connection, { tag } = {}) {
       return { probe: { env: { GEMINI_API_KEY: secret, GOOGLE_GEMINI_BASE_URL: base, GOOGLE_GENAI_USE_VERTEXAI: 'false', GOOGLE_GENAI_USE_GCA: 'false' } }, model: connection.model, secrets };
     case 'codex': {
       const { codexRelayArgs, CODEX_RELAY_KEY_ENV } = await import('../exec-env/relay-route.mjs');
-      return { args: codexRelayArgs(`${base}/v1`), env: { [CODEX_RELAY_KEY_ENV]: secret }, model: connection.model, secrets };
+      // `baseUrl` and `apiKey`: what a sandbox's model relay calls in its place (exec-env/relay-route.mjs codexRoute).
+      return { args: codexRelayArgs(`${base}/v1`), env: { [CODEX_RELAY_KEY_ENV]: secret }, model: connection.model, baseUrl: `${base}/v1`, apiKey: secret, headers: {}, secrets };
     }
     default: return {};
   }

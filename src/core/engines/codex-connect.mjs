@@ -11,5 +11,6 @@ export async function codexConnect(connection, o = {}) {
   if (connection?.kind === 'endpoint' && connection.via === 'gateway') return gatewayConnect('codex', connection, o);
   if (connection?.kind !== 'endpoint' || connection.via !== 'direct') return {};
   const spawn = codexEndpointSpawn(connection.model);
-  return spawn ? { args: spawn.args, env: spawn.env, model: spawn.model, secrets: spawn.secrets } : {};
+  // All of codexEndpointSpawn's endpoint: a sandbox's model relay calls its baseUrl with its key and headers in its place.
+  return spawn ? { ...spawn } : {};
 }
