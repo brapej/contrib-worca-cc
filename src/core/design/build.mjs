@@ -23,7 +23,8 @@ import { existsSync, realpathSync, renameSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { musicLabel, musicPrompt } from '../../shared/sound-services.mjs';
 import { bridgeCostFor, forgetBridgeTag } from '../bridge/telemetry.mjs';
-import { runClaude } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { requestFromLegacy } from '../harness/legacy.mjs';
 import { bridgedModelInfo } from '../config.mjs';
 import { budgetStatus, recordDesignCostDelta } from '../cost-budget.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
@@ -374,7 +375,8 @@ function replaceWorkFile(workDir, name, text) {
 /** The injectable dependencies; a key given as `undefined` keeps its default, and unknown keys pass through. */
 function withDefaults(deps = {}) {
   const out = {
-    runClaude,
+    // A test's runner gets the older options (spawn-options.mjs); otherwise each process runs as a step request.
+    runClaude: null,
     now: Date.now,
     staggerMs: 250,
     retryDelayMs: 5000,
@@ -2147,7 +2149,8 @@ export class DesignBuild extends EventEmitter {
           staged = true;
           stageReadBundle({ designId: this.designId, sectionId: agent.sectionId });
         }
-        await this._deps.runClaude(this._processOptions(agent, prompt, stage, controller.signal, stream, receive, onFresh));
+        const options = this._processOptions(agent, prompt, stage, controller.signal, stream, receive, onFresh);
+        await (this._deps.runClaude ? this._deps.runClaude(options) : runStep(requestFromLegacy(options)));
       }
     } catch (e) {
       err = e;
