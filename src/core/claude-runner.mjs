@@ -39,7 +39,7 @@
 
 import { envFlag } from './model-env.mjs';
 import { runStep, _spawnTap } from './harness/run-step.mjs';
-import { requestFromLegacy, unknownOptionKeys } from './harness/legacy.mjs';
+import { requestFromLegacy } from './harness/legacy.mjs';
 export {
   buildClaudeArgs, buildEffortArgs, buildSettingsPayload, buildSettingsArgs, buildHookSettings, buildHookArgs,
   subagentHooksEnabled, debugSpawnEnabled, ARGV_INLINE_LIMIT, argvLength, redactArgvForLog,
@@ -144,16 +144,6 @@ export async function runClaude(o = {}) {
   if (_spawnTap.fn) _spawnTap.fn('caller', o);
   // The harness contract (plans/harness-contract-design.md): these options become one step request, and the step runner
   // hands each adapter what it got before (harness/legacy.mjs, scaffolding until every caller builds requests).
-  // An option the runner does not read was dropped without a word before; now it is named.
-  const unknown = unknownOptionKeys(o);
-  if (unknown.length) {
-    if (envFlag('WORCA_STRICT_OPTIONS')) throw new TypeError(`runClaude: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')}`);
-    for (const k of unknown) {
-      if (warnedKeys.has(k)) continue;
-      warnedKeys.add(k);
-      console.warn(`[worca] runClaude: unknown option ${JSON.stringify(k)} is ignored`);
-    }
-  }
+  // An option the runner does not read was dropped without a word before; requestFromLegacy now names it.
   return runStep(requestFromLegacy(o));
 }
-const warnedKeys = new Set();

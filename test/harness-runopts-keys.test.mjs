@@ -1,0 +1,35 @@
+// test/harness-runopts-keys.test.mjs — every option a pipeline step's runOpts can set is one the request shim maps
+// (harness/legacy.mjs LEGACY_OPTION_KEYS). A key runOpts gains and the shim does not know would reach no harness without
+// a word (the F17 class): this builds runOpts over a matrix of contexts and fails on any such key.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { _runOptsForTests as runOpts, stepRequest } from '../src/core/phases.mjs';
+import { LEGACY_OPTION_KEYS } from '../src/core/harness/legacy.mjs';
+
+const base = () => ({ projectDir: tmpdir(), pipelineDir: tmpdir(), claudeOpts: { mock: true }, node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: false } });
+
+/** Contexts that switch on each optional part of runOpts. */
+const CONTEXTS = [
+  {},
+  { claudeOpts: { mock: true, model: 'opus', effort: 'high', cliDefault: true, permissionMode: 'acceptEdits', permissionRules: { deny: ['Bash(curl:*)'] }, envScrub: true, envAllowlist: ['X'], bin: '/b', engine: 'codex', execEnv: { remote: false } } },
+  { node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: true, subagentEffort: 'high' } },
+  { workMode: 'folder' }, { workMode: 'none' },
+  { pluginsOff: true, claudeSettingSources: ['project', 'user'] }, { claudeSettingSources: null },
+  { tryGuard: { logFile: '/l' } }, { mcpStrict: true, mcpDisallowed: ['mcp__a__b'] },
+  { mcpConfigPath: '/m.json', mcpServerGrants: ['mcp__a'], mcpEnv: { A: '1' }, mcpRedact: ['s'] },
+  { memoryMount: '/mem', memoryBlock: '## mem', memoryLoadLog: '/log' }, { skillPluginDirs: ['/p'] },
+  { resumeSessionId: 'r', mcpjsonProjectDir: '/proj', runRoot: '/run' },
+  { coldRedispatch: true },
+];
+
+test('every key runOpts sets is one the request shim maps, and the request is built without a word', () => {
+  const seen = new Set();
+  for (const c of CONTEXTS) {
+    const ctx = { ...base(), ...c, claudeOpts: { ...base().claudeOpts, ...(c.claudeOpts || {}) } };
+    for (const k of Object.keys(runOpts(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read'] }))) seen.add(k);
+    assert.ok(stepRequest(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read'] }));
+  }
+  assert.deepEqual([...seen].filter((k) => !LEGACY_OPTION_KEYS.includes(k)), []);
+  assert.ok(seen.size >= 35, `${seen.size} keys seen`);
+});

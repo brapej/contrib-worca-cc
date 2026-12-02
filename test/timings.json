@@ -1098,6 +1098,7 @@
  "test/harness-plan-vs-flags.test.mjs": 0.39,
  "test/harness-request.test.mjs": 0.12,
  "test/harness-rules.test.mjs": 0.34,
+ "test/harness-runopts-keys.test.mjs": 2.67,
  "test/harness-snapshot-chat-codex-copilot-gemini.test.mjs": 15.33,
  "test/harness-snapshot-chat-goose-opencode-qwen.test.mjs": 15.07,
  "test/harness-snapshot-design-claude-codex.test.mjs": 12.85,

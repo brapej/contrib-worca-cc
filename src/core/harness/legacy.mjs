@@ -26,6 +26,23 @@ const KNOWN = new Set(LEGACY_OPTION_KEYS);
 /** The option keys of `o` that runClaude does not read. */
 export const unknownOptionKeys = (o) => Object.keys(o || {}).filter((k) => !KNOWN.has(k));
 
+const warnedKeys = new Set();
+/**
+ * An option no harness reads was dropped without a word (F17, F20). Every way into a request names one: once as a
+ * warning, or it throws with WORCA_STRICT_OPTIONS set (tools/test.mjs sets it for the suite).
+ */
+export function checkOptionKeys(o) {
+  const unknown = unknownOptionKeys(o);
+  if (!unknown.length) return;
+  const strict = ['1', 'true', 'yes'].includes(String(process.env.WORCA_STRICT_OPTIONS ?? '').trim().toLowerCase());
+  if (strict) throw new TypeError(`runClaude: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')}`);
+  for (const k of unknown) {
+    if (warnedKeys.has(k)) continue;
+    warnedKeys.add(k);
+    console.warn(`[worca] runClaude: unknown option ${JSON.stringify(k)} is ignored`);
+  }
+}
+
 /** The keys the adapter's `run` gets, in the order runClaude handed them (every key, set or not). */
 export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch'].includes(k)));
 
@@ -50,6 +67,7 @@ export function mcpServersOf(path) {
  * @param {{readMcp?:boolean}} [opts]  readMcp: read the MCP config's servers onto the request (default true)
  */
 export function requestFromLegacy(o = {}, { readMcp = true } = {}) {
+  checkOptionKeys(o);
   const r = rulesFromClaude(o.permissionRules);
   const simpleWriteGuard = isPlain(o.writeGuard) && Object.keys(o.writeGuard).length === 1 && Object.hasOwn(o.writeGuard, 'allowedDirs');
   const readOnly = o.readGuard === undefined ? undefined : (typeof o.readGuard === 'string' ? [o.readGuard] : o.readGuard);
