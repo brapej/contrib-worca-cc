@@ -16,7 +16,8 @@ import { join, dirname, resolve as pathResolve } from 'node:path';
 import { mkdir, writeFile, unlink, rm, readdir, lstat } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 
-import { runClaude } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
 import { CLAUDE_SIGNED_OUT_CODE } from '../preflight.mjs';
 import { failedBecauseSignedOut } from '../claude-auth.mjs';
 import { resolveModelEnv, resolveModelCost, estimateCost, isPriceableUsage, liveCostRates as defaultLiveCostRates } from '../config.mjs';
@@ -28,7 +29,8 @@ import { MCP_TOOL_NAME_400_RE, MCP_TOOL_NAME_TOO_LONG } from '../../shared/mcp-t
 import { createRedactor } from '../redact.mjs';
 import { redactAskText } from './redact.mjs';
 import { createTurnReducer, sessionCostDelta, sessionCostSeen } from './events.mjs';
-import { buildAskSpawnOptions, buildMcpConfig, ASK_MCP_SERVER_PATH } from './spawn.mjs';
+import { buildMcpConfig, ASK_MCP_SERVER_PATH } from './spawn.mjs';
+import { chatRequest } from './chat-request.mjs';
 import { refreshAskMemoryMount } from './memory-deps.mjs';
 import { createUsageTally, noteOfReadMemory, recordMemoryUsage } from '../memory-usage.mjs';
 import { materializeSkillMount } from '../skills-registry/mount.mjs';
@@ -173,8 +175,8 @@ class AskTurn extends EventEmitter {
     this.engine = ASK_ENGINES.includes(engine) ? engine : 'claude';
     // Every engine but Claude runs locked down (no shell, no file tools of its own): worca's read_file/grep/glob, the
     // stream watchdog, no registry copies, memory read by hand. Its readiness gate is its chat descriptor's (_engineGate).
-    this.lockedDown = this.engine !== 'claude';
-    this.chat = this.lockedDown ? chatDescriptor(this.engine) : null;
+    this.chat = chatDescriptor(this.engine);
+    this.lockedDown = !!this.chat;
     this.images = Array.isArray(images) ? images.filter((p) => typeof p === 'string' && p) : [];   // D16: this turn's images (-i)
     this.mcpCodexNote = this.lockedDown && mcpCodexNote === true;
     this._cap = null;                 // Task 10: the watchdog's verdict ('max_turns' | 'max_budget' | 'shell')
@@ -248,7 +250,8 @@ class AskTurn extends EventEmitter {
     this._tracked = new Set();        // pipeline ids minted as progress cards in THIS reply (one card per pipeline)
     this.extraCostUsd = 0;            // PD2: money the MCP child spent on the workflow classifier, booked by this turn
     this.deps = {
-      runClaudeImpl: deps.runClaudeImpl ?? runClaude,
+      // A test's runner gets the older options (harness/legacy.mjs legacyFromRequest); otherwise the request runs as is.
+      runClaudeImpl: deps.runClaudeImpl ?? null,
       failedBecauseSignedOut: deps.failedBecauseSignedOut ?? failedBecauseSignedOut,
       ...engineDeps(deps),
       askSlot: deps.askSlot ?? askSlotOf,
@@ -1716,15 +1719,20 @@ class AskTurn extends EventEmitter {
       // Skills registry §4.4 safety net: this spawn's plain (non-JSON) stdout lines — a refusal printed on stdout reaches
       // onEvent only as a `log` event, never the runner's error (built from stderr). P4's spawnAgent keeps the same 20.
       const said = [];
-      const options = buildAskSpawnOptions({
+      // One request for every harness (spawn.mjs chatRequest): a locked-down chat reads its memory rules itself (no
+      // --add-dir rules loading, D13); routing env only where the harness was checked on Anthropic Messages (§4.3); a
+      // relayed chat runs as the person's agent user (agent-pool.mjs).
+      const request = chatRequest({
+        engine: this.engine,
+        relayed: !!this.relay,
+        resolveModelEnv: d.resolveModelEnv,
+        memoryLine: codexMemoryLine(this.memoryDir),
         thread: { id: this.threadId, sessionId: isRetry ? null : this.resumeSessionId }, // B-7: the only no-resume lever
         turn: {
           prompt: isRetry ? this.restoredPrompt : this.prompt,
-          // A Codex chat reads its memory rules itself (no --add-dir rules loading, D13); Claude's prompt is unchanged.
-          systemPrompt: this.lockedDown ? this.systemPrompt + codexMemoryLine(this.memoryDir) : this.systemPrompt,
+          systemPrompt: this.systemPrompt,
           model: this.model,
           effort: this.effort,
-          modelEnv: this.engine === 'claude' ? d.resolveModelEnv(this.model) : undefined,   // routing env is Claude's (§4.3)
           ...(this.images.length ? { images: this.images } : {}),
           mock: this.mock, // R-F: markers on EVERY attempt
           signal: this.abort.signal,
@@ -1752,9 +1760,7 @@ class AskTurn extends EventEmitter {
         scratchDir,
         memoryDir: this.memoryDir,
         web: this.web,
-        relayed: !!this.relay,
         registry: this.mcp,   // MCP registry §9.2: EVERY attempt, the resume-fallback retry included
-        ...(this.lockedDown ? { engine: this.engine } : {}),
         commands: this.commands,
         proxy: this.proxyBridge,
         tabs: this.tabsBridge,
@@ -1763,10 +1769,8 @@ class AskTurn extends EventEmitter {
         // Skills registry §4.4: every attempt too, until the sideload safety net drops the layer.
         skills: this.skills && this.skillMount ? { pluginDirs: this.skillMount.pluginDirs, names: this.skillNames } : null,
       });
-      // With the relay, the chat's claude runs as the person's agent user (agent-pool.mjs).
-      if (this.relay) options.asAgent = true;
       try {
-        await d.runClaudeImpl(options);
+        await (d.runClaudeImpl ? d.runClaudeImpl(legacyFromRequest(request)) : runStep(request));
         // Resolve path. Future-proofing: if a later CLI exits 0 on a limit,
         // the reducer still computed status/reason from the result subtype.
         await this._settle();
@@ -1803,7 +1807,7 @@ class AskTurn extends EventEmitter {
         // (stderr), the reducer's errors or a plain stdout line (`said`). The same attempt runs again without the set
         // skills — same prompt, same --resume (the session was never reached). Before (3), which would otherwise spend
         // the one retry on a dead-session guess and fail again on the same flag.
-        if (!isRetry && options.pluginDirs && !s.sawInit && SIDELOAD_REFUSED_RE.test([err?.message || '', ...(s.errors || []), ...said].join('\n'))) {
+        if (!isRetry && request.context?.skills?.length && !s.sawInit && SIDELOAD_REFUSED_RE.test([err?.message || '', ...(s.errors || []), ...said].join('\n'))) {
           this.skills = null;
           if (this._promptWithoutSkills !== null) this.systemPrompt = this._promptWithoutSkills;   // no skills, no section
           this._skillsNotices = [SKILLS_REFUSED_NOTICE];   // no skill of this turn loads: a partial-copy notice would say less

@@ -11,8 +11,6 @@ import { adapterOptions, mockOptions } from './legacy.mjs';
 import { legacyFromAccess } from './access.mjs';
 import { checkPlan } from './plan.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
-import { brokeredConnection } from './broker-route.mjs';
-import { connectionRefusal } from './connection.mjs';
 import { defaultHarness } from '../../shared/harness/index.mjs';
 
 /** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner (runClaude),
@@ -102,6 +100,8 @@ export async function runStep(request) {
   const connection = request.model?.connection;
   let done = () => {};
   if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
+    // Loaded here: the connection and broker modules read the catalog (config.mjs), which must not load with the runner.
+    const [{ connectionRefusal }, { brokeredConnection }] = await Promise.all([import('./connection.mjs'), import('./broker-route.mjs')]);
     // A connection the harness was not checked on stops here (a gateway front a live run has not passed: harness facts).
     const refusal = connectionRefusal(connection, request.harness || defaultHarness());
     if (refusal) throw Object.assign(new Error(refusal), { errorClass: 'config' });
