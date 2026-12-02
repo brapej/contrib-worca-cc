@@ -43,6 +43,6 @@ export default Object.freeze({
   instructionGlobs: Object.freeze(['.claude/rules/*.md']),
   helperCalls: Object.freeze({ keepsCopy: false, deletesSession: false, files: true }),
   speaks: Object.freeze(['anthropic-messages']),
-  endpoint: Object.freeze({ verified: Object.freeze(['anthropic-messages']) }),
+  endpoint: Object.freeze({ verified: Object.freeze(['anthropic-messages']), gateway: Object.freeze(['anthropic-messages']) }),
   drivers: Object.freeze(['cli']),
 });

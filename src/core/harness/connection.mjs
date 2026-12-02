@@ -54,7 +54,8 @@ export function connectionRefusal(connection, harness) {
   const m = connection.model ? `model "${connection.model}"` : 'the model';
   if (connection.via === 'routing') return verified.includes('anthropic-messages') ? null : `${m} is routed to a custom endpoint for Claude Code and cannot run on ${h}`;
   if (connection.via === 'direct') return verified.includes(connection.api) ? null : `${m} is on its own ${connection.api} endpoint, which ${h} does not reach`;
-  return GATEWAY_FRONTS.some((api) => verified.includes(api)) ? null : `${m} runs through worca's model bridge, which ${h} cannot use yet`;
+  const fronts = factsOf(h)?.endpoint?.gateway || [];
+  return GATEWAY_FRONTS.some((api) => fronts.includes(api)) ? null : `${m} runs through worca's model bridge, which ${h} cannot use yet`;
 }
 
 /**

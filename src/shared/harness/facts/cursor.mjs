@@ -43,6 +43,6 @@ export default Object.freeze({
   instructionGlobs: Object.freeze(['.cursor/rules/**/*.mdc']),
   helperCalls: Object.freeze({ keepsCopy: false, deletesSession: false, files: false }),
   speaks: Object.freeze([]),
-  endpoint: Object.freeze({ verified: Object.freeze([]) }),
+  endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze([]) }),
   drivers: Object.freeze(['cli']),
 });

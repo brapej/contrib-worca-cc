@@ -976,6 +976,8 @@
  "test/fs-api.test.mjs": 1.53,
  "test/fs-browse.test.mjs": 0.17,
  "test/gate-audit-actor.test.mjs": 1.03,
+ "test/gateway-fronts.test.mjs": 0.34,
+ "test/gateway-golden.test.mjs": 0.3,
  "test/gemini-adapter.test.mjs": 0.83,
  "test/gemini-quota.test.mjs": 0.22,
  "test/gemini-qwen-helpers.test.mjs": 5,
