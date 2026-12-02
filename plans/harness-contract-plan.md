@@ -50,7 +50,10 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
   fileLimits.writeOnly by the legacy mapping); the tools/ scripts still call runClaude.
 - 11: superviseSession, the ACP client, the Gemini ACP driver behind settings engines.gemini.driver (off), the
   permission decider; plans/harness-acp-result.md says what is simulated and what a live run must check.
-- Left: the rest of 5e and 5f, the rest of 6, 12.
+- 12 (part): the mock carries its harness's plan and facts; docs/harness-contract.md says how to add a harness.
+- Left: the rest of 5e and 5f, the rest of 6; from 12: deleting runClaude, claude-runner.mjs and legacy.mjs (about 83
+  test files still call runClaude), the capability flags, the renames (this.claude, claudeOpts), the offenders list to
+  zero, the Engines parts of docs/models.md.
 
 ### Step 0a. Close the F17 fix
 

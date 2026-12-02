@@ -114,7 +114,29 @@ run books that count, as it does for sandbox runs. This lets a cost limit count 
 own. It is wired but not used yet: no caller gives a spawn its own gateway tag, and a harness on its own sign-in that
 reports no cost (Cursor, for example) is not counted this way.
 
+## How to add a harness
+
+A ninth harness needs these pieces. Worca stops at load if the facts and the registry name different harnesses.
+
+1. **Facts.** Copy one file in `src/shared/harness/facts/` and fill it in: label, the command-line tool and the lowest
+   version you checked, the flags Worca sends, efforts, sign-in, sandbox, `endpoint` (leave `gateway` empty) and
+   `drivers`. Add it to `src/shared/harness/index.mjs`. The field meanings are listed at the top of that file.
+2. **Adapter.** `src/core/engines/<harness>.mjs`: `run(opts)` that spawns the tool through `superviseSpawn` and emits
+   Worca's events (`src/core/engines/events.mjs`); a `preflight` that runs the version and flag check
+   (`cli-support.mjs`); `classifyError`. Read `rules` and `access` from the request, not Claude Code's options.
+3. **Plan.** `src/core/engines/<harness>-plan.mjs`: for every request field, held, partly, worca, dropped or refused.
+   Refuse what the tool cannot do safely rather than drop it.
+4. **Registry.** Add the adapter, its plan, the fields it reads (`reads`) and, if it can reach the gateway, `connect`
+   (`src/core/engines/gateway-connect.mjs`) to `src/core/engines/index.mjs`.
+5. **Tests.** A fake of the tool in `test/helpers/` that answers `--version` and `--help` and records what it was
+   handed; snapshot cases in `test/helpers/harness-fakes.mjs` and the `test/harness-snapshot-*` files; then
+   `node tools/harness-cli-check.mjs` on a machine with the real tool installed.
+6. **No name checks.** Code outside the harness's own files asks the facts, not the name.
+   `test/harness-name-guard.test.mjs` fails on a new name comparison.
+
 ## What is not checked yet
 
 - No live run has passed on any front but Claude Code's, so every other front is off.
+- Gemini CLI's ACP driver (`src/core/engines/acp/`) is off by default and was only simulated; see
+  `plans/harness-acp-result.md`.
 - The flag lists for tools not installed on the machine that built the facts were taken from their documentation.
