@@ -25,8 +25,11 @@ import { engineModelRoute, CODEX_RELAY_KEY_ENV } from '../src/core/exec-env/rela
 import { runStep } from '../src/core/harness/run-step.mjs';
 import { requestFromLegacy } from '../src/core/harness/legacy.mjs';
 import { withRequest } from '../src/core/harness/request.mjs';
+import { _setGatewayFrontsForTests } from '../src/core/harness/connection.mjs';
 import { fakeQwen } from './helpers/fake-gemini-family.mjs';
 
+// The simulated runs treat every harness's gateway front as switched on (the facts keep them off until a live run).
+const ALL_FRONTS = Object.freeze({ copilot: ['anthropic-messages'], opencode: ['openai-chat'], goose: ['openai-chat'], qwen: ['openai-chat'], gemini: ['gemini'], codex: ['openai-responses'] });
 const POSIX = process.platform === 'win32' ? { skip: 'the fake CLI is a POSIX shell script' } : {};
 const OPENAI_KEY = 'sk-openai-broker-held-0001';
 const SECRET = 'c'.repeat(48);
@@ -37,6 +40,7 @@ for (const k of ['HOME', 'USERPROFILE', 'WORCA_HOME', 'WORCA_TEST_ALLOW_HOME_FAL
 const GW = Object.freeze({ kind: 'endpoint', via: 'gateway', model: 'oai-gw' });
 
 before(async () => {
+  _setGatewayFrontsForTests(ALL_FRONTS);
   home = await mkdtemp(join(tmpdir(), 'worca-br-home-'));
   worcaHome = await mkdtemp(join(tmpdir(), 'worca-br-whome-'));
   process.env.HOME = home; process.env.USERPROFILE = home; process.env.WORCA_HOME = worcaHome;
@@ -72,6 +76,7 @@ before(async () => {
 });
 
 after(async () => {
+  _setGatewayFrontsForTests(null);
   await stopBridge();
   await broker?.close();
   await new Promise((r) => fake.close(r));

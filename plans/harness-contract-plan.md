@@ -35,6 +35,14 @@ the adapters move onto the request, and the branches 5c–5f remove (a helper jo
 harness branches) can only go once the adapters read neutral access. Then 7, 8, 10 and 12; 9 and 11 last, because
 their live runs need the CLIs installed and signed in and a go for paid runs.
 
+As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in provider and an in-process broker):
+- Done: 0a, 0b, 1, 2, 3, 4, 5a, 5b, part of 5d (overview, PR description, triage, model test on presets), part of 6
+  (adapters read `rules` and `access`), 7, 8, 9 (connect() per harness, broker route, sandbox relay, gateway metering,
+  plugin rule, Models choices, docs/harness-contract.md, tools/harness-endpoint-probe.mjs), 10, 12's helper setting.
+- runStep refuses a connection whose gateway front no live run passed (connectionRefusal); every front but Claude
+  Code's is off. No caller sets `model.connection` or `connection.tag` yet.
+- Left: 5c, the rest of 5d, 5e, 5f, the rest of 6, 11, 12.
+
 ### Step 0a. Close the F17 fix
 
 Branch `fix/let-codex-decide-reaches-codex` holds two uncommitted edits (`src/core/claude-runner.mjs`,
