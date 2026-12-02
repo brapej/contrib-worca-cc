@@ -252,6 +252,31 @@ function noteResolved(r) {
 }
 
 export function superviseSpawn(o) {
+  return supervise(o, null);
+}
+
+/**
+ * A long-lived spawn whose stdin stays open (the harness contract, step 11: a harness driven over a protocol on its
+ * stdin and stdout, engines/acp). Everything superviseSpawn does (the agent user, the process group, abort, stderr as
+ * events, the error classes) with `stdin` left out. Returns `{ write(line), end(), done }`: `write` sends one line,
+ * `end` closes stdin, after which any exit resolves `done` (the session is over, not failed); before it a non-zero
+ * exit rejects as it does for superviseSpawn. A sandbox takes stdin as a file only, so a remote environment is refused.
+ * @returns {{ write:(line:string)=>boolean, end:()=>void, done:Promise<any> }}
+ */
+export function superviseSession(o) {
+  if (o?.execEnv?.remote) throw Object.assign(new Error(`${o.displayBin || 'the CLI'}: a session over stdin cannot run in ${o.execEnv.label || 'a sandbox'}`), { errorClass: 'config' });
+  const session = { child: null, ended: false };
+  const done = supervise({ ...o, stdin: undefined }, session);
+  const open = () => !session.ended && !!session.child?.stdin && !session.child.stdin.destroyed;
+  return {
+    write: (line) => (open() ? session.child.stdin.write(`${String(line).replace(/\n+$/, '')}\n`) : false),
+    end: () => { if (session.ended) return; session.ended = true; try { session.child?.stdin?.end(); } catch { /* gone */ } },
+    done,
+  };
+}
+
+/** superviseSpawn's body; `session` (superviseSession) keeps stdin open and makes any exit after end() a resolve. */
+function supervise(o, session) {
   const { file, args, cli = GENERIC_CLI, displayBin, cwd, env, stdin, signal, asAgent, stagedDir, agentHome = null, cleanup, onEvent,
     onStdoutLine, onStderrLine = null, stdoutErrorDetail, classify, isBenignStderr = () => false, redactText = null, spawnError, onDone, execEnv = null } = o;
   const remote = execEnv?.remote ? execEnv : null;
@@ -288,7 +313,7 @@ export function superviseSpawn(o) {
       child = remote
         ? remote.spawn(exe, argv, { cwd, env: childEnv, stdin, uploads: [stagedDir].flat().filter(Boolean).map((d) => (typeof d === 'string' ? d : d.dir)) })
         : spawn(exe, argv, {
-          cwd, stdio: [stdin != null ? 'pipe' : 'ignore', 'pipe', 'pipe'], ...(childEnv ? { env: childEnv } : {}),
+          cwd, stdio: [stdin != null || session ? 'pipe' : 'ignore', 'pipe', 'pipe'], ...(childEnv ? { env: childEnv } : {}),
           ...(agentId || ownGroup ? { detached: true } : {}),
           windowsHide: true,
         });
@@ -304,6 +329,10 @@ export function superviseSpawn(o) {
       // late) raises EPIPE here; the 'error'/'close' handlers own the real cause.
       child.stdin.on('error', () => {});
       child.stdin.end(stdin, 'utf8');
+    }
+    if (session) {
+      if (child.stdin) child.stdin.on('error', () => {});   // a child gone mid-write: 'close' owns the cause
+      session.child = child;
     }
 
     let stderrBuf = '';
@@ -406,6 +435,11 @@ export function superviseSpawn(o) {
       }
       if (stdoutFatalError) {
         finish(rejectP, stdoutFatalError);
+        return;
+      }
+      // A session the caller ended (superviseSession end()): any exit is the end of it, not a failure.
+      if (session?.ended) {
+        finish(resolveP, onDone(code ?? 0));
         return;
       }
       if (code !== 0) {
