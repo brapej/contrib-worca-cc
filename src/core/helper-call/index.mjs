@@ -2,7 +2,10 @@
 // Claude: the caller's interviewCallOptions go to the runner unchanged. Other harnesses: gated, launched from a profile, cost read from the result.
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { requestFromLegacy } from '../harness/legacy.mjs';
+import { defaultHarness } from '../../shared/harness/index.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { chatDescriptor, chatEngineGate } from '../engines/chat.mjs';
 import { writeFilesMcpConfig as realWriteFilesMcpConfig } from '../engines/codex-files-mcp.mjs';
@@ -35,16 +38,17 @@ const CODEX_KEEPS_COPY = `${engineLabel('codex')} keeps its own copy of this ste
  */
 export async function helperCall(args, deps = {}) {
   const { model, effort, profile, cwd, systemPrompt, prompt, timeoutMs, signal = null, claudeOptions = null, files = [], roots = null, maxTurns = null } = args;
-  const engine = args.engine || 'claude';
+  const engine = args.engine || defaultHarness();
   if (!(Number.isFinite(timeoutMs) && timeoutMs > 0)) throw new TypeError('helperCall: timeoutMs must be a positive number');
-  const run = deps.run || runClaude;
+  // A test's runner gets the older options; otherwise the call runs as a step request (harness/run-step.mjs).
+  const run = deps.run || ((o) => runStep(requestFromLegacy(o)));
   const gate = deps.gate || chatEngineGate;
   const mock = deps.mock || (() => mockEnabled({}));
   const removeThread = deps.removeCodexThread || realRemoveCodexThread;
 
   let options;
   let mcpConfigPath = null;
-  if (engine === 'claude') {
+  if (engine === defaultHarness()) {
     if (!claudeOptions) throw new TypeError('helperCall: Claude calls need claudeOptions');
     options = claudeOptions;
   } else {
