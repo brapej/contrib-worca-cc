@@ -44,5 +44,6 @@ export default Object.freeze({
   helperCalls: Object.freeze({ keepsCopy: true, deletesSession: false, files: false }),
   speaks: Object.freeze(['gemini']),
   endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze([]) }),
-  drivers: Object.freeze(['cli']),
+  // 'acp': engines/acp/driver.mjs, chosen by settings engines.gemini.driver; no live run has checked it.
+  drivers: Object.freeze(['cli', 'acp']),
 });

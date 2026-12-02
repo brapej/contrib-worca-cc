@@ -86,6 +86,7 @@ import { DEFAULT_DOCKER_MAX_SANDBOXES, DEFAULT_DOCKER_MAX_WAIT_MIN, sandboxResou
 import { normalizePins, storedPins } from '../shared/home-pins.mjs';
 import { DEFAULT_PATTERN, DEFAULT_TYPES, TYPE_RE, patternProblem } from '../shared/naming/pattern.mjs';
 import { IMAGE_SERVICES, IMAGE_SHAPES, originOf } from '../shared/image-services.mjs';
+import { HARNESS_FACTS } from '../shared/harness/index.mjs';
 export { IMAGE_SERVICES, IMAGE_SHAPES };
 
 /**
@@ -2158,6 +2159,14 @@ export async function setAgentGenModel(input, { models = null } = {}) {
 // jobs itself (model-env.mjs HELPER_HARNESSES); unset = Claude Code, as before.
 
 /** The stored helper harness, or 'claude' when unset or not one that runs helper jobs. Sync; never throws. */
+/** How worca drives `harness`: settings.json `engines.<harness>.driver`, one of its facts' `drivers` ('cli', or 'acp'
+ *  where that driver is built: Gemini CLI), else 'cli'. No UI sets it yet. */
+export function harnessDriver(harness) {
+  if (homeGuarded()) return 'cli';
+  const v = readSettings().engines?.[harness]?.driver;
+  return typeof v === 'string' && (HARNESS_FACTS[harness]?.drivers || []).includes(v) ? v : 'cli';
+}
+
 export function helperHarness() {
   if (homeGuarded()) return 'claude';
   const v = readSettings().helperHarness;
