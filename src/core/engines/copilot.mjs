@@ -607,6 +607,7 @@ export async function runCopilotProcess({
   bin = COPILOT_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, access, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, askLockdown,
   permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, scratchBase = join(worcaHome(), 'tmp', 'copilot'), tryGuard = null, execEnv,
+  connectEnv = null,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
@@ -678,6 +679,12 @@ export async function runCopilotProcess({
   if (typeof runSpawnEnv?.PWTEST_SOCKETS_DIR === 'string') env.PWTEST_SOCKETS_DIR = runSpawnEnv.PWTEST_SOCKETS_DIR;   // Playwright's short socket folder
   if (typeof runSpawnEnv?.GIT_CEILING_DIRECTORIES === 'string') env.GIT_CEILING_DIRECTORIES = runSpawnEnv.GIT_CEILING_DIRECTORIES;
   env.COPILOT_AUTO_UPDATE = 'false';
+  // A connection through worca's gateway (gateway-connect.mjs): BYOK offline mode at the gateway. A sandbox has its own
+  // model relay, which a gateway connection does not ride yet.
+  if (connectEnv) {
+    if (remote) throw Object.assign(new Error('copilot: a model reached through worca\'s gateway does not run in a sandbox yet; pick Local.'), { errorClass: 'config' });
+    Object.assign(env, connectEnv);
+  }
   // Either would widen the allow list buildCopilotArgs sets (see the notes at the top).
   delete env.COPILOT_ALLOW_ALL;
   delete env.COPILOT_ASSISTED_APPROVAL;

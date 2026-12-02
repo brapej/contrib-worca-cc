@@ -178,7 +178,8 @@ export function adapterOptions(request, { adapterName, defaultBin, extraSettings
     // What the agent may do (harness/access.mjs), for the adapters that read it instead of `sandbox` + `askLockdown`.
     access: request.access,
   };
-  return Object.fromEntries(reads.map((k) => [k, withDefaults[k]]));
+  // `connected` is no field of the request: runStep sets it once the adapter connected the model (harness/connection.mjs).
+  return Object.fromEntries(reads.filter((k) => k !== 'connected').map((k) => [k, withDefaults[k]]));
 }
 
 /** What the offline mock engine's `run` gets: the eight fields it reads, runClaude's defaults applied. */

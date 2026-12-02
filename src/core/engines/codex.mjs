@@ -821,7 +821,7 @@ export async function runCodexProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model: namedModel, effort, onEvent = () => {}, signal,
   bin = CODEX_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, access, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, images, askLockdown,
-  permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, cliDefault, tryGuard = null, execEnv,
+  permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, cliDefault, tryGuard = null, execEnv, connected,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
@@ -833,7 +833,9 @@ export async function runCodexProcess({
   const model = namedModel || (cliDefault === true ? undefined : CODEX_DEFAULT_MODEL);
   // A model on its own OpenAI-compatible endpoint (codex-endpoint.mjs): codex connects to it directly; in a sandbox the
   // relay does, from this machine. Throws (auth class) before any spawn when the endpoint has no usable key.
-  const endpoint = codexEndpointSpawn(model);
+  // `connected` (a step request's connection, codex-connect.mjs): what the adapter's connect() resolved, in the same shape.
+  const endpoint = connected?.args ? { args: connected.args, env: connected.env || {}, secrets: connected.secrets || [], model: connected.model || model }
+    : codexEndpointSpawn(model);
   // MCP registry §5.5.3: with registry secrets in this spawn's env, every emit, the result text and the error leave
   // redacted. The endpoint's key and header values are redacted the same way.
   const secrets = [...(Array.isArray(redactValues) ? redactValues : []), ...(endpoint ? endpoint.secrets : [])];

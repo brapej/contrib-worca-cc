@@ -207,6 +207,14 @@ async function handle(req, res) {
   await handleMessages({ entry, body, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken }, reply);
 }
 
+/** Each front by its path: how its request becomes the neutral form, its answer writer, and whether it is Google's
+ *  (a Google stream is server-sent events only with alt=sse, else one JSON array). */
+const FRONTS_BY_PATH = Object.freeze({
+  'chat/completions': { read: (body) => chatToNeutral(body), render: chatRenderer },
+  responses: { read: (body) => responsesToNeutral(body), render: responsesRenderer },
+});
+const GOOGLE_FRONT = Object.freeze({ read: (body, id, action) => ({ ...geminiToNeutral(body, id), stream: action === 'streamGenerateContent' }), render: geminiRenderer, google: true });
+
 /**
  * One request on a front other than Anthropic Messages (the harness contract, step 9): the body as the neutral form,
  * then as the Anthropic body the core takes; the core's answer read back as neutral events and written in the front's
@@ -217,7 +225,7 @@ async function handleFront(req, res, url, m) {
   if (!auth) { const e = bridgeErrors.unauthorized(); return sendJson(res, e.status, e.body); }
   const catalogId = decodeURIComponent(m[1]);
   const tag = m[2] ? decodeURIComponent(m[2]) : '';
-  const api = m[3] === 'chat/completions' ? 'chat' : m[3] === 'responses' ? 'responses' : 'gemini';
+  const front = FRONTS_BY_PATH[m[3]] || GOOGLE_FRONT;
   const action = m[4] || '';
   const entry = findBridgedEntry(catalogId);
   if (!entry) { const e = bridgeErrors.unknownModel(catalogId); return sendJson(res, e.status, e.body); }
@@ -228,12 +236,10 @@ async function handleFront(req, res, url, m) {
     return sendJson(res, e.status, e.body);
   }
   if (!body || typeof body !== 'object') { const e = bridgeErrors.badJson(); return sendJson(res, e.status, e.body); }
-  const neutral = api === 'chat' ? chatToNeutral(body) : api === 'responses' ? responsesToNeutral(body) : geminiToNeutral(body, entry.id);
-  if (api === 'gemini') neutral.stream = action === 'streamGenerateContent';
+  const neutral = front.read(body, entry.id, action);
   const anthropic = { ...toAnthropicRequest({ ...neutral, model: entry.id }) };
   if (action === 'countTokens') return sendJson(res, 200, { totalTokens: estimateInputTokens(anthropic) });
-  // Gemini streams as server-sent events only with alt=sse; without it the answer is one JSON array.
-  const sse = neutral.stream && (api !== 'gemini' || url.searchParams.get('alt') === 'sse');
+  const sse = neutral.stream && (!front.google || url.searchParams.get('alt') === 'sse');
   let headed = false;
   const out = {
     write: (text) => {
@@ -241,11 +247,10 @@ async function handleFront(req, res, url, m) {
       if (!res.destroyed) res.write(text);
     },
     end: () => { if (!res.destroyed) res.end(); },
-    json: (code, obj) => sendJson(res, code, api === 'gemini' && neutral.stream && !sse && code < 400 ? [obj] : obj),
+    json: (code, obj) => sendJson(res, code, front.google && neutral.stream && !sse && code < 400 ? [obj] : obj),
   };
   const model = entry.id;
-  const renderer = api === 'chat' ? chatRenderer({ stream: sse, model, out })
-    : api === 'responses' ? responsesRenderer({ stream: sse, model, out }) : geminiRenderer({ stream: sse, model, out });
+  const renderer = front.render({ stream: sse, model, out });
   const ctrl = new AbortController();
   res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });
   const headers = {};

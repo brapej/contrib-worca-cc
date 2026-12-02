@@ -313,13 +313,15 @@ const QWEN_SPEC = Object.freeze({
     const mcpServers = servers ? familyMcpServers(servers) : {};
     const env = { QWEN_CODE_SUPPRESS_YOLO_WARNING: '1', ...(ask ? QWEN_ASK_ENV : {}) };
     const tier = QWEN_EFFORT_SET.has(effort) ? effort : null;
-    if (plan.deny.length || Object.keys(mcpServers).length || ask || tier) {
+    if (plan.deny.length || Object.keys(mcpServers).length || ask || tier || probe) {
       const file = join(scratchDir(), 'system-settings.json');
       let doc = qwenSystemSettings({ base: machineSystemSettings(bin), mcpServers, deny: plan.deny });
       // The spawn's effort: the system settings win over the user's own model.reasoningEffort.
       if (tier) doc = mergeSettings(doc, { model: { reasoningEffort: tier } });
       // A chat: worca's lockdown settings win over the machine's; the self-test signs in to its own endpoint.
-      if (ask) doc = mergeSettings(doc, QWEN_ASK_SETTINGS, probe ? { security: { auth: { selectedType: 'openai' } } } : {});
+      if (ask) doc = mergeSettings(doc, QWEN_ASK_SETTINGS);
+      // The self-test, or a connection through worca's gateway, signs in to its own OpenAI endpoint (`probe.env`).
+      if (probe) doc = mergeSettings(doc, { security: { auth: { selectedType: 'openai' } } });
       writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`, { mode: 0o644 });
       env.QWEN_CODE_SYSTEM_SETTINGS_PATH = file;
     }
