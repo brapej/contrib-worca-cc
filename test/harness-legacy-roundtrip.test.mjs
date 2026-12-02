@@ -35,7 +35,7 @@ function pinnedCalls() {
 const CALLS = pinnedCalls();
 
 test('the snapshot net pins enough calls to judge the shim', () => {
-  assert.ok(CALLS.length >= 90, `${CALLS.length} pinned calls`);
+  assert.ok(CALLS.length >= 60, `${CALLS.length} pinned calls through runClaude`);
   assert.equal(LEGACY_OPTION_KEYS.length, 62);
   assert.equal(ADAPTER_OPTION_KEYS.length, 58);
 });
@@ -81,4 +81,23 @@ test('runClaude names an option it does not read: once as a warning, or it throw
   } finally {
     for (const [k, v] of [['WORCA_STRICT_OPTIONS', prev.strict], ['WORCA_MOCK', prev.mock]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
+});
+
+test('adapterOptions(request) is what the adapter got, for every pinned step request (callers that build requests)', async () => {
+  const { makeRequest } = await import('../src/core/harness/request.mjs');
+  const dir = join(OPTION_DIR, 'request');
+  let n = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+    const requests = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+    const adapters = JSON.parse(readFileSync(join(OPTION_DIR, 'adapter', f), 'utf8'));
+    requests.forEach((r, i) => {
+      const a = adapters[i];
+      if (!a || a.engine === 'mock') return;
+      const got = plain(adapterOptions(makeRequest(r), { adapterName: a.engine, defaultBin: 'claude' }));
+      if (r.workspace?.cwd === undefined) got.cwd = a.opts.cwd;
+      assert.deepEqual(got, a.opts, `${f}#${i}`);
+      n += 1;
+    });
+  }
+  assert.ok(n >= 90, `${n} pinned requests`);
 });

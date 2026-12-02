@@ -33,7 +33,7 @@ const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Obje
 const some = (o) => { const out = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined) out[k] = v; return Object.keys(out).length ? out : undefined; };
 
 /** The servers of an MCP config file, read once; undefined when there is none or it cannot be read (the adapter says why). */
-function mcpServersOf(path) {
+export function mcpServersOf(path) {
   if (typeof path !== 'string' || !path) return undefined;
   try {
     const doc = JSON.parse(readFileSync(path, 'utf8'));

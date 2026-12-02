@@ -14,6 +14,10 @@
 // prompt so the system prompt is never empty. Interface is locked by docs/ARCHITECTURE.md §3.5.
 
 import { runClaude } from './claude-runner.mjs';
+import { makeRequest } from './harness/request.mjs';
+import { accessFromLegacy } from './harness/access.mjs';
+import { rulesFromClaude } from './harness/rules.mjs';
+import { mcpServersOf } from './harness/legacy.mjs';
 import { resolveModelEnv, bridgedModelInfo } from './config.mjs';
 import { SUBAGENT_AUTO, SUBAGENT_INHERIT, SUBAGENT_MODELS, EFFORTS, effectiveSubagentModel } from './model-env.mjs';
 import { readClarify, readReview } from './protocol.mjs';
@@ -1108,6 +1112,40 @@ export function runOpts(ctx, { role, prompt, systemPrompt, allowedTools }) {
 }
 
 export const _runOptsForTests = runOpts;
+
+/**
+ * A pipeline step's request (the harness contract, harness/request.mjs): what runOpts says, in the request's sections.
+ * The executor hands it to the step runner; the same fields as runOpts, so what each harness gets is unchanged
+ * (test/fixtures/option-snapshots/request).
+ * @returns {Readonly<object>}
+ */
+export function stepRequest(ctx, args) {
+  const o = runOpts(ctx, args);
+  const access = accessFromLegacy({ askLockdown: o.askLockdown, sandbox: o.sandbox, allowedTools: o.allowedTools, tools: o.tools,
+    mcpConfigPath: o.mcpConfigPath, mcpServerGrants: o.mcpServerGrants, strictMcpConfig: o.strictMcpConfig,
+    mcpServers: mcpServersOf(o.mcpConfigPath) });
+  const rules = rulesFromClaude(o.permissionRules);
+  const some = (x) => { const out = {}; for (const [k, v] of Object.entries(x)) if (v !== undefined) out[k] = v; return Object.keys(out).length ? out : undefined; };
+  return makeRequest({
+    harness: o.engine,
+    bin: o.bin,
+    task: some({ instructions: o.systemPrompt, prompt: o.prompt }),
+    workspace: some({ cwd: o.cwd, git: o.noGit === undefined ? undefined : !o.noGit, dirs: o.addDirs, writeDirs: o.writableDirs }),
+    access,
+    rules: rules.rules,
+    model: some({ id: o.model, harnessDefault: o.cliDefault, effort: o.effort, env: o.modelEnv }),
+    session: some({ resume: o.resumeSessionId }),
+    delegation: some({ agents: o.agents, sharedInstructions: o.appendSubagentSystemPrompt }),
+    context: some({ skills: o.pluginDirs, memoryLoads: o.memoryLoadLog }),
+    isolation: some({ cleanEnv: o.envScrub, envAllow: o.envAllowlist, env: o.spawnEnv, runAs: o.asAgent === true ? 'agent' : o.asAgent, where: o.execEnv,
+      outwardGuard: o.tryGuard, userConfig: o.pluginsOff === true ? 'signInOnly' : undefined, runLoadsUserSettings: o.runLoadsUserSettings }),
+    observe: some({ onEvent: o.onEvent, redact: o.redactValues }),
+    control: some({ signal: o.signal }),
+    extras: some({ claude: some({ permissionMode: o.permissionMode, toolLists: some({ allowed: o.allowedTools, offered: o.tools, withheld: o.disallowedTools }),
+      extraSettings: o.extraSettings, mcpjsonProjectDir: o.mcpjsonProjectDir, settingSources: o.settingSources, permissionRules: rules.claude }) }),
+    test: some({ mock: o.mock, mockWriteTargets: o.workspaceWriteTargets }),
+  });
+}
 
 /** P1 (S9): a Folder run's task-prompt note — the copy has no git, even where the role instructions say "run git".
  *  '' unless ctx.workMode === 'folder' (P3 adds its 'none' note beside it). Exported for testing. */
