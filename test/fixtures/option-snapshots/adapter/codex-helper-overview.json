@@ -2,12 +2,19 @@
   {
     "engine": "codex",
     "opts": {
+      "access": {
+        "level": "read",
+        "search": false,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/codex",
       "cliDefault": "<undefined>",
       "cwd": "<RUN_DIR>",
@@ -24,7 +31,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "You summarize a finished code-change pipeline for a busy engineer. Be precise and terse. Only report diff findings that are NOT already in the provided review issues. Output ONLY the requested JSON object, nothing else.",

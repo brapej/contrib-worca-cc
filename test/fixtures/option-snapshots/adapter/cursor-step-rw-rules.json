@@ -2,8 +2,15 @@
   {
     "engine": "cursor",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/cursor-agent",
       "cwd": "<PROJECT_DIR>",
       "envAllowlist": [
@@ -65,7 +72,6 @@
           "tool": "delete_repo"
         }
       ],
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "<SYSTEM_PROMPT>",

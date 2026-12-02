@@ -75,6 +75,7 @@
 // - `--pure` keeps the user's plugins out (none ran); OPENCODE_DISABLE_PROJECT_CONFIG the checkout's config. The
 //   user's own MCP servers still start (their tools are denied); their instructions files still reach the prompt.
 // - OpenCode Zen's free models (`opencode/…`) refuse a request without the shell, so a chat never runs on them.
+import { legacyFromAccess } from '../harness/access.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
@@ -799,11 +800,13 @@ const instructionFiles = (cwd) => OPENCODE_INSTRUCTION_FILES.map((f) => join(cwd
  */
 export async function runOpencodeProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal,
-  bin = opencodeDefaultBin(), resumeSessionId, sandbox, askLockdown, envScrub, envAllowlist, asAgent,
+  bin = opencodeDefaultBin(), resumeSessionId, sandbox, askLockdown, access, envScrub, envAllowlist, asAgent,
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, permissionRules: legacyRules, rules, allowedTools, appendSubagentSystemPrompt,
   scratchBase = null, probe = null, tryGuard = null, serverAliasSeed = null,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
   // Claude-format list for a direct caller.
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;

@@ -2,6 +2,37 @@
   {
     "engine": "opencode",
     "opts": {
+      "access": {
+        "level": "write",
+        "mcp": {
+          "configPath": "<MCP_DIR>/mcp.json",
+          "grants": [
+            {
+              "server": "github",
+              "text": "mcp__github"
+            }
+          ],
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "--stdio"
+                ],
+                "command": "gh-mcp",
+                "env": {
+                  "GITHUB_TOKEN": "${MCPSECRET_GITHUB}"
+                }
+              },
+              "name": "github"
+            }
+          ]
+        },
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "allowedTools": [
         "Read",
         "Write",
@@ -14,7 +45,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/opencode",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -30,7 +60,6 @@
       ],
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "serverAliasSeed": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {

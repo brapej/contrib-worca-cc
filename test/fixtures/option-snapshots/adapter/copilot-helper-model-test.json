@@ -2,12 +2,19 @@
   {
     "engine": "copilot",
     "opts": {
+      "access": {
+        "level": "read",
+        "search": false,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/copilot",
       "cwd": "<TMP>/worca-model-test-<RAND>",
       "effort": "<undefined>",
@@ -22,7 +29,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "You are a connectivity check. Reply with exactly OK.",

@@ -2,12 +2,31 @@
   {
     "engine": "copilot",
     "opts": {
+      "access": {
+        "level": "locked",
+        "mcp": {
+          "configPath": "<ASK_SCRATCH>/mcp-msg1.json",
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "/abs/mcp-stdio.mjs"
+                ],
+                "command": "<NODE>",
+                "env": {
+                  "WORCA_ASK_THREAD": "ask_0123abcd"
+                }
+              },
+              "name": "worca"
+            }
+          ]
+        }
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": "<undefined>",
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": true,
       "bin": "<FAKE_DIR>/copilot",
       "cwd": "<ASK_SCRATCH>",
       "effort": "medium",
@@ -24,7 +43,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "ASK SYSTEM",

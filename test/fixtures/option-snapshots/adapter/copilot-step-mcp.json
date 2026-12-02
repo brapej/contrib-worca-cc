@@ -2,6 +2,37 @@
   {
     "engine": "copilot",
     "opts": {
+      "access": {
+        "level": "write",
+        "mcp": {
+          "configPath": "<MCP_DIR>/mcp.json",
+          "grants": [
+            {
+              "server": "github",
+              "text": "mcp__github"
+            }
+          ],
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "--stdio"
+                ],
+                "command": "gh-mcp",
+                "env": {
+                  "GITHUB_TOKEN": "${MCPSECRET_GITHUB}"
+                }
+              },
+              "name": "github"
+            }
+          ]
+        },
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [
@@ -16,7 +47,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/copilot",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -33,7 +63,6 @@
       ],
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
         "MCPSECRET_GITHUB": "<SECRET>"

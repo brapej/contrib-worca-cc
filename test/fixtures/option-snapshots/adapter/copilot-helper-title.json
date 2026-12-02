@@ -2,12 +2,19 @@
   {
     "engine": "copilot",
     "opts": {
+      "access": {
+        "level": "read",
+        "search": false,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/copilot",
       "cwd": "<WORK_DIR>",
       "effort": "low",
@@ -22,7 +29,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "You write a SHORT, human-readable title for a software task. Rules: 3–8 words, Title Case-ish, no trailing period, no quotes, no markdown, no preamble. Output ONLY the title on a single line. Never ask questions, never ask for more context, never apologize or explain. If the task is vague or conversational, still output your best-guess topic title.",

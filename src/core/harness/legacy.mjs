@@ -172,6 +172,8 @@ export function adapterOptions(request, { adapterName, defaultBin, extraSettings
     extraSettings: extraSettings !== undefined ? extraSettings : L.extraSettings,
     // worca's own deny rules (harness/rules.mjs), for the adapters that read them instead of Claude Code's list.
     rules: request.rules,
+    // What the agent may do (harness/access.mjs), for the adapters that read it instead of `sandbox` + `askLockdown`.
+    access: request.access,
   };
   return Object.fromEntries(reads.map((k) => [k, withDefaults[k]]));
 }

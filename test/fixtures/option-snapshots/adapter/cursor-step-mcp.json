@@ -2,8 +2,38 @@
   {
     "engine": "cursor",
     "opts": {
+      "access": {
+        "level": "write",
+        "mcp": {
+          "configPath": "<MCP_DIR>/mcp.json",
+          "grants": [
+            {
+              "server": "github",
+              "text": "mcp__github"
+            }
+          ],
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "--stdio"
+                ],
+                "command": "gh-mcp",
+                "env": {
+                  "GITHUB_TOKEN": "${MCPSECRET_GITHUB}"
+                }
+              },
+              "name": "github"
+            }
+          ]
+        },
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/cursor-agent",
       "cwd": "<PROJECT_DIR>",
       "envAllowlist": "<undefined>",
@@ -20,7 +50,6 @@
       ],
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
         "MCPSECRET_GITHUB": "<SECRET>"

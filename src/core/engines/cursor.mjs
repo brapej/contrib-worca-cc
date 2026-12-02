@@ -36,6 +36,7 @@
 // - assumed absent (capability false): a system-prompt flag, an effort flag, a per-spawn tool allowlist, sub-agents,
 //   a skills folder worca can fill, a turn or spend cap, and any switch that turns the shell or file tools off — so
 //   an Ask chat (CURSOR_ASK_LOCKDOWN) and a read-only spawn refuse.
+import { legacyFromAccess } from '../harness/access.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
@@ -369,10 +370,12 @@ export const CURSOR_RESUME_NOT_FOUND_RE = /(?:chat|conversation|session)[^.\n]*n
  */
 export async function runCursorProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, onEvent = () => {}, signal,
-  bin = cursorDefaultBin(), resumeSessionId, sandbox, askLockdown, envScrub, envAllowlist, asAgent,
+  bin = cursorDefaultBin(), resumeSessionId, sandbox, askLockdown, access, envScrub, envAllowlist, asAgent,
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, permissionRules: legacyRules, rules, noGit = false, tryGuard = null, execEnv,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
   // Claude-format list for a direct caller.
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;

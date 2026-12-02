@@ -56,8 +56,10 @@ test('adapterOptions(requestFromLegacy(o)) is what the adapter got, for every pi
     const reads = adapter.engine === 'mock' ? null : getEngine(adapter.engine).reads;
     const got = adapter.engine === 'mock' ? mockOptions(request)
       : adapterOptions(request, { adapterName: adapter.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) });
-    // Defaults the runner applies are this process's (cwd) and a no-op listener; the pins scrubbed the first.
-    const want = adapter.opts;
+    // Defaults the runner applies are this process's (cwd) and a no-op listener; the pins scrubbed the first. The MCP
+    // servers on the access were read from a file this test does not have (readMcp: false).
+    const want = structuredClone(adapter.opts);
+    if (want.access?.mcp) delete want.access.mcp.servers;
     const norm = plain(got);
     if (present(caller).cwd === undefined) norm.cwd = want.cwd;
     assert.deepEqual(norm, want, name);
@@ -105,13 +107,14 @@ test('adapterOptions(request) is what the adapter got, for every pinned step req
   assert.ok(n >= 90, `${n} pinned requests`);
 });
 
-test('no adapter but Claude Code reads Claude Code\'s own options; every other one reads worca\'s rules', async () => {
+test('no adapter but Claude Code reads Claude Code\'s own options; every other one reads worca\'s rules and access', async () => {
   const { listEngines } = await import('../src/core/engines/index.mjs');
   const CLAUDE_OWN = ['permissionRules', 'permissionMode', 'settingSources', 'disableSlashCommands', 'extraSettings', 'includePartialMessages',
     'tools', 'disallowedTools', 'strictMcpConfig', 'mcpServerGrants', 'pluginDirs', 'readGuard', 'writeGuard', 'noSessionPersistence',
     'rawEvents', 'agentsViaFile', 'mainThreadGuard', 'forwardSubagentText', 'memoryLoadLog', 'maxBudgetUsd', 'argvInlineLimit'];
   for (const e of listEngines().filter((x) => x.name !== 'claude' && x.name !== 'mock')) {
-    assert.deepEqual(e.reads.filter((k) => CLAUDE_OWN.includes(k)), [], e.name);
+    assert.deepEqual(e.reads.filter((k) => CLAUDE_OWN.includes(k) || k === 'sandbox' || k === 'askLockdown'), [], e.name);
+    assert.ok(e.reads.includes('access'), `${e.name} reads worca's access`);
     if (e.name !== 'goose') assert.ok(e.reads.includes('rules'), `${e.name} reads worca's rules`);
   }
 });

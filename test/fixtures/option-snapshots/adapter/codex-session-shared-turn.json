@@ -2,6 +2,14 @@
   {
     "engine": "codex",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [
@@ -10,7 +18,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/codex",
       "cliDefault": "<undefined>",
       "cwd": "<WORK_DIR>",
@@ -27,7 +34,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "You are working through a worca pipeline in one conversation. Each user message gives you your role for that step and its task. Follow the latest role only.",

@@ -2,8 +2,38 @@
   {
     "engine": "goose",
     "opts": {
+      "access": {
+        "level": "write",
+        "mcp": {
+          "configPath": "<MCP_DIR>/mcp.json",
+          "grants": [
+            {
+              "server": "github",
+              "text": "mcp__github"
+            }
+          ],
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "--stdio"
+                ],
+                "command": "gh-mcp",
+                "env": {
+                  "GITHUB_TOKEN": "${MCPSECRET_GITHUB}"
+                }
+              },
+              "name": "github"
+            }
+          ]
+        },
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/goose",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -18,7 +48,6 @@
         "<SECRET>"
       ],
       "resumeSessionId": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
         "MCPSECRET_GITHUB": "<SECRET>"

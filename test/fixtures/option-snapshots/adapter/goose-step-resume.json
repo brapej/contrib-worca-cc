@@ -2,8 +2,15 @@
   {
     "engine": "goose",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/goose",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -16,7 +23,6 @@
       "prompt": "## Resumed session\n\nYou were interrupted mid-task and this session has been resumed. First verify the\nstate of your previous work (files/artifacts you already wrote), then continue the\nORIGINAL task below to completion. Do not redo work that is already done.\n\n<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "goose:worca-00000000",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "<SYSTEM_PROMPT>",

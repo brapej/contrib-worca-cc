@@ -2,6 +2,17 @@
   {
     "engine": "opencode",
     "opts": {
+      "access": {
+        "level": "write",
+        "mcp": {
+          "only": true
+        },
+        "search": true,
+        "shell": true,
+        "skills": false,
+        "subagents": false,
+        "web": true
+      },
       "allowedTools": [
         "Read",
         "Write",
@@ -14,7 +25,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/opencode",
       "cwd": "<WORCA_HOME>/design/d_0123456789ab/work",
       "effort": "medium",
@@ -36,7 +46,6 @@
           "text": "Read(~/.ssh/**)"
         }
       ],
-      "sandbox": "<undefined>",
       "serverAliasSeed": "<undefined>",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",
