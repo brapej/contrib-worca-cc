@@ -14,6 +14,8 @@ import {
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
 import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
 import { fakeOpencode, opencodeReplyLines } from './helpers/fake-opencode.mjs';
+import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
+import { OPENCODE_CLI_FLAGS } from '../src/core/engines/opencode.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -348,7 +350,7 @@ test('preflight: a spawn without a model refuses (OpenCode would pick its own de
 test('preflight: the credential check sees the env the agent gets — a key scrub keeps from it does not count', POSIX, async () => {
   const dir = tmp();
   const bin = join(dir, 'opencode');
-  writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo 1.18.23; exit 0; fi\n' +
+  writeFileSync(bin, `#!/bin/sh\n${shHelpPrelude(dir, { name: 'opencode', version: '1.18.23', flags: OPENCODE_CLI_FLAGS })}` +
     'if [ -n "$ANTHROPIC_API_KEY" ]; then echo "0 credentials"; echo "1 environment variables"; else echo "0 credentials"; echo "0 environment variables"; fi\n');
   chmodSync(bin, 0o755);
   await withEnv({ [OPT_IN]: undefined, ANTHROPIC_API_KEY: 'worca-only' }, async () => {

@@ -115,6 +115,11 @@ Agents run on Claude Code by default. The other engines are all in **beta**: Ope
   harness tiles on Models › Jobs) or in a project's settings. A step whose model pick names a harness runs there
   instead ([Per-step harness](#per-step-harness)).
 - Each needs its own CLI installed and signed in; each section below says how.
+- Before a run starts, worca checks each harness CLI the run uses: its version must be at least the one worca was
+  checked on, and its help must list every flag worca sends. A CLI that fails is refused before anything runs, with
+  the fix named, for example *GitHub Copilot CLI 1.0.6 has no --session-id, --usage-output-file. Update it to 1.0.92
+  or newer (copilot update).* `node tools/harness-cli-check.mjs` prints the same check for every installed CLI.
+  Set `WORCA_SKIP_CLI_CHECK=1` to turn the refusal into a warning, for a CLI that hides a flag from its help.
 - The beta engines hold guardrail rules only in part, so a run under Normal or Strict needs
   **Allow unguarded** (`--allow-unguarded-engine`), or Permissive (`--guardrails permissive`); the partial
   rules still apply, and the run log lists what is held. One consent covers every harness the run uses, a Claude
@@ -1191,8 +1196,8 @@ copilot login                    # follow the prompts to sign in to GitHub
   agent, so Copilot does not pick those up.
 - **This is not the Copilot provider's sign-in.** [Models › Providers](#providers) › GitHub Copilot has its own
   GitHub sign-in, for Claude Code runs on Copilot models. Signing in to one does not sign in the other.
-- **Check the sign-in yourself.** The CLI has no sign-in status command, so worca checks only that the binary runs.
-  A signed-out CLI fails at the first agent node with an auth error. When in doubt, run
+- **Check the sign-in yourself.** The CLI has no sign-in status command, so worca checks only that the binary runs
+  and takes every flag worca sends (1.0.92 or newer). A signed-out CLI fails at the first agent node with an auth error. When in doubt, run
   `copilot login` again.
 
 **Make sure worca finds it.** worca runs the `copilot` that is first on its `PATH`. Point it at another binary with

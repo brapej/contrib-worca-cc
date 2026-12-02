@@ -11,6 +11,8 @@ import {
 } from '../src/core/engines/codex.mjs';
 import { EVENT_TYPES } from '../src/core/engines/events.mjs';
 import { fakeCodex as fakeCodexBin } from './helpers/fake-codex.mjs';
+import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
+import { CODEX_CLI_FLAGS } from '../src/core/engines/codex.mjs';
 import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -320,9 +322,11 @@ test('runCodexProcess: a stderr tracing line does not hide the usage limit the t
 test('codexPreflight: signed in passes; signed out and a missing binary refuse; an unreadable answer warns', POSIX, async () => {
   const dir = tmp();
   const bin = (name, body) => { const p = join(dir, name); writeFileSync(p, `#!/bin/sh\n${body}\n`); chmodSync(p, 0o755); return p; };
-  assert.deepEqual(await codexPreflight({ bin: bin('in', 'echo "Logged in using ChatGPT" 1>&2') }), {});
-  assert.match((await codexPreflight({ bin: bin('out', 'echo "Not logged in"; exit 1') })).refusal, /is not signed in; run `codex login`/);
-  assert.match((await codexPreflight({ bin: join(dir, 'no-such-codex') })).refusal, /cannot run .*no-such-codex \(ENOENT\): install codex, or point WORCA_CODEX_BIN at it/);
+  // The CLI check (cli-support.mjs) reads `--version` and `exec --help` after the sign-in.
+  const cli = shHelpPrelude(dir, { name: 'codex', version: 'codex-cli 0.162.0', flags: CODEX_CLI_FLAGS });
+  assert.deepEqual(await codexPreflight({ bin: bin('in', `${cli}echo "Logged in using ChatGPT" 1>&2`) }), {});
+  assert.match((await codexPreflight({ bin: bin('out', 'echo "Not logged in"; exit 1') })).refusal, /is not signed in — run `codex login`/);
+  assert.match((await codexPreflight({ bin: join(dir, 'no-such-codex') })).refusal, /cannot run .*no-such-codex \(ENOENT\) — install codex, or point WORCA_CODEX_BIN at it/);
   assert.match((await codexPreflight({ bin: bin('mute', 'exit 0') })).warning, /could not tell whether/);
   // The cause words the refusal short in the pickers (harness-state.mjs).
   assert.equal((await codexPreflight({ bin: bin('out2', 'echo "Not logged in"; exit 1') })).cause, 'signin');

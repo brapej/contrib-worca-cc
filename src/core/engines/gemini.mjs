@@ -59,7 +59,9 @@ import {
 } from './gemini-family.mjs';
 import { makeChatDescriptor } from './chat-descriptor.mjs';
 import { chatSelfTest, SELF_TEST_MODEL } from './chat-selftest.mjs';
-import { GEMINI_CLI } from './cli-specs.mjs';
+import { GEMINI_CLI, GEMINI_MIN_VERSION, GEMINI_CLI_FLAGS, GEMINI_CHAT_ONLY_FLAGS, GEMINI_UPDATE } from './cli-specs.mjs';
+export { GEMINI_MIN_VERSION, GEMINI_CLI_FLAGS, GEMINI_CHAT_ONLY_FLAGS, GEMINI_UPDATE } from './cli-specs.mjs';
+import { cliSupport, thenCliSupport } from './cli-support.mjs';
 import { noteGeminiModel } from '../gemini-quota.mjs';
 
 /** Read at call time (not import time), so a test or a server child can point it at a fake after import. */
@@ -334,8 +336,19 @@ export function geminiSignedIn(given = process.env) {
   return !!settingsAuthType(join(base, '.gemini', 'settings.json'));
 }
 
-/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. */
+/** Does the installed Gemini CLI take every flag worca sends, at GEMINI_MIN_VERSION or newer? Never rejects. */
+export function geminiCliSupport({ bin = geminiDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return cliSupport({ cli: GEMINI_CLI, bin, flags: GEMINI_CLI_FLAGS, minVersion: GEMINI_MIN_VERSION, update: GEMINI_UPDATE,
+    install: `install Gemini CLI (npm i -g @google/gemini-cli), or point WORCA_GEMINI_BIN at it`, env: { ...process.env, ...env }, timeoutMs });
+}
+
+/** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. The binary runs,
+ *  a sign-in is configured, and it takes every flag worca sends (geminiCliSupport). */
 export function geminiPreflight({ bin = geminiDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return geminiRunsSignedIn({ bin, timeoutMs, env }).then((r) => thenCliSupport(r, () => geminiCliSupport({ bin, timeoutMs, env })));
+}
+
+function geminiRunsSignedIn({ bin, timeoutMs, env }) {
   return familyPreflight({ bin, cli: GEMINI_CLI, env, timeoutMs, label: 'Gemini CLI (npm i -g @google/gemini-cli)', binEnv: 'WORCA_GEMINI_BIN',
     signedIn: geminiSignedIn, signInHint: GEMINI_SIGNED_OUT_HINT });
 }

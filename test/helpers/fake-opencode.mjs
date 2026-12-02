@@ -4,6 +4,8 @@
 // `export <id>` / `session export <id>` print `exportDoc` (a sub-session) and record the id.
 import { writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { helpText } from './fake-cli-help.mjs';
+import { OPENCODE_CLI_FLAGS, OPENCODE_CLI_FLAGS_V2 } from '../../src/core/engines/cli-specs.mjs';
 
 /** The `--format json` lines of one successful OpenCode run whose reply is `text`. */
 export function opencodeReplyLines(text, sessionID = 'ses_fake0000000000000000000001', { cost = 0.0123, tokens = null } = {}) {
@@ -39,7 +41,10 @@ export function fakeOpencode(dir, reply, { lines: given = null, exit = 0, stderr
   writeFileSync(models, modelsText ?? '');
   const record = `const fs=require("fs");let s="";try{s=fs.readFileSync(0,"utf8")}catch{}` +
     `fs.writeFileSync(${JSON.stringify(rec)},JSON.stringify({args:process.argv.slice(1),env:process.env,cwd:process.cwd(),stdin:s}))`;
+  const help = join(dir, 'opencode-help.txt');
+  writeFileSync(help, helpText(/^2\./.test(String(version)) ? OPENCODE_CLI_FLAGS_V2 : OPENCODE_CLI_FLAGS, { usage: 'opencode run [message..]' }));
   const shell = '#!/bin/sh\n' +
+    `if [ "$1" = "--help" ] || [ "$2" = "--help" ]; then cat ${JSON.stringify(help)}; exit 0; fi\n` +
     (version === null ? 'if [ "$1" = "--version" ]; then exit 127; fi\n' : `if [ "$1" = "--version" ]; then echo ${JSON.stringify(version)}; exit 0; fi\n`) +
     `if [ "$1" = "providers" ]; then printf '%s\\n' ${JSON.stringify(providersText)}; exit 0; fi\n` +
     (authText === null ? '' : `if [ "$1" = "auth" ]; then printf '%s\\n' ${JSON.stringify(authText)}; exit 0; fi\n`) +

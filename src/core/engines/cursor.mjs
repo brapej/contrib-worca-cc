@@ -38,7 +38,9 @@
 //   an Ask chat (CURSOR_ASK_LOCKDOWN) and a read-only spawn refuse.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
-import { CURSOR_CLI } from './cli-specs.mjs';
+import { cliSupport, thenCliSupport } from './cli-support.mjs';
+import { CURSOR_CLI, CURSOR_CLI_FLAGS, CURSOR_MIN_VERSION, CURSOR_UPDATE } from './cli-specs.mjs';
+export { CURSOR_CLI_FLAGS, CURSOR_MIN_VERSION, CURSOR_UPDATE } from './cli-specs.mjs';
 import { join } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
@@ -320,14 +322,27 @@ export function parseCursorStatus({ code, stdout = '', stderr = '' } = {}) {
 
 export const CURSOR_SIGNED_OUT_HINT = 'run `cursor-agent login`, or set CURSOR_API_KEY in worca\'s environment';
 
+const CURSOR_INSTALL = 'install the Cursor CLI (cursor-agent), or point WORCA_CURSOR_BIN at it';
+
+/** Does the installed Cursor CLI take every flag worca sends? Never rejects. */
+export function cursorCliSupport({ bin = cursorDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return cliSupport({ cli: CURSOR_CLI, bin, flags: CURSOR_CLI_FLAGS, minVersion: CURSOR_MIN_VERSION, update: CURSOR_UPDATE,
+    install: CURSOR_INSTALL, env: { ...process.env, ...env }, timeoutMs });
+}
+
 /** The run-start check (engines/index.mjs `preflight`). Never rejects: {refusal} | {warning} | {}. A CURSOR_API_KEY
- *  in worca's environment stands in for the login; the binary must still run. */
+ *  in worca's environment stands in for the login; the binary must still run and take every flag worca sends
+ *  (cursorCliSupport). */
 export function cursorPreflight({ bin = cursorDefaultBin(), timeoutMs = 10000, env = process.env } = {}) {
+  return cursorSignedIn({ bin, timeoutMs, env }).then((r) => thenCliSupport(r, () => cursorCliSupport({ bin, timeoutMs, env })));
+}
+
+function cursorSignedIn({ bin, timeoutMs, env }) {
   return new Promise((resolve) => {
     execCli(CURSOR_CLI, bin, ['status'], { timeout: timeoutMs, env: { ...process.env, ...env } }, (err, stdout, stderr) => {
       if (err && typeof err.code !== 'number') {
         resolve(/^(ENOENT|EACCES|EINVAL)$/.test(String(err.code))
-          ? { refusal: cliRefusal({ bin, err, install: 'install the Cursor CLI (cursor-agent), or point WORCA_CURSOR_BIN at it' }), cause: cliCause(err) }
+          ? { refusal: cliRefusal({ bin, err, install: CURSOR_INSTALL }), cause: cliCause(err) }
           : { warning: `could not check the Cursor sign-in (${err.message})` });
         return;
       }

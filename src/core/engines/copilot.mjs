@@ -44,7 +44,8 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
-import { COPILOT_CLI } from './cli-specs.mjs';
+import { COPILOT_CLI, COPILOT_MIN_VERSION, COPILOT_CLI_FLAGS, COPILOT_UPDATE } from './cli-specs.mjs';
+export { COPILOT_MIN_VERSION, COPILOT_CLI_FLAGS, COPILOT_UPDATE } from './cli-specs.mjs';
 import { join, dirname, resolve } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
@@ -57,6 +58,7 @@ import { storeProjectDirs } from './gemini-family.mjs';
 import { makeChatDescriptor } from './chat-descriptor.mjs';
 import { copilotWireModel, COPILOT_EFFORTS as MODEL_ENV_COPILOT_EFFORTS } from '../model-env.mjs';
 import { sandboxMcpConfig } from '../exec-env/policy.mjs';
+import { cliSupport, readCli, flagChoices, thenCliSupport } from './cli-support.mjs';
 
 export const COPILOT_DEFAULT_BIN = process.env.WORCA_COPILOT_BIN || 'copilot';
 
@@ -309,6 +311,21 @@ export function copilotInvestigatorAgent({ agents, subagentSystemPrompt } = {}) 
 
 // ── argv ─────────────────────────────────────────────────────────────────────
 
+const COPILOT_INSTALL = 'install the GitHub Copilot CLI (npm i -g @github/copilot), or point WORCA_COPILOT_BIN at it';
+const copilotProbeEnv = () => ({ ...process.env, COPILOT_AUTO_UPDATE: 'false' });
+
+/** Does the installed copilot take every flag worca sends, at COPILOT_MIN_VERSION or newer? Never rejects. */
+export function copilotCliSupport({ bin = COPILOT_DEFAULT_BIN, timeoutMs = 15000 } = {}) {
+  return cliSupport({ cli: COPILOT_CLI, bin, flags: COPILOT_CLI_FLAGS, minVersion: COPILOT_MIN_VERSION, update: COPILOT_UPDATE,
+    install: COPILOT_INSTALL, env: copilotProbeEnv(), timeoutMs });
+}
+
+/** The `--reasoning-effort` values the installed copilot lists, or null when it lists none (or cannot be read). */
+export async function copilotEffortChoices({ bin = COPILOT_DEFAULT_BIN, timeoutMs = 15000 } = {}) {
+  const r = await readCli({ cli: COPILOT_CLI, bin, env: copilotProbeEnv(), timeoutMs });
+  return r.help ? flagChoices(r.help, '--reasoning-effort') : null;
+}
+
 /**
  * `copilot` argv. The prompt always travels on stdin.
  *   copilot --output-format json [--allow-tool=shell --allow-tool=write] [--allow-tool=S]… [--allow-all-urls]
@@ -526,16 +543,21 @@ export const COPILOT_RESUME_NOT_FOUND_RE = /no session, task, or name matched/i;
 export function copilotResumeNotFound(err) { return COPILOT_RESUME_NOT_FOUND_RE.test(String((err && err.message) || err || '')); }
 
 /**
- * The engine's run-start check (engines/index.mjs `preflight`): the binary runs. Copilot has no
- * sign-in status command, so a signed-out CLI shows on the first spawn (an auth-class failure).
- * Never rejects: `{refusal}` when the binary cannot run, `{warning}` when the check itself failed, `{}` otherwise.
+ * The engine's run-start check (engines/index.mjs `preflight`): the binary runs, and it takes every flag worca sends at
+ * COPILOT_MIN_VERSION or newer (copilotCliSupport). Copilot has no sign-in status command, so a signed-out CLI shows on
+ * the first spawn (an auth-class failure).
+ * Never rejects: `{refusal}` when the binary cannot run or is too old, `{warning}` when a check itself failed, `{}` otherwise.
  */
 export function copilotPreflight({ bin = COPILOT_DEFAULT_BIN, timeoutMs = 15000 } = {}) {
+  return copilotRuns({ bin, timeoutMs }).then((r) => thenCliSupport(r, () => copilotCliSupport({ bin, timeoutMs })));
+}
+
+function copilotRuns({ bin, timeoutMs }) {
   return new Promise((resolve) => {
     execCli(COPILOT_CLI, bin, ['--version', '--no-auto-update'], { timeout: timeoutMs, env: { ...process.env, COPILOT_AUTO_UPDATE: 'false' } }, (err, stdout) => {
       if (err && typeof err.code !== 'number') {
         resolve(/^(ENOENT|EACCES|EINVAL)$/.test(String(err.code))
-          ? { refusal: cliRefusal({ bin, err, install: 'install the GitHub Copilot CLI (npm i -g @github/copilot), or point WORCA_COPILOT_BIN at it' }), cause: cliCause(err) }
+          ? { refusal: cliRefusal({ bin, err, install: COPILOT_INSTALL }), cause: cliCause(err) }
           : { warning: `could not check ${bin} (${err.message})` });
         return;
       }
@@ -711,8 +733,17 @@ export async function runCopilotProcess({
   const tools = readOnly ? { deny: [], excluded: [] } : copilotToolPlan(allowedTools);
   const includeDirs = readOnly ? [] : [...new Set([...(addDirs || []), ...(writableDirs || [])].filter((d) => typeof d === 'string' && d))];
   for (const p of storeProjectDirs(includeDirs)) if (!includeDirs.includes(p)) includeDirs.push(p);
+  // An effort the installed copilot does not list would fail the spawn ("unknown option"): it is dropped, and said.
+  let runEffort = effort;
+  if (runEffort && !remote && COPILOT_EFFORTS.includes(runEffort)) {
+    const choices = await copilotEffortChoices({ bin });
+    if (choices && !choices.includes(runEffort)) {
+      safeEmit(onEvent, { type: 'stderr', stream: 'err', text: `[worca] copilot: this copilot takes no --reasoning-effort ${runEffort} (it takes ${choices.join(', ')}) — the step runs on the model's default effort` });
+      runEffort = undefined;
+    }
+  }
   const args = buildCopilotArgs({
-    sessionId: session, resume, model, effort, agent: COPILOT_NODE_AGENT,
+    sessionId: session, resume, model, effort: runEffort, agent: COPILOT_NODE_AGENT,
     addDirs: [scratch, ...includeDirs],
     // Off: the user's own Copilot servers, and the project's `.mcp.json` servers Copilot would load itself in a trusted
     // folder, but never a server worca hands it (an approved one of the same name stays on).

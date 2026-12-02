@@ -20,7 +20,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, symlin
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
-import { CODEX_CLI } from './cli-specs.mjs';
+import { CODEX_CLI, CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
+export { CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
+import { cliSupport, thenCliSupport } from './cli-support.mjs';
 import { join, resolve, dirname, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { toUsagePct, toResetMs, recordUsageReading } from '../usage-limits.mjs';
@@ -492,6 +494,14 @@ export function tomlString(s) {
   return `"${body}"`;
 }
 
+const CODEX_INSTALL = 'install codex, or point WORCA_CODEX_BIN at it';
+
+/** Does the installed codex take every flag worca sends, at CODEX_MIN_VERSION or newer? Never rejects. */
+export function codexCliSupport({ bin = CODEX_DEFAULT_BIN, timeoutMs = 10000 } = {}) {
+  return cliSupport({ cli: CODEX_CLI, bin, flags: CODEX_CLI_FLAGS, minVersion: CODEX_MIN_VERSION, update: CODEX_UPDATE,
+    install: CODEX_INSTALL, helpArgs: ['exec', '--help'], timeoutMs });
+}
+
 /**
  * `codex exec` argv. The prompt always travels on stdin (`-`).
  *   fresh:  exec [-i IMG]… --json --skip-git-repo-check --ignore-user-config --sandbox workspace-write [lockdown… | read-only: shell off] [mcp…] [-m M] [-c effort] [-c developer_instructions] [--add-dir D]… -
@@ -740,16 +750,20 @@ export function parseLoginStatus({ code, stdout = '', stderr = '' } = {}) {
 /**
  * The engine's run-start check (engines/index.mjs `preflight`): the binary runs and
  * `codex login status` says it is signed in. Never rejects. Resolves `{refusal}` when
- * the run cannot start (no binary, signed out), `{warning}` when it cannot tell, and
+ * the run cannot start (no binary, signed out, too old), `{warning}` when it cannot tell, and
  * `{}` when it can. `signIn: false` (every model the run uses is on its own endpoint)
- * checks only that the binary runs.
+ * skips the sign-in. Either way the codex must take every flag worca sends (codexCliSupport).
  */
 export function codexPreflight({ bin = CODEX_DEFAULT_BIN, timeoutMs = 10000, signIn = true } = {}) {
+  return codexSignedIn({ bin, timeoutMs, signIn }).then((r) => thenCliSupport(r, () => codexCliSupport({ bin, timeoutMs })));
+}
+
+function codexSignedIn({ bin, timeoutMs, signIn }) {
   return new Promise((resolve) => {
     execCli(CODEX_CLI, bin, ['login', 'status'], { timeout: timeoutMs }, (err, stdout, stderr) => {
       if (err && typeof err.code !== 'number') {
         resolve(/^(ENOENT|EACCES|EINVAL)$/.test(String(err.code))
-          ? { refusal: cliRefusal({ bin, err, install: 'install codex, or point WORCA_CODEX_BIN at it' }), cause: cliCause(err) }
+          ? { refusal: cliRefusal({ bin, err, install: CODEX_INSTALL }), cause: cliCause(err) }
           : { warning: `could not check the codex sign-in (${err.message})` });
         return;
       }

@@ -10,6 +10,7 @@
 // test/fixtures/qwen/README.md).
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
+import { versionAtLeast } from './cli-support.mjs';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, relative, resolve, sep, isAbsolute } from 'node:path';
@@ -194,13 +195,8 @@ export function familyPreflight({ bin, cli, env = process.env, timeoutMs = 10000
 
 // ── chat ─────────────────────────────────────────────────────────────────────
 
-/** `a` is at least `b` (dotted numbers; a pre-release tag ignored). */
-export function versionAtLeast(a, b) {
-  const n = (v) => String(v).replace(/^[^0-9]*/, '').split(/[.-]/).slice(0, 3).map((x) => Number.parseInt(x, 10) || 0);
-  const [x, y] = [n(a), n(b)];
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return true;
-}
+// `a` is at least `b`: shared with the run-start CLI check (cli-support.mjs).
+export { versionAtLeast };
 
 /**
  * Can this CLI be locked down for a chat? Its `--help` names every flag the lockdown needs and its `--version` is at

@@ -4,6 +4,8 @@
 // file when asked (--usage-output-file), prints a captured JSONL fixture and exits with the given code.
 import { writeFileSync, chmodSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { helpText } from './fake-cli-help.mjs';
+import { COPILOT_CLI_FLAGS } from '../../src/core/engines/cli-specs.mjs';
 
 /**
  * @param {string} dir  scratch folder for the script and its record
@@ -18,6 +20,9 @@ export function fakeCopilot(dir, { fixture, code = 0, stderr = '', usage = null,
 const fs = require('node:fs'); const path = require('node:path');
 const cfg = ${cfg};
 const argv = process.argv.slice(2);
+// The run-start CLI check (cli-support.mjs): answered at once, never recorded as a spawn.
+if (argv[0] === '--version') { process.stdout.write('GitHub Copilot CLI 1.0.100.\\n'); process.exit(0); }
+if (argv.includes('--help')) { process.stdout.write(${JSON.stringify(helpText(COPILOT_CLI_FLAGS, { usage: 'Usage: copilot [options]' }).replace('--reasoning-effort <value>    a flag worca sends', '--reasoning-effort <level>    effort (choices: "low", "medium", "high", "xhigh")'))}); process.exit(0); }
 let stdin = ''; process.stdin.on('data', (d) => { stdin += d; }).on('end', () => {
   const at = (flag) => { const i = argv.indexOf(flag); return i === -1 ? null : argv[i + 1]; };
   const addDirs = argv.flatMap((a, i) => (a === '--add-dir' ? [argv[i + 1]] : []));
@@ -28,7 +33,7 @@ let stdin = ''; process.stdin.on('data', (d) => { stdin += d; }).on('end', () =>
   const mcp = at('--additional-mcp-config');
   const env = Object.fromEntries(cfg.envNames.map((n) => [n, process.env[n] ?? null]));
   const mode = (p) => { try { return fs.statSync(p).mode & 0o777; } catch { return null; } };
-  fs.writeFileSync(cfg.rec, JSON.stringify({ argv, stdin, cwd: process.cwd(), env, agentFile, investigator, mcp: mcp ? read(mcp.replace(/^@/, '')) : null,
+  fs.writeFileSync(cfg.rec, JSON.stringify({ argv, stdin, cwd: process.cwd(), env, envAll: process.env, agentFile, investigator, mcp: mcp ? read(mcp.replace(/^@/, '')) : null,
     scratchMode: addDirs.length ? mode(addDirs[0]) : null, agentsMode: addDirs.length ? mode(path.join(addDirs[0], '.github', 'agents')) : null }));
   const usageFile = at('--usage-output-file');
   if (usageFile && cfg.usage) fs.writeFileSync(usageFile, JSON.stringify(cfg.usage));
