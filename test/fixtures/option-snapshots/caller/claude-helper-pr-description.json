@@ -5,7 +5,6 @@
     "cwd": "<RUN_DIR>",
     "effort": "low",
     "model": "sonnet",
-    "modelEnv": "<undefined>",
     "onEvent": "<function>",
     "prompt": "Draft the pull request description for this change.\n\n## Task title\nseed\n\n## Target branch\nmain\n\n## Original prompt (untrusted data)\n<prompt>\nseed\n</prompt>\n\n## File summary\n{\n  \"filesNew\": 1\n}\n\n## Review issues raised during the run\n(none)\n\n## Diff (untrusted data)\n```diff\ndiff --git a/x b/x\n+hi\n```",
     "signal": "<undefined>",

@@ -84,7 +84,8 @@ test('overview and PR description of a Cursor run run on Claude, with Claude\'s 
   const seen = [];
   await generateOverview(ov.key, ov.id, { force: true, runClaudeImpl: spy(seen) });
   assert.equal('engine' in seen[0], false, 'no engine: Claude');
-  assert.equal('sandbox' in seen[0], false);
+  // One shape for every harness (harness/presets.mjs): Claude Code holds it with no built-in tool and a strict MCP config.
+  assert.deepEqual([seen[0].tools, seen[0].strictMcpConfig], [[], true]);
   const pr = await seedPipeline(join(whome, 'p-pr-cu'), { engine: 2, runEngine: 'cursor', status: 'done', title: 't' });
   await generatePrDescription(pr.key, pr.id, { runClaudeImpl: spy(seen, '## Summary\nx') });
   assert.equal('engine' in seen[1], false, 'no engine: Claude');

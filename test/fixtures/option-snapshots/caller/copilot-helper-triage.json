@@ -6,10 +6,12 @@
     "effort": "low",
     "engine": "copilot",
     "model": "copilot/gpt-5.5",
-    "modelEnv": "<undefined>",
     "onEvent": "<function>",
     "prompt": "A pull request comment from `octo`. Does it ask the author to change the code?\n\n<comment>\nPlease rename foo to bar.\n</comment>",
     "sandbox": "read-only",
+    "settingSources": [
+      "project"
+    ],
     "signal": "<signal>",
     "spawnKind": "aux",
     "strictMcpConfig": true,

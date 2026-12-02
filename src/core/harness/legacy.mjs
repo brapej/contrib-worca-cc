@@ -130,7 +130,7 @@ export function legacyFromRequest(request = {}) {
     readGuard: Array.isArray(fl.readOnly) && fl.readOnly.length === 1 && typeof fl.readOnly[0] === 'string' ? fl.readOnly[0] : fl.readOnly,
     writeGuard: c.writeGuard !== undefined ? c.writeGuard : fl.writeOnly !== undefined ? { allowedDirs: fl.writeOnly } : undefined,
     ...legacyFromAccess(request.access),
-    allowedTools: tl.allowed, tools: tl.offered, disallowedTools: tl.withheld,
+    allowedTools: tl.allowed, tools: tl.offered ?? (noBuiltins(request.access) ? [] : undefined), disallowedTools: tl.withheld,
     permissionRules: claudeRulesFrom(request.rules, c.permissionRules),
     model: m.id, cliDefault: m.harnessDefault, effort: m.effort, modelEnv: m.env,
     resumeSessionId: s.resume, noSessionPersistence: s.persist === undefined ? undefined : !s.persist, coldRedispatch: s.cold,
@@ -152,6 +152,9 @@ export function legacyFromRequest(request = {}) {
 }
 
 const noop = () => {};
+
+/** Whether an access says no built-in tool of any kind (every switch off): Claude Code's `--tools ""`. */
+const noBuiltins = (a) => !!a && ['shell', 'search', 'web', 'subagents', 'skills'].every((k) => a[k] === false);
 
 /**
  * What the adapter's `run` gets for a request: the keys it reads (`reads`, its registry entry's; every key of

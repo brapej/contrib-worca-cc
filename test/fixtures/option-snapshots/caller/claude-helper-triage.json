@@ -5,7 +5,6 @@
     "cwd": "<WORK_DIR>",
     "effort": "low",
     "model": "sonnet",
-    "modelEnv": "<undefined>",
     "onEvent": "<function>",
     "prompt": "A pull request comment from `octo`. Does it ask the author to change the code?\n\n<comment>\nPlease rename foo to bar.\n</comment>",
     "settingSources": [

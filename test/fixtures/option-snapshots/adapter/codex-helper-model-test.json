@@ -4,6 +4,9 @@
     "opts": {
       "access": {
         "level": "read",
+        "mcp": {
+          "only": true
+        },
         "search": false,
         "shell": false,
         "skills": false,
