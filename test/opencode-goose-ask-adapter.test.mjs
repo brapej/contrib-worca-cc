@@ -108,7 +108,7 @@ test('runClaude forwards the thread\'s serverAliasSeed to an opencode chat spawn
     process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
     try {
       await runClaude({ cwd: dir, bin: fake.bin, prompt: 'p', model: 'aifarm-msp/DeepSeek-V4-Flash-0731', askLockdown: true, sandbox: 'read-only',
-        engine: 'opencode', mcpConfigPath: mcpFile(dir), envScrub: true, envAllowlist: [], scratchBase: tmp(), serverAliasSeed: 'ask_2867fe2b' });
+        engine: 'opencode', mcpConfigPath: mcpFile(dir), envScrub: true, envAllowlist: [], serverAliasSeed: 'ask_2867fe2b' });
     } finally { delete process.env.ANTHROPIC_API_KEY; }
     return Object.keys(fake.config().mcp)[0];
   };

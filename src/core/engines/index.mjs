@@ -4,7 +4,7 @@
 // opts.mock) resolves every known engine to the offline mock. An adapter is
 // {name, capabilities, run, classifyError[, preflight, unenforcedRules, partialRules,
 // ruleReach, ruleKind, unattachableMcp, chat]}: see the codex, copilot, cursor, gemini, goose, opencode and qwen entries below.
-import { runClaudeAdapter, claudeCapabilities } from './claude.mjs';
+import { runClaudeAdapter, claudeCapabilities, claudePrepare } from './claude.mjs';
 import { runMock } from './mock.mjs';
 import { normalizingOnEvent } from './claude-events.mjs';
 import { classifyError } from '../recoverable-error.mjs';
@@ -43,7 +43,8 @@ function runClaudeEngine(opts) {
   return claudeRun(opts);
 }
 
-const claudeAdapter = Object.freeze({ name: 'claude', capabilities: claudeCapabilities, run: runClaudeEngine, classifyError });
+// `prepare(request)`: the harness's own step before a real spawn (harness/run-step.mjs); resolves the spawn's extraSettings.
+const claudeAdapter = Object.freeze({ name: 'claude', capabilities: claudeCapabilities, run: runClaudeEngine, classifyError, prepare: claudePrepare });
 // codex emits the normalized vocabulary itself (engines/codex.mjs). `preflight` is the
 // optional run-start check (the binary runs and is signed in); the Claude adapter has
 // its own (preflight.mjs).

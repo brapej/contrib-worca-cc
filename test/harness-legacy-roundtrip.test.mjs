@@ -1,0 +1,83 @@
+// test/harness-legacy-roundtrip.test.mjs — the legacy shim (src/core/harness/legacy.mjs) against every option shape the
+// snapshot net pinned (test/fixtures/option-snapshots): runClaude's options become a request and come back unchanged,
+// and what the adapter's run gets from the request is exactly what it got before the contract.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { requestFromLegacy, legacyFromRequest, adapterOptions, mockOptions, unknownOptionKeys, LEGACY_OPTION_KEYS, ADAPTER_OPTION_KEYS } from '../src/core/harness/legacy.mjs';
+import { OPTION_DIR, plainOptions } from './helpers/spawn-snapshot.mjs';
+
+const UNDEF = '<undefined>';
+/** A pinned option shape as runClaude reads it: a key that is present but undefined is the same as a missing one. */
+const present = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== UNDEF));
+const plain = (o) => plainOptions(o, (s) => s);
+
+/** Every pinned call: its caller options and what its adapter got, paired in order. */
+function pinnedCalls() {
+  const out = [];
+  const callerDir = join(OPTION_DIR, 'caller');
+  for (const f of readdirSync(callerDir).filter((x) => x.endsWith('.json')).sort()) {
+    const adapterFile = join(OPTION_DIR, 'adapter', f);
+    const callers = JSON.parse(readFileSync(join(callerDir, f), 'utf8'));
+    const adapters = existsSync(adapterFile) ? JSON.parse(readFileSync(adapterFile, 'utf8')) : [];
+    callers.forEach((c, i) => out.push({ name: `${f}#${i}`, caller: c, adapter: adapters[i] || null }));
+  }
+  const mockDir = join(OPTION_DIR, 'mock');
+  for (const f of readdirSync(mockDir).filter((x) => x.endsWith('.json')).sort()) {
+    const doc = JSON.parse(readFileSync(join(mockDir, f), 'utf8'));
+    doc.caller.forEach((c, i) => out.push({ name: `mock/${f}#${i}`, caller: c, adapter: doc.adapter[i] || null }));
+  }
+  return out;
+}
+
+const CALLS = pinnedCalls();
+
+test('the snapshot net pins enough calls to judge the shim', () => {
+  assert.ok(CALLS.length >= 90, `${CALLS.length} pinned calls`);
+  assert.equal(LEGACY_OPTION_KEYS.length, 62);
+  assert.equal(ADAPTER_OPTION_KEYS.length, 58);
+});
+
+test('legacyFromRequest(requestFromLegacy(o)) is o, for every pinned caller', () => {
+  for (const { name, caller } of CALLS) {
+    const o = present(caller);
+    assert.deepEqual(unknownOptionKeys(o), [], `${name}: an option runClaude does not read`);
+    assert.deepEqual(plain(legacyFromRequest(requestFromLegacy(o, { readMcp: false }))), plain(o), name);
+  }
+});
+
+test('adapterOptions(requestFromLegacy(o)) is what the adapter got, for every pinned call', () => {
+  for (const { name, caller, adapter } of CALLS) {
+    if (!adapter) continue;
+    const request = requestFromLegacy(present(caller), { readMcp: false });
+    const got = adapter.engine === 'mock' ? mockOptions(request)
+      : adapterOptions(request, { adapterName: adapter.engine, defaultBin: 'claude' });
+    // Defaults the runner applies are this process's (cwd) and a no-op listener; the pins scrubbed the first.
+    const want = adapter.opts;
+    const norm = plain(got);
+    if (present(caller).cwd === undefined) norm.cwd = want.cwd;
+    assert.deepEqual(norm, want, name);
+  }
+});
+
+test('runClaude names an option it does not read: once as a warning, or it throws under WORCA_STRICT_OPTIONS', async () => {
+  const { runClaude } = await import('../src/core/claude-runner.mjs');
+  const prev = { strict: process.env.WORCA_STRICT_OPTIONS, mock: process.env.WORCA_MOCK };
+  try {
+    process.env.WORCA_STRICT_OPTIONS = '1';
+    await assert.rejects(runClaude({ mock: true, prompt: 'p', notAnOption: 1 }), /runClaude: unknown option "notAnOption"/);
+    delete process.env.WORCA_STRICT_OPTIONS;
+    process.env.WORCA_MOCK = '1';
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (m) => warned.push(String(m));
+    try {
+      await runClaude({ mock: true, prompt: 'p', alsoNotAnOption: 1 });
+      await runClaude({ mock: true, prompt: 'p', alsoNotAnOption: 2 });
+    } finally { console.warn = warn; }
+    assert.deepEqual(warned.filter((m) => m.includes('alsoNotAnOption')), ['[worca] runClaude: unknown option "alsoNotAnOption" is ignored']);
+  } finally {
+    for (const [k, v] of [['WORCA_STRICT_OPTIONS', prev.strict], ['WORCA_MOCK', prev.mock]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});

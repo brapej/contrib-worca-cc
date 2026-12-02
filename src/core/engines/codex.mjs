@@ -23,6 +23,7 @@ import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { CODEX_CLI, CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
 export { CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
 import { cliSupport, thenCliSupport } from './cli-support.mjs';
+import { bashPrefix, mcpTarget } from '../harness/rules.mjs';
 import { join, resolve, dirname, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { toUsagePct, toResetMs, recordUsageReading } from '../usage-limits.mjs';
@@ -100,24 +101,7 @@ export const CODEX_MCP_TOOL_TIMEOUT_SEC = 1800;
 
 // ── permission rules ─────────────────────────────────────────────────────────
 
-/** A deny rule's command prefix (`Bash(git push)`, `Bash(git push:*)`, `Bash(npm run *)`), or null when it is
- *  not a plain command prefix (a glob or quote inside, or not a Bash rule). */
-function bashPrefix(rule) {
-  const m = /^Bash\((.+)\)$/.exec(String(rule).trim());
-  if (!m) return null;
-  const body = m[1].trim().replace(/(?::\*| \*)$/, '').trim();
-  if (!body || /[*?"'`$\\()|;&<>]/.test(body)) return null;
-  return body.split(/\s+/);
-}
-
-/** A deny rule's MCP target: `{server}` for a whole server (`mcp__pg`, `mcp__pg__*`), `{server, tool}` for one tool
- *  (`mcp__pg__drop`), or null when it is not an MCP rule or names its tool by a glob. */
-function mcpTarget(rule) {
-  const m = /^mcp__([A-Za-z0-9_-]+?)(?:__(.+))?$/.exec(String(rule).trim());
-  if (!m || !MCP_NAME_RE.test(m[1])) return null;
-  if (m[2] === undefined || m[2] === '*') return { server: m[1] };
-  return /^[A-Za-z0-9_.-]+$/.test(m[2]) ? { server: m[1], tool: m[2] } : null;
-}
+// The deny-rule parsers live with worca's own rule form (harness/rules.mjs).
 
 /** How far a codex command rule reaches (verified on codex-cli 0.146). codex
  *  splits a shell script into commands only when it is plain words: a redirect, a `$(…)`, a `$VAR` or a `VAR=x cmd`
