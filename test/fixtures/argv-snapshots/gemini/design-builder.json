@@ -17,7 +17,7 @@
   "cwd": "<WORCA_HOME>/design/d_0123456789ab/work/sections/hero",
   "files": {
     ".gemini/settings.json": "{\n  \"modelConfigs\": {\n    \"customOverrides\": [\n      {\n        \"match\": {\n          \"model\": \"chat-base-3\"\n        },\n        \"modelConfig\": {\n          \"generateContentConfig\": {\n            \"thinkingConfig\": {\n              \"thinkingLevel\": \"MEDIUM\"\n            }\n          }\n        }\n      },\n      {\n        \"match\": {\n          \"model\": \"chat-base-2.5\"\n        },\n        \"modelConfig\": {\n          \"generateContentConfig\": {\n            \"thinkingConfig\": {\n              \"thinkingBudget\": 8192\n            }\n          }\n        }\n      }\n    ]\n  }\n}\n",
-    "policy": "[[rule]]\ntoolName = [\"read_file\",\"read_many_files\"]\nargsPattern = \"\\\"(?:~|(?:(?:\\\\\\\\\\\\\\\\){2}[?.]\\\\\\\\\\\\\\\\)?(?:/|\\\\\\\\\\\\\\\\)[Hh][Oo][Mm][Ee](?:/|\\\\\\\\\\\\\\\\)[Ww][Oo][Rr][Cc][Aa]-[Ss][Nn][Aa][Pp][Ss][Hh][Oo][Tt])(?:/|\\\\\\\\\\\\\\\\)\\\\.[Ss][Ss][Hh](?:/|\\\\\\\\\\\\\\\\)[^\\\"]*\\\"\"\ndecision = \"deny\"\npriority = 999\ndenyMessage = \"worca guardrail: Read(~/.ssh/**)\"\n"
+    "policy": "[[rule]]\ntoolName = [\"read_file\",\"read_many_files\"]\nargsPattern = \"\\\"(?:~|(?:|\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\[?.]\\\\\\\\\\\\\\\\)(?:/|\\\\\\\\\\\\\\\\)[Hh][Oo][Mm][Ee](?:/|\\\\\\\\\\\\\\\\)[Ww][Oo][Rr][Cc][Aa]-[Ss][Nn][Aa][Pp][Ss][Hh][Oo][Tt])(?:/|\\\\\\\\\\\\\\\\)\\\\.[Ss][Ss][Hh](?:/|\\\\\\\\\\\\\\\\)[^\\\"]*\\\"\"\ndecision = \"deny\"\npriority = 999\ndenyMessage = \"worca guardrail: Read(~/.ssh/**)\"\n"
   },
   "envAdded": {
     "GEMINI_CLI_TRUST_WORKSPACE": "true",
