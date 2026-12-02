@@ -16,6 +16,7 @@ import { engineLabel } from '../../shared/engine-switch.mjs';
 import { DesignRefusal } from './build.mjs';
 import { resolveDesignModel } from './spawn-options.mjs';
 import { gateRules } from '../guardrails.mjs';
+import { ruleGate } from '../harness/plan.mjs';
 
 /**
  * One row per engine. `gate`: `open` builds, `consent` needs a person's `Allow unguarded`, `refused` never builds.
@@ -78,6 +79,10 @@ export function designEngineRow(engine, { models = [], bridged = bridgedModelInf
 /** The adapter's deny rules it cannot hold, or holds only in part, as `RunHarness._engineUnenforced`/`_enginePartial`. */
 function looseRules(adapter, rules) {
   if (adapter.capabilities?.permissionRules === false) return [];
+  if (typeof adapter.plan === 'function') {
+    const { unenforced, partial } = ruleGate(adapter.name, rules, { adapterOf: () => adapter });
+    return [...new Set([...unenforced, ...partial])];
+  }
   return [...new Set([...(adapter.unenforcedRules?.(rules) ?? []), ...(adapter.partialRules?.(rules) ?? [])])];
 }
 

@@ -1094,6 +1094,8 @@
  "test/harness-facts.test.mjs": 0.35,
  "test/harness-legacy-roundtrip.test.mjs": 0.35,
  "test/harness-name-guard.test.mjs": 0.47,
+ "test/harness-plan-gate.test.mjs": 0.58,
+ "test/harness-plan-vs-flags.test.mjs": 0.39,
  "test/harness-request.test.mjs": 0.12,
  "test/harness-rules.test.mjs": 0.34,
  "test/harness-snapshot-chat-codex-copilot-gemini.test.mjs": 15.33,

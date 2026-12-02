@@ -732,7 +732,11 @@ export async function opencodeCliSupport({ bin = opencodeDefaultBin(), timeoutMs
  * credentials come from `auth list --standalone --format json` (the shared service is not needed); 1.x reads
  * `providers list`.
  */
-export function opencodePreflight({ bin = opencodeDefaultBin(), timeoutMs = 15000, envScrub, envAllowlist, defaultModel } = {}) {
+export function opencodePreflight({ bin = opencodeDefaultBin(), timeoutMs = 15000, envScrub, envAllowlist, defaultModel, usesDefaultModel, cleanEnv, envAllow } = {}) {
+  // The run gate's neutral arguments (harness contract) first; the older names are still read.
+  defaultModel = usesDefaultModel ?? defaultModel;
+  envScrub = cleanEnv ?? envScrub;
+  envAllowlist = envAllow ?? envAllowlist;
   return opencodeReady({ bin, timeoutMs, envScrub, envAllowlist, defaultModel }).then((r) => thenCliSupport(r, () => opencodeCliSupport({ bin, timeoutMs })));
 }
 
