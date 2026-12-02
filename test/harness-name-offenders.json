@@ -31,7 +31,7 @@
  "src/core/harness/legacy.mjs": 1,
  "src/core/harness/run-step.mjs": 1,
  "src/core/helper-call/cost.mjs": 1,
- "src/core/helper-call/index.mjs": 3,
+ "src/core/helper-call/index.mjs": 2,
  "src/core/helper-call/profiles.mjs": 8,
  "src/core/mcp/discover.mjs": 2,
  "src/core/memory-store.mjs": 2,

@@ -44,7 +44,9 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
 - 5c: chat turns build one request (ask/chat-request.mjs chatRequest) and run it through runStep.
 - 5d: helper jobs key routing env and file reading on the facts (presets takesRoutingEnv, readsOwnFiles); auxTextCall
   still builds the older options.
-- Left: 5e, 5f, the rest of 6, 11, 12.
+- 5e (part): the Requirements helper call runs as a step request through runStep; profiles.launchOptions and
+  interviewCallOptions still build the older options per harness.
+- Left: the rest of 5e, 5f, the rest of 6, 11, 12.
 
 ### Step 0a. Close the F17 fix
 
