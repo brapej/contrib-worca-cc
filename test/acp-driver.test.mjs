@@ -13,11 +13,13 @@ import { decide, commandParts, globTest } from '../src/core/harness/permission.m
 import { rulesFromClaude } from '../src/core/harness/rules.mjs';
 import { makeRequest } from '../src/core/harness/request.mjs';
 import { fakeAcpAgent } from './helpers/fake-acp-agent.mjs';
+import { useTempHome } from './helpers/temp-home.mjs';
 
 const POSIX = process.platform === 'win32' ? { skip: 'the fake agent is a POSIX shell script' } : {};
 const dirs = [];
 const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'worca-acpd-')); dirs.push(d); return d; };
 after(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+useTempHome(after);   // the driver refuses a writable folder inside worca's home: it reads WORCA_HOME
 
 const RULES = rulesFromClaude({ deny: ['Bash(git push:*)', 'Edit(/etc/**)', 'WebFetch(domain:evil.example)', 'mcp__github__delete_repo'] }).rules;
 const WRITE = { level: 'write' };
@@ -98,6 +100,14 @@ test('an abort cancels the session and rejects as an abort; a crash rejects with
   assert.equal(r.error?.name, 'AbortError');
   const crash = await turn({ crash: true, steps: [{ say: 'x' }] });
   assert.match(String(crash.error?.message), /exited with code 3/);
+});
+
+test('an agent that exits cleanly mid-turn ends the turn with an error; one that never answers the handshake times out', POSIX, async () => {
+  const clean = await turn({ exitClean: true, steps: [{ say: 'x' }] });
+  assert.match(String(clean.error?.message), /exited \(code 0\) before the turn ended/);
+  const silent = await turn({ silent: true }, { initTimeoutMs: 300 });
+  assert.equal(silent.error?.errorClass, 'config');
+  assert.match(silent.error.message, /did not answer the ACP handshake/);
 });
 
 test('the turn cap: past it every ask is denied, the turn is cancelled and fails as capped', POSIX, async () => {

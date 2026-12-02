@@ -8,6 +8,8 @@
 //     steps?: [ {say:'text'} | {think:'text'} | {tool:{id, title, kind, rawInput}} | {usage:{input, output}} ],
 //     stopReason?: 'end_turn',
 //     crash?: false,                     exit 3 in the middle of session/prompt
+//     exitClean?: false,                 exit 0 in the middle of session/prompt (no answer to it)
+//     silent?: false,                    never answer initialize (a CLI without an ACP mode)
 //     holdMs?: 0,                        wait before the stop (a session/cancel ends it at once as 'cancelled')
 //   }
 // A tool step asks session/request_permission with allow_once and reject_once options; on allow it reports the call
@@ -49,6 +51,7 @@ async function prompt(id, p) {
     }
   }
   if (sc.crash) process.exit(3);
+  if (sc.exitClean) process.exit(0);
   const held = sc.holdMs ? await sleep(sc.holdMs) : null;
   out({ id, result: { stopReason: held === 'cancelled' ? 'cancelled' : (sc.stopReason || 'end_turn') } });
 }
@@ -61,6 +64,7 @@ process.stdin.on('data', (c) => {
     const m = JSON.parse(line);
     rec(m);
     if (m.id !== undefined && !m.method) { const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m.result); } continue; }
+    if (m.method === 'initialize' && sc.silent) continue;
     if (m.method === 'initialize') out({ id: m.id, result: { protocolVersion: sc.protocolVersion ?? 1, agentCapabilities: { loadSession: true }, authMethods: [] } });
     else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: sc.sessionId || 'sess-1' } });
     else if (m.method === 'session/load') {

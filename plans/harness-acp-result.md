@@ -36,6 +36,11 @@ A chat always stays on the CLI driver.
 - Sharing the scratch folder with the agent user.
 - The quota note on the session event.
 - A switch on the Gemini tile of Models › Catalogue. Today the setting is set in `settings.json` only.
+- Extra folders (`addDirs`, `writableDirs`) and the effort are not passed to Gemini under ACP.
+- A `.gemini/settings.json` the CLI driver left in the checkout is not removed, so Gemini would load its MCP servers
+  beside the ones `session/new` sends.
+- The run-start CLI check does not ask whether this Gemini has `--acp`; the driver gives up after 30 seconds without an
+  answer to `initialize`.
 - The plan check at run start does not know the driver yet, so a read-only step on Gemini is still refused there,
   even though the ACP plan holds it.
 

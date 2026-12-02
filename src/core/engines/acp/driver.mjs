@@ -9,10 +9,13 @@
 // Kept from the CLI driver (engines/gemini-family.mjs runFamilyProcess): redaction of events, text and errors; the
 // harness's session prefix and the foreign-session check; the scrubbed env with the harness's own prefixes, the host
 // guard and the outward guard; the host-guard preamble; the turn cap counted in tool calls; one fresh session when the
-// stored one is gone, only before any output and never when locked down. Not kept yet: the admin policy file as a
-// second layer, the agent user's shared scratch folder, the quota note.
+// stored one is gone, only before any output and never when locked down; the refusal of a writable folder inside
+// worca's home. Not kept yet: the admin policy file as a second layer, the agent user's shared scratch folder, the quota
+// note, extra folders (`addDirs`, `writableDirs`) and the effort, and removing a `.gemini/settings.json` the CLI driver
+// left in the checkout (Gemini would load its MCP servers beside the ones session/new sends).
 import { mkdirSync, readFileSync } from 'node:fs';
-import { superviseSession, composeSpawnEnv, cleanRunEnv, safeEmit } from '../spawn.mjs';
+import { superviseSession, composeSpawnEnv, cleanRunEnv, safeEmit, writableRootsInWorcaHome } from '../spawn.mjs';
+import { worcaHome } from '../../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../../host-guard.mjs';
 import { createRedactor } from '../../redact.mjs';
 import { createAcpClient, initializeAcp } from './client.mjs';
@@ -20,6 +23,9 @@ import { decide } from '../../harness/permission.mjs';
 import { legacyFromAccess } from '../../harness/access.mjs';
 
 const str = (v) => (typeof v === 'string' ? v : '');
+
+/** How long the agent has to answer `initialize`: a CLI without an ACP mode never answers. */
+export const ACP_INIT_TIMEOUT_MS = 30_000;
 
 /** The --mcp-config servers in ACP's shape: stdio servers with `env` as name/value pairs, url servers as http or sse. */
 export function acpMcpServers(servers) {
@@ -72,12 +78,18 @@ export function acpUpdateEvents(update, state) {
  */
 export async function runAcpTurn(spec, opts = {}) {
   const { cwd = process.cwd(), systemPrompt = '', prompt = '', model, signal, bin, resumeSessionId, access, rules, envScrub, envAllowlist,
-    mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, tryGuard = null, asAgent, execEnv, probe = null } = opts;
+    mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, tryGuard = null, asAgent, execEnv, probe = null, writableDirs,
+    initTimeoutMs = ACP_INIT_TIMEOUT_MS } = opts;
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   const redactor = Array.isArray(redactValues) && redactValues.length ? createRedactor(redactValues) : null;
   const red = (t) => (redactor ? redactor.text(t) : t);
   const onEvent = (e) => safeEmit(opts.onEvent || (() => {}), redactor ? JSON.parse(red(JSON.stringify(e))) : e);
   const locked = !!legacyFromAccess(access).askLockdown;
+  // The harness writes its cwd: none may reach worca's own state, whose path rules a permission answer cannot hold.
+  if (!locked && access?.level !== 'read') {
+    const inHome = writableRootsInWorcaHome({ cwd, roots: [...(Array.isArray(writableDirs) ? writableDirs : [])] });
+    if (inHome.length) throw new Error(`${bin}: refusing to start ${spec.name} — it would be able to write ${inHome.join(', ')}, inside Worca's home (${worcaHome()})`);
+  }
 
   // A stored session of another harness is never resumed here.
   let resume = typeof resumeSessionId === 'string' && resumeSessionId ? resumeSessionId : null;
@@ -126,13 +138,23 @@ export async function runAcpTurn(spec, opts = {}) {
       return optionId ? { outcome: { outcome: 'selected', optionId } } : { outcome: { outcome: 'cancelled' } };
     },
   });
-  const ended = session.done.then((code) => code, (err) => { client.close(err); throw err; });
+  // Any exit ends what is still open: an agent that exits cleanly in the middle of a turn (a sign-in problem it only
+  // prints) must not leave the prompt waiting forever. After a normal turn nothing is open, so this changes nothing.
+  const ended = session.done.then(
+    (code) => { client.close(Object.assign(new Error(`${bin} exited (code ${code}) before the turn ended`), { errorClass: 'network' })); return code; },
+    (err) => { client.close(err); throw err; });
   ended.catch(() => {});
   const onAbort = () => { if (sessionId) client.notify('session/cancel', { sessionId }); };
   signal?.addEventListener?.('abort', onAbort, { once: true });
 
   try {
-    await initializeAcp(client);
+    let timer = null;
+    try {
+      await Promise.race([initializeAcp(client), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error(`${bin} did not answer the ACP handshake in ${Math.round(initTimeoutMs / 1000)}s: does this version have --acp?`), { errorClass: 'config' })), initTimeoutMs);
+        timer.unref?.();
+      })]);
+    } finally { clearTimeout(timer); }
     const mcpServers = acpMcpServers(servers);
     const open = async (id) => {
       if (id) { await client.request('session/load', { sessionId: id.slice(spec.prefix.length), cwd, mcpServers }); return id.slice(spec.prefix.length); }
