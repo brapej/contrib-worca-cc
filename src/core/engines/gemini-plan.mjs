@@ -6,8 +6,23 @@ import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mj
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { geminiCapabilities, unenforcedRules, partialRules, GEMINI_RULE_TERMS } from './gemini.mjs';
 
-/** Gemini CLI's answers for every field `request` sets (harness/plan.mjs). */
+/** Gemini CLI's answers for every field `request` sets (harness/plan.mjs). `ctx.driver: 'acp'` (engines/acp/driver.mjs):
+ *  worca answers each action Gemini asks about from the neutral rules (harness/permission.mjs), so the command, path,
+ *  web and MCP rules are worca's, a rule worca cannot read is dropped, and read access holds (every write and command
+ *  is denied). */
 export function geminiPlan(request, ctx = {}) {
+  if (ctx.driver === 'acp') {
+    return adapterPlan(request, {
+      name: 'gemini', capabilities: geminiCapabilities, reportsCost: HARNESS_FACTS.gemini.cost,
+      ruleAnswers: (rules) => rules.map((r) => (r.deny === 'other'
+        ? { answer: 'dropped', how: `worca cannot read ${r.text}` }
+        : { answer: 'worca', how: `worca answers when Gemini CLI asks (${r.text})` })),
+      over: {
+        'access.level': (req) => (req.access?.level === 'read' ? { answer: 'worca', how: 'worca denies every write and command Gemini CLI asks about' } : null),
+        'task.attachments': () => ({ answer: 'dropped', how: 'it takes no image attachments' }),
+      },
+    }, ctx);
+  }
   return adapterPlan(request, {
     name: 'gemini', capabilities: geminiCapabilities, reportsCost: HARNESS_FACTS.gemini.cost,
     ruleAnswers: (rules) => {

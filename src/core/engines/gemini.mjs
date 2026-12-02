@@ -424,12 +424,27 @@ const GEMINI_SPEC = Object.freeze({
   },
 });
 
-/** Run one Gemini CLI turn (engines/gemini-family.mjs runFamilyProcess). */
-export function runGeminiProcess(opts = {}) {
+/** Gemini CLI over the Agent Client Protocol (engines/acp/driver.mjs): `gemini --acp`, asking worca before each action. */
+export const GEMINI_ACP_SPEC = Object.freeze({
+  name: 'gemini', label: 'Gemini CLI', prefix: GEMINI_SESSION_PREFIX, envPrefixes: ['GEMINI_', 'GOOGLE_'],
+  env: Object.freeze({ GEMINI_CLI_TRUST_WORKSPACE: 'true' }), classify: classifyGeminiError,
+  args: ({ model }) => ['--acp', ...(model ? ['--model', String(model)] : [])],
+});
+
+/** Run one Gemini CLI turn: on its CLI driver (engines/gemini-family.mjs runFamilyProcess), or over ACP when settings
+ *  choose it (`engines.gemini.driver: 'acp'`, settings.mjs harnessDriver; a chat stays on the CLI driver). */
+export async function runGeminiProcess(opts = {}) {
   const onEvent = opts.onEvent || (() => {});
   // The model a session runs picks the quota bucket the usage rings show (gemini-quota.mjs).
   const noting = (e) => { if (e?.type === 'session' && e.model) noteGeminiModel(e.model); return onEvent(e); };
-  return runFamilyProcess(GEMINI_SPEC, { ...opts, onEvent: noting, bin: opts.bin || geminiDefaultBin() });
+  const bin = opts.bin || geminiDefaultBin();
+  const { harnessDriver } = await import('../settings.mjs');
+  const locked = !!(opts.askLockdown || opts.access?.level === 'locked');
+  if (!locked && harnessDriver('gemini') === 'acp') {
+    const { runAcpTurn } = await import('./acp/driver.mjs');
+    return runAcpTurn(GEMINI_ACP_SPEC, { ...opts, onEvent: noting, bin });
+  }
+  return runFamilyProcess(GEMINI_SPEC, { ...opts, onEvent: noting, bin });
 }
 
 // ── chat ─────────────────────────────────────────────────────────────────────
