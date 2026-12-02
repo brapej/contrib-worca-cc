@@ -2,8 +2,15 @@
   {
     "engine": "goose",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": true,
+        "web": true
+      },
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/goose",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -16,7 +23,6 @@
       "prompt": "<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
         "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY": "8"

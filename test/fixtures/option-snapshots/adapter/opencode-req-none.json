@@ -2,10 +2,17 @@
   {
     "engine": "opencode",
     "opts": {
+      "access": {
+        "level": "locked",
+        "search": false,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
       "allowedTools": [],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": true,
       "bin": "<FAKE_DIR>/opencode",
       "cwd": "<REPO_DIR>",
       "effort": "<undefined>",
@@ -19,7 +26,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "serverAliasSeed": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",

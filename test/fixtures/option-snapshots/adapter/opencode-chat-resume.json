@@ -2,10 +2,29 @@
   {
     "engine": "opencode",
     "opts": {
+      "access": {
+        "level": "locked",
+        "mcp": {
+          "configPath": "<ASK_SCRATCH>/mcp-msg1.json",
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "/abs/mcp-stdio.mjs"
+                ],
+                "command": "<NODE>",
+                "env": {
+                  "WORCA_ASK_THREAD": "ask_0123abcd"
+                }
+              },
+              "name": "worca"
+            }
+          ]
+        }
+      },
       "allowedTools": "<undefined>",
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": true,
       "bin": "<FAKE_DIR>/opencode",
       "cwd": "<ASK_SCRATCH>",
       "effort": "medium",
@@ -21,7 +40,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "opencode:ses_0000000000000000000000000a",
       "rules": "<undefined>",
-      "sandbox": "read-only",
       "serverAliasSeed": "ask_0123abcd",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",

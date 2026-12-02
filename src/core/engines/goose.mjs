@@ -47,6 +47,7 @@
 //   worca's MCP child gets the real HOME back. Provider keys then come from the env or the keyring, not ~/.config/goose.
 // - A provider that is itself an agent CLI (claude-acp, codex-acp, cursor-agent, gemini-cli, …) runs that CLI's own
 //   tools, out of goose's reach: a chat never runs on one.
+import { legacyFromAccess } from '../harness/access.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
@@ -397,11 +398,13 @@ export const GOOSE_RESUME_NOT_FOUND_RE = /No session found with name/i;
  */
 export async function runGooseProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal,
-  bin = gooseDefaultBin(), resumeSessionId, sandbox, askLockdown, envScrub, envAllowlist, asAgent,
+  bin = gooseDefaultBin(), resumeSessionId, sandbox, askLockdown, access, envScrub, envAllowlist, asAgent,
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, scratchBase = null, platform = process.platform, probe = null,
   chatHome = null, tryGuard = null,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   const ask = !!askLockdown;
   if (sandbox === 'read-only' && !ask) throw new Error(`${bin}: Goose has no verified read-only mode; a read-only job runs on Claude instead`);
   if (ask && platform === 'win32') throw new Error(`${bin}: a chat on Goose is not verified on Windows`);

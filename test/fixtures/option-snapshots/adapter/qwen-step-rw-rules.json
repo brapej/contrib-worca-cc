@@ -2,9 +2,16 @@
   {
     "engine": "qwen",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "addDirs": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/qwen",
       "cwd": "<PROJECT_DIR>",
       "effort": "high",
@@ -66,7 +73,6 @@
           "tool": "delete_repo"
         }
       ],
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "<SYSTEM_PROMPT>",

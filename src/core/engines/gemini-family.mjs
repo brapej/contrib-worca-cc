@@ -8,6 +8,7 @@
 //
 // Verified on gemini 0.63.0 (its policy file also on 0.71.1) and qwen 0.25.0 (test/fixtures/gemini/README.md,
 // test/fixtures/qwen/README.md).
+import { legacyFromAccess } from '../harness/access.mjs';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { versionAtLeast } from './cli-support.mjs';
@@ -303,7 +304,7 @@ const fatalDetail = (lines) => {
  */
 export async function runFamilyProcess(spec, {
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal, bin, resumeSessionId,
-  addDirs, writableDirs, sandbox, askLockdown, envScrub, envAllowlist, asAgent, mcpConfigPath, spawnEnv: runSpawnEnv,
+  addDirs, writableDirs, sandbox, askLockdown, access, envScrub, envAllowlist, asAgent, mcpConfigPath, spawnEnv: runSpawnEnv,
   redactValues, maxTurns, permissionRules: legacyRules, rules, noGit = false, probe = null, tryGuard = null,
 } = {}) {
   const { name, label, prefix } = spec;
@@ -311,6 +312,8 @@ export async function runFamilyProcess(spec, {
   // Claude-format list for a direct caller.
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   const ask = !!askLockdown;
   if (ask && !spec.askLockdown) throw new Error(`${bin}: worca does not lock ${label} down for a chat; Chat on ${label} is unavailable`);
   if (sandbox === 'read-only' && !ask) throw new Error(`${bin}: worca has no read-only mode for ${label}; a read-only job runs on Claude instead`);

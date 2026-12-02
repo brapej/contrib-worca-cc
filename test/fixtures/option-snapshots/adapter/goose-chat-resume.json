@@ -2,8 +2,27 @@
   {
     "engine": "goose",
     "opts": {
+      "access": {
+        "level": "locked",
+        "mcp": {
+          "configPath": "<ASK_SCRATCH>/mcp-msg1.json",
+          "servers": [
+            {
+              "def": {
+                "args": [
+                  "/abs/mcp-stdio.mjs"
+                ],
+                "command": "<NODE>",
+                "env": {
+                  "WORCA_ASK_THREAD": "ask_0123abcd"
+                }
+              },
+              "name": "worca"
+            }
+          ]
+        }
+      },
       "asAgent": "<undefined>",
-      "askLockdown": true,
       "bin": "<FAKE_DIR>/goose",
       "cwd": "<ASK_SCRATCH>",
       "effort": "medium",
@@ -18,7 +37,6 @@
       "prompt": "How many runs failed today?",
       "redactValues": "<undefined>",
       "resumeSessionId": "goose:worca-00000000",
-      "sandbox": "read-only",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "ASK SYSTEM",

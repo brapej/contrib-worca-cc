@@ -2,6 +2,14 @@
   {
     "engine": "copilot",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": true,
+        "web": true
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [
@@ -18,7 +26,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/copilot",
       "cwd": "<PROJECT_DIR>",
       "effort": "<undefined>",
@@ -33,7 +40,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
         "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY": "8"

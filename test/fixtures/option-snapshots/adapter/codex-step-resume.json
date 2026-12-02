@@ -2,6 +2,14 @@
   {
     "engine": "codex",
     "opts": {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": true,
+        "skills": true,
+        "subagents": false,
+        "web": true
+      },
       "addDirs": "<undefined>",
       "agents": "<undefined>",
       "allowedTools": [
@@ -16,7 +24,6 @@
       ],
       "appendSubagentSystemPrompt": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "bin": "<FAKE_DIR>/codex",
       "cliDefault": "<undefined>",
       "cwd": "<PROJECT_DIR>",
@@ -33,7 +40,6 @@
       "redactValues": "<undefined>",
       "resumeSessionId": "codex:<UUID>",
       "rules": "<undefined>",
-      "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": "<undefined>",
       "systemPrompt": "<SYSTEM_PROMPT>",

@@ -16,6 +16,7 @@
 // - A failed turn ends with `error` + `turn.failed`, and codex may still exit 0. A
 //   top-level `error` alone is not a failure: codex also reports its stream retries
 //   that way ("Reconnecting... 1/5 (…)") and may go on to complete the turn.
+import { legacyFromAccess } from '../harness/access.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync, renameSync, readdirSync, linkSync, copyFileSync, lstatSync, readlinkSync, statSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -818,11 +819,13 @@ function storeUsage(dir, thread, usage) {
  */
 export async function runCodexProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model: namedModel, effort, onEvent = () => {}, signal,
-  bin = CODEX_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
+  bin = CODEX_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, access, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, images, askLockdown,
   permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, cliDefault, tryGuard = null, execEnv,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   // A remote run (exec-env, e2b): the sandbox template's pinned codex, its model calls through worca's model relay
   // (no key in the sandbox); no host guard (no worca server runs there), no host MCP server, no host CODEX_HOME.
   const remote = execEnv?.remote ? execEnv : null;

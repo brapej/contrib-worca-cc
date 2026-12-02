@@ -40,6 +40,7 @@
 //   `--available-tools=<server>` the model is offered that server's tools and nothing else (no shell, no file tools,
 //   no task); a local MCP server inherits copilot's whole process env, so the env copilot gets is the env the server
 //   gets. `--no-custom-instructions` keeps AGENTS.md and ~/.copilot instructions out; the --agent body still loads.
+import { legacyFromAccess } from '../harness/access.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -603,11 +604,13 @@ export function copilotAskSupport({ bin = COPILOT_DEFAULT_BIN, timeoutMs = 15000
  */
 export async function runCopilotProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal,
-  bin = COPILOT_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
+  bin = COPILOT_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, access, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, askLockdown,
   permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, scratchBase = join(worcaHome(), 'tmp', 'copilot'), tryGuard = null, execEnv,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
+  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
   const secrets = Array.isArray(redactValues) ? redactValues : [];
   const redactor = secrets.length ? createRedactor(secrets) : null;
   if (redactor) { const emit = onEvent; onEvent = (e) => emit(redactor.deep(e)); }
