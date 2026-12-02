@@ -42,11 +42,14 @@ import {
   runClaude, MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER,
 } from '../claude-runner.mjs';
 import { planPath, reviewPath, writeStepQuestions, writeClarify, appendAuditById } from '../artifacts.mjs';
+import { withRequest } from '../harness/request.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
+import { runStep } from '../harness/run-step.mjs';
 import { byActor } from '../identity.mjs';
 import { readReview, classifyAskPayload, readAskFile, safeParseJson } from '../protocol.mjs';
 import { prepareFormAsk, formAnswerValidator, downgradeQuestion, redactSecrets } from '../ask-forms.mjs';
 import {
-  taskHeader, buildSystemPrompt, resolveAgentBody, mockMarkers, runOpts,
+  taskHeader, buildSystemPrompt, resolveAgentBody, mockMarkers, runOpts, stepRequest,
   fanOutDirective, ctxParentModel, ctxFanOut, ctxSubagentModel, ctxSubagentEffort, ctxEndpointRouted, workspaceFanOutDirective, workspaceDiffInstruction,
   renderAnswers, siblingsBlock, diffInstruction, READ_WRITE_TOOLS, IMPLEMENTER_TOOLS, MEMORY_TOOLS,
   askFormsBlock,
@@ -782,22 +785,21 @@ export function memberInfo(full) {
  * resume session (it was never reached). A second failure is the run's.
  */
 async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
-  const opts = runOpts(full, { role, prompt, systemPrompt, allowedTools });
+  let request = stepRequest(full, { role, prompt, systemPrompt, allowedTools });
   let sessionId = null;
   let sawInit = false;
   const said = [];   // the CLI's plain (non-JSON) lines: a refusal printed on stdout lands here, not in the error
-  const limit = timeLimitGuard(nodeTimeLimits(full), opts.signal, full.node?.id);
+  const limit = timeLimitGuard(nodeTimeLimits(full), request.control?.signal, full.node?.id);
   // #1450: the [init] guard (armed by the orchestrator for Claude agent nodes off a session host): stops the step when
   // Claude Code started a premium model nobody chose, or another model than asked for.
   const modelGuard = initModelGuard(full.claudeOpts?.modelGuard, limit.signal);
-  opts.signal = modelGuard ? modelGuard.signal : limit.signal;
   const scope = createScopeWatch(full);            // E9: paths outside the checkout, from the tool calls
   const startedAt = new Date().toISOString();
   let initModel = null;
   let outcome = 'ok';
   let failure = null;
-  const inner = opts.onEvent;
-  opts.onEvent = (e) => {
+  const inner = request.observe?.onEvent;
+  const onEvent = (e) => {
     limit.touch();
     scope.observe(e);
     if (e?.type === 'session' && e.model && !initModel) {
@@ -810,20 +812,23 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
     if (e?.type === 'log' && typeof e.text === 'string' && said.length < 20) said.push(e.text.slice(0, 500));
     if (typeof inner === 'function') inner(e);
   };
-  // The seam (Task 45): a session member's unchanged runOpts go to its SessionHost, which runs them as one host turn.
-  const run = full.sessionHost ? (o) => full.sessionHost.run(o, memberInfo(full)) : (_testing.runClaude || runClaude);
+  request = withRequest(request, { control: { signal: modelGuard ? modelGuard.signal : limit.signal }, observe: { onEvent } });
+  // The seam (Task 45): a session member goes to its SessionHost, which runs it as one host turn. The host and an
+  // injected test runner still take the older options (harness/legacy.mjs, until the session host reads requests).
+  const run = full.sessionHost ? (r) => full.sessionHost.run(legacyFromRequest(r), memberInfo(full))
+    : _testing.runClaude ? (r) => _testing.runClaude(legacyFromRequest(r)) : runStep;
   try {
-    const { text } = await watchSpawns(limit.watch, () => run(opts));
+    const { text } = await watchSpawns(limit.watch, () => run(request));
     if (modelGuard?.error) throw modelGuard.error;   // a runner that finished despite the abort still pauses
     return { text, sessionId, scope: scope.result({ sessionId }) };
   } catch (err) {
     outcome = 'error'; failure = limit.error || modelGuard?.error || err;
     if (limit.error) throw limit.error;
     if (modelGuard?.error) throw modelGuard.error;
-    if (!opts.pluginDirs?.length || sawInit || !SIDELOAD_REFUSED_RE.test([String(err?.message || err), ...said].join('\n'))) throw err;
+    if (!request.context?.skills?.length || sawInit || !SIDELOAD_REFUSED_RE.test([String(err?.message || err), ...said].join('\n'))) throw err;
     if (typeof full.onSkillSideloadRefused === 'function') full.onSkillSideloadRefused();
     try {
-      const { text } = await watchSpawns(limit.watch, () => run({ ...opts, pluginDirs: undefined }));
+      const { text } = await watchSpawns(limit.watch, () => run(withRequest(request, { context: { skills: undefined } })));
       outcome = 'ok'; failure = null;
       return { text, sessionId, scope: scope.result({ sessionId }) };
     } catch (again) { failure = limit.error || again; throw failure; }
@@ -833,7 +838,7 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
     const { notable: outside, expected: outsideExpected } = scope.result({ sessionId });
     // Telemetry sees the notable outside paths as one event per spawn (the recorder's `outside` record).
     if (outside.length && typeof inner === 'function') { try { inner({ type: 'scope', paths: outside }); } catch { /* listener */ } }
-    await writeExecManifest(full, { opts, prompt, systemPrompt, sessionId, initModel, startedAt, outcome, error: failure, outside, outsideExpected });
+    await writeExecManifest(full, { opts: legacyFromRequest(request), prompt, systemPrompt, sessionId, initModel, startedAt, outcome, error: failure, outside, outsideExpected });
   }
 }
 
