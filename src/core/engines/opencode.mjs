@@ -800,10 +800,13 @@ const instructionFiles = (cwd) => OPENCODE_INSTRUCTION_FILES.map((f) => join(cwd
 export async function runOpencodeProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal,
   bin = opencodeDefaultBin(), resumeSessionId, sandbox, askLockdown, envScrub, envAllowlist, asAgent,
-  mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, permissionRules, allowedTools, appendSubagentSystemPrompt,
+  mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, permissionRules: legacyRules, rules, allowedTools, appendSubagentSystemPrompt,
   scratchBase = null, probe = null, tryGuard = null, serverAliasSeed = null,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+  // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
+  // Claude-format list for a direct caller.
+  const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
   // A chat (askLockdown): OPENCODE_ASK_LOCKDOWN, on a model it names (never OpenCode's default, never OpenCode Zen).
   const ask = !!askLockdown;
   if (sandbox === 'read-only' && !ask) throw new Error(`${bin}: OpenCode has no verified read-only mode; a read-only job runs on Claude instead`);
@@ -834,7 +837,7 @@ export async function runOpencodeProcess({
 
   let realCwd = cwd;
   try { realCwd = realpathSync(cwd); } catch { /* not there: the spawn says so */ }
-  const rules = opencodeRulePlan(ask ? null : permissionRules, { cwd: realCwd });
+  const rulePlan = opencodeRulePlan(ask ? null : permissionRules, { cwd: realCwd });
   const rand = () => Math.random().toString(36).slice(2, 8);
   // A chat's server alias is STABLE per thread (`serverAliasSeed`: the thread id), not random per spawn. OpenCode names
   // MCP tools `<alias>_<tool>`, and a resumed session keeps calling the aliases it learned; a fresh random alias on
@@ -884,7 +887,7 @@ export async function runOpencodeProcess({
       // then repeats the run's own read rules; a bare `Read` deny keeps reading off. `external_directory` stays open (as
       // --auto leaves it for the node): a workspace's other repos, the memory mount and the scratch folder are outside
       // the cwd, and the read rules still apply there.
-      const runRead = rules.permission.read;
+      const runRead = rulePlan.permission.read;
       const read = runRead === 'deny' ? 'deny' : { '*': 'allow', ...(runRead && typeof runRead === 'object' ? runRead : {}) };
       agent[OPENCODE_INVESTIGATOR_AGENT] = { mode: 'subagent', description: 'Read-only investigator for a worca pipeline agent: give it an area, a question and the directories to look in.', prompt: `{file:${join(scratch, 'investigator.md')}}`,
         permission: { '*': 'deny', read, glob: 'allow', grep: 'allow', list: 'allow', external_directory: 'allow' } };
@@ -909,7 +912,7 @@ export async function runOpencodeProcess({
   // The chat self-test's model endpoint, as an OpenAI-compatible provider of its own (engines/chat-selftest.mjs).
   const provider = probe && probe.url ? { [model.split('/')[0]]: { npm: '@ai-sdk/openai-compatible', name: 'worca self-test',
     options: { baseURL: `${probe.url}/v1`, apiKey: 'worca-self-test' }, models: { [model.split('/').slice(1).join('/')]: { name: 'worca self-test', tool_call: true, attachment: true, modalities: { input: ['text', 'image', 'pdf'], output: ['text'] } } } } } : null;
-  const config = { agent, ...(Object.keys(rules.permission).length ? { permission: rules.permission } : {}), ...(mcp ? { mcp } : {}),
+  const config = { agent, ...(Object.keys(rulePlan.permission).length ? { permission: rulePlan.permission } : {}), ...(mcp ? { mcp } : {}),
     ...(instructions.length ? { instructions } : {}), ...(provider ? { provider } : {}) };
 
   // OPENCODE_ vars and the provider keys in worca's env survive no scrub but their own prefix; the MCP servers'
@@ -982,7 +985,7 @@ export async function runOpencodeProcess({
         const lead = f.error && /Unexpected server error/i.test(f.error) && sniffed.cause ? sniffed.cause : f.error;
         if (lead && !String(err.message).includes(lead)) err.message = `${bin}: ${lead}: ${err.message}`;
         if (f.error) err.errorClass = strongestClass(err.errorClass ?? null, classifyOpencodeError({ name: f.errorName, type: f.errorType, statusCode: f.statusCode, message: f.error }));
-        if (/free tier can only be used/i.test(String(f.error)) && rules.permission.bash === 'deny') err.message += ` (${FREE_TIER_NOTE})`;
+        if (/free tier can only be used/i.test(String(f.error)) && rulePlan.permission.bash === 'deny') err.message += ` (${FREE_TIER_NOTE})`;
       }
       err.sawSession = sawSession;
       throw err;

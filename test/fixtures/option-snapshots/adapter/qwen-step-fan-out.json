@@ -15,10 +15,10 @@
       "model": "qwen3-coder",
       "noGit": false,
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {

@@ -31,10 +31,10 @@
       "mcpConfigPath": "<undefined>",
       "model": "gpt-5.5",
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {

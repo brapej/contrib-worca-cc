@@ -24,12 +24,12 @@
       "mcpConfigPath": "<MCP_DIR>/mcp.json",
       "model": "anthropic/claude-sonnet-4-5",
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": [
         "<SECRET>"
       ],
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "serverAliasSeed": "<undefined>",
       "signal": "<signal>",

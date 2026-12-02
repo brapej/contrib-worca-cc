@@ -104,3 +104,14 @@ test('adapterOptions(request) is what the adapter got, for every pinned step req
   }
   assert.ok(n >= 90, `${n} pinned requests`);
 });
+
+test('no adapter but Claude Code reads Claude Code\'s own options; every other one reads worca\'s rules', async () => {
+  const { listEngines } = await import('../src/core/engines/index.mjs');
+  const CLAUDE_OWN = ['permissionRules', 'permissionMode', 'settingSources', 'disableSlashCommands', 'extraSettings', 'includePartialMessages',
+    'tools', 'disallowedTools', 'strictMcpConfig', 'mcpServerGrants', 'pluginDirs', 'readGuard', 'writeGuard', 'noSessionPersistence',
+    'rawEvents', 'agentsViaFile', 'mainThreadGuard', 'forwardSubagentText', 'memoryLoadLog', 'maxBudgetUsd', 'argvInlineLimit'];
+  for (const e of listEngines().filter((x) => x.name !== 'claude' && x.name !== 'mock')) {
+    assert.deepEqual(e.reads.filter((k) => CLAUDE_OWN.includes(k)), [], e.name);
+    if (e.name !== 'goose') assert.ok(e.reads.includes('rules'), `${e.name} reads worca's rules`);
+  }
+});

@@ -68,34 +68,43 @@
     },
     "rules": [
       {
-        "deny": "other",
+        "deny": "command",
         "origin": "set",
+        "prefix": [],
         "text": "Bash"
       },
       {
-        "deny": "other",
+        "deny": "path",
+        "glob": null,
+        "op": "write",
         "origin": "set",
         "text": "Edit"
       },
       {
-        "deny": "other",
+        "deny": "path",
+        "glob": null,
+        "op": "write",
         "origin": "set",
         "text": "Write"
       },
       {
-        "deny": "other",
+        "deny": "path",
+        "glob": null,
+        "op": "write",
         "origin": "set",
         "text": "NotebookEdit"
       },
       {
         "deny": "web",
         "origin": "set",
-        "text": "WebFetch"
+        "text": "WebFetch",
+        "tool": "fetch"
       },
       {
         "deny": "web",
         "origin": "set",
-        "text": "WebSearch"
+        "text": "WebSearch",
+        "tool": "search"
       },
       {
         "deny": "other",

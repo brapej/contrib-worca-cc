@@ -97,7 +97,8 @@
       {
         "deny": "web",
         "origin": "set",
-        "text": "WebFetch"
+        "text": "WebFetch",
+        "tool": "fetch"
       },
       {
         "deny": "mcp",

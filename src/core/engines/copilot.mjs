@@ -41,6 +41,7 @@
 //   no task); a local MCP server inherits copilot's whole process env, so the env copilot gets is the env the server
 //   gets. `--no-custom-instructions` keeps AGENTS.md and ~/.copilot instructions out; the --agent body still loads.
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -109,34 +110,8 @@ export const COPILOT_NO_TOOLS = 'worca_no_tools';
 /** How far a Copilot shell rule reaches (verified on @github/copilot 1.0.92). The gate and the run log say so. */
 export const COPILOT_COMMAND_RULE_REACH = 'they catch the command wherever it sits in a shell line (a chain, a redirect, a substitution), but not one run through `bash -c "…"` or another interpreter';
 
-/** A `Bash(…)` deny rule as a Copilot shell rule, or null when Copilot cannot express it: a glob or quote
- *  inside, or a flag (Copilot matches a command and its sub-command, never its flags). */
-function shellRule(rule) {
-  const m = /^Bash\((.+)\)$/.exec(String(rule).trim());
-  if (!m) return null;
-  const body = m[1].trim().replace(/(?::\*| \*)$/, '').trim();
-  if (!body || /[*?"'`$\\()|;&<>]/.test(body)) return null;
-  const words = body.split(/\s+/);
-  if (words.some((w) => w.startsWith('-'))) return null;
-  return words.length === 1 ? `shell(${words[0]}:*)` : `shell(${words.join(' ')})`;
-}
 
-/** An `mcp__server__tool` / `mcp__server` deny rule as Copilot's `server(tool)` / `server`, or null. */
-function mcpRule(rule) {
-  const m = /^mcp__([A-Za-z0-9_-]+?)(?:__([A-Za-z0-9_.-]+))?$/.exec(String(rule).trim());
-  if (!m) return null;
-  return m[2] && m[2] !== '*' ? `${m[1]}(${m[2]})` : m[1];
-}
 
-/** An `Edit(path)` / `Write(path)` / `MultiEdit(path)` deny rule as Copilot's `write(path)`, or null for a glob. */
-function writeRule(rule) {
-  const m = /^(?:Edit|Write|MultiEdit|NotebookEdit)(?:\((.*)\))?$/.exec(String(rule).trim());
-  if (!m) return null;
-  const path = (m[1] ?? '').trim();
-  if (!path) return 'write';
-  if (/[*?[\]{}]/.test(path)) return null;
-  return `write(${path.replace(/^\.\//, '')})`;
-}
 
 /**
  * What Copilot can hold of a run's permission rules. Only DENY rules are worca policy (allow / ask are never
@@ -151,24 +126,35 @@ function writeRule(rule) {
  * @returns {{deny:string[], excluded:string[], enforced:string[], partial:string[], unenforced:string[]}}
  */
 export function copilotRulePlan(permissionRules) {
+  return copilotRulePlanOf(rulesFromClaude(permissionRules).rules || []);
+}
+
+/** A command rule's words as a Copilot shell rule, or null when Copilot cannot express it: a flag among them (Copilot
+ *  matches a command and its sub-command, never its flags). */
+const shellOf = (prefix) => (prefix.some((w) => w.startsWith('-')) ? null
+  : prefix.length === 1 ? `shell(${prefix[0]}:*)` : `shell(${prefix.join(' ')})`);
+/** A write rule's path as Copilot's `write(path)`; every path is `write`; a glob it cannot express is null. */
+const writeOf = (glob) => (glob == null || glob === '' ? 'write' : /[*?[\]{}]/.test(glob) ? null : `write(${glob.replace(/^\.\//, '')})`);
+
+/** copilotRulePlan over worca's own rules (harness/rules.mjs): what the spawn reads. */
+export function copilotRulePlanOf(rules) {
   const out = { deny: [], excluded: [], enforced: [], partial: [], unenforced: [] };
-  const deny = Array.isArray(permissionRules?.deny) ? permissionRules.deny : [];
   const add = (list, v) => { if (!list.includes(v)) list.push(v); };
-  const denied = new Set(deny.map((r) => String(r).trim()));
-  const noFetch = denied.has('Bash') && denied.has('WebSearch');
-  for (const raw of deny) {
-    const rule = String(raw).trim();
-    if (!rule) continue;
-    if (rule === 'Bash') { add(out.deny, 'shell'); out.enforced.push(rule); continue; }
-    if (rule === 'WebSearch') { add(out.excluded, 'web_search'); out.enforced.push(rule); continue; }
-    if (rule === 'WebFetch') { add(out.excluded, 'web_fetch'); (noFetch ? out.enforced : out.unenforced).push(rule); continue; }
-    const mcp = mcpRule(rule);
-    if (mcp) { add(out.deny, mcp); out.enforced.push(rule); continue; }
-    const shell = shellRule(rule);
-    if (shell) { add(out.deny, shell); out.partial.push(rule); continue; }
-    const write = writeRule(rule);
-    if (write) { add(out.deny, write); out.partial.push(rule); continue; }
-    out.unenforced.push(rule);
+  const list = (Array.isArray(rules) ? rules : []).filter((r) => String(r?.text ?? '').trim());
+  const shellOff = (r) => r.deny === 'command' && r.prefix.length === 0;
+  const webOff = (r, tool) => r.deny === 'web' && r.tool === tool && r.domain === undefined;
+  const noFetch = list.some(shellOff) && list.some((r) => webOff(r, 'search'));
+  for (const r of list) {
+    const text = String(r.text).trim();
+    if (shellOff(r)) { add(out.deny, 'shell'); out.enforced.push(text); continue; }
+    if (webOff(r, 'search')) { add(out.excluded, 'web_search'); out.enforced.push(text); continue; }
+    if (webOff(r, 'fetch')) { add(out.excluded, 'web_fetch'); (noFetch ? out.enforced : out.unenforced).push(text); continue; }
+    if (r.deny === 'mcp') { add(out.deny, r.tool ? `${r.server}(${r.tool})` : r.server); out.enforced.push(text); continue; }
+    const shell = r.deny === 'command' ? shellOf(r.prefix) : null;
+    if (shell) { add(out.deny, shell); out.partial.push(text); continue; }
+    const write = r.deny === 'path' && r.op === 'write' ? writeOf(r.glob) : null;
+    if (write) { add(out.deny, write); out.partial.push(text); continue; }
+    out.unenforced.push(text);
   }
   return out;
 }
@@ -619,7 +605,7 @@ export async function runCopilotProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model, effort, onEvent = () => {}, signal,
   bin = COPILOT_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, askLockdown,
-  permissionRules, allowedTools, agents, appendSubagentSystemPrompt, scratchBase = join(worcaHome(), 'tmp', 'copilot'), tryGuard = null, execEnv,
+  permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, scratchBase = join(worcaHome(), 'tmp', 'copilot'), tryGuard = null, execEnv,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   const secrets = Array.isArray(redactValues) ? redactValues : [];
@@ -728,7 +714,8 @@ export async function runCopilotProcess({
   }
 
   // Guardrails and the tool set: deny rules worca can express, the per-role tool list, read-only.
-  const rules = copilotRulePlan(permissionRules);
+  // worca's own rules (the step request's); the older Claude-format list for a direct caller.
+  const rulePlan = Array.isArray(rules) ? copilotRulePlanOf(rules) : copilotRulePlan(permissionRules);
   const tools = readOnly ? { deny: [], excluded: [] } : copilotToolPlan(allowedTools);
   const includeDirs = readOnly ? [] : [...new Set([...(addDirs || []), ...(writableDirs || [])].filter((d) => typeof d === 'string' && d))];
   for (const p of storeProjectDirs(includeDirs)) if (!includeDirs.includes(p)) includeDirs.push(p);
@@ -750,7 +737,7 @@ export async function runCopilotProcess({
     // Read-only: no built-in tool at all (the shell and file tools would read the whole checkout's secrets);
     // only the MCP servers it was handed (worca's own read_file/grep/glob behind the secret-path denies).
     availableTools: readOnly ? Object.keys(mcpServers || {}) : undefined,
-    excludedTools: [...rules.excluded, ...tools.excluded], deny: [...rules.deny, ...tools.deny], usageFile, readOnly, ask,
+    excludedTools: [...rulePlan.excluded, ...tools.excluded], deny: [...rulePlan.deny, ...tools.deny], usageFile, readOnly, ask,
     allowMcp: Object.keys(mcpServers || {}),
   });
   const normalizer = createCopilotNormalizer({ model: model || null, sessionId });

@@ -15,12 +15,12 @@
       "model": "gemini-2.5-pro",
       "noGit": false,
       "onEvent": "<function>",
-      "permissionRules": "<undefined>",
       "prompt": "<PROMPT>",
       "redactValues": [
         "<SECRET>"
       ],
       "resumeSessionId": "<undefined>",
+      "rules": "<undefined>",
       "sandbox": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {

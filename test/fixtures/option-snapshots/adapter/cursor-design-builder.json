@@ -14,14 +14,18 @@
       "model": "gpt-5",
       "noGit": true,
       "onEvent": "<function>",
-      "permissionRules": {
-        "deny": [
-          "Read(~/.ssh/**)"
-        ]
-      },
       "prompt": "Design the landing page.",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": [
+        {
+          "deny": "path",
+          "glob": "~/.ssh/**",
+          "op": "read",
+          "origin": "set",
+          "text": "Read(~/.ssh/**)"
+        }
+      ],
       "sandbox": "<undefined>",
       "signal": "<undefined>",
       "spawnEnv": "<undefined>",

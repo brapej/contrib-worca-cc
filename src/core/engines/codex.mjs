@@ -24,7 +24,7 @@ import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { CODEX_CLI, CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
 export { CODEX_MIN_VERSION, CODEX_CLI_FLAGS, CODEX_CHAT_ONLY_FLAGS, CODEX_UPDATE } from './cli-specs.mjs';
 import { cliSupport, thenCliSupport } from './cli-support.mjs';
-import { bashPrefix, mcpTarget } from '../harness/rules.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
 import { join, resolve, dirname, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { toUsagePct, toResetMs, recordUsageReading } from '../usage-limits.mjs';
@@ -124,31 +124,36 @@ export const CODEX_COMMAND_RULE_REACH = 'they catch a command run directly, by f
  * @returns {{prefixes:string[][], shellOff:boolean, webSearchOff:boolean, mcpServersOff:string[], mcpToolsOff:Record<string,string[]>, enforced:string[], partial:string[], unenforced:string[]}}
  */
 export function codexRulePlan(permissionRules) {
+  return codexRulePlanOf(rulesFromClaude(permissionRules).rules || []);
+}
+
+/** codexRulePlan over worca's own rules (harness/rules.mjs): what the spawn reads. */
+export function codexRulePlanOf(rules) {
   const out = { prefixes: [], shellOff: false, webSearchOff: false, mcpServersOff: [], mcpToolsOff: {}, enforced: [], partial: [], unenforced: [] };
-  const deny = Array.isArray(permissionRules?.deny) ? permissionRules.deny : [];
-  const denied = new Set(deny.map((r) => String(r).trim()));
-  const noFetch = denied.has('Bash') && denied.has('WebSearch');
-  for (const raw of deny) {
-    const rule = String(raw).trim();
-    if (!rule) continue;
-    if (rule === 'Bash') { out.shellOff = true; out.enforced.push(rule); continue; }
-    if (rule === 'WebSearch') { out.webSearchOff = true; out.enforced.push(rule); continue; }
-    if (rule === 'WebFetch') { (noFetch ? out.enforced : out.unenforced).push(rule); continue; }
-    const mcp = mcpTarget(rule);
-    if (mcp) {
-      if (!mcp.tool) { if (!out.mcpServersOff.includes(mcp.server)) out.mcpServersOff.push(mcp.server); }
+  const list = (Array.isArray(rules) ? rules : []).filter((r) => String(r?.text ?? '').trim());
+  const shellOff = (r) => r.deny === 'command' && r.prefix.length === 0;
+  const webOff = (r, tool) => r.deny === 'web' && r.tool === tool && r.domain === undefined;
+  const noFetch = list.some(shellOff) && list.some((r) => webOff(r, 'search'));
+  for (const r of list) {
+    const text = String(r.text).trim();
+    if (shellOff(r)) { out.shellOff = true; out.enforced.push(text); continue; }
+    if (webOff(r, 'search')) { out.webSearchOff = true; out.enforced.push(text); continue; }
+    if (webOff(r, 'fetch')) { (noFetch ? out.enforced : out.unenforced).push(text); continue; }
+    if (r.deny === 'mcp') {
+      if (!r.tool) { if (!out.mcpServersOff.includes(r.server)) out.mcpServersOff.push(r.server); }
       else {
-        const tools = (out.mcpToolsOff[mcp.server] ??= []);
-        if (!tools.includes(mcp.tool)) tools.push(mcp.tool);
+        const tools = (out.mcpToolsOff[r.server] ??= []);
+        if (!tools.includes(r.tool)) tools.push(r.tool);
       }
-      out.enforced.push(rule);
+      out.enforced.push(text);
       continue;
     }
-    const prefix = bashPrefix(rule);
-    if (prefix) {
-      if (!out.prefixes.some((p) => p.join(' ') === prefix.join(' '))) out.prefixes.push(prefix);
-      out.partial.push(rule);
-    } else out.unenforced.push(rule);
+    if (r.deny === 'command') {
+      if (!out.prefixes.some((p) => p.join(' ') === r.prefix.join(' '))) out.prefixes.push(r.prefix);
+      out.partial.push(text);
+      continue;
+    }
+    out.unenforced.push(text);
   }
   return out;
 }
@@ -815,7 +820,7 @@ export async function runCodexProcess({
   cwd = process.cwd(), systemPrompt = '', prompt = '', model: namedModel, effort, onEvent = () => {}, signal,
   bin = CODEX_DEFAULT_BIN, resumeSessionId, addDirs, writableDirs, sandbox, envScrub, envAllowlist, asAgent, usageDir = defaultUsageDir(),
   mcpConfigPath, spawnEnv: runSpawnEnv, redactValues, maxTurns, images, askLockdown,
-  permissionRules, allowedTools, agents, appendSubagentSystemPrompt, cliDefault, tryGuard = null, execEnv,
+  permissionRules, rules, allowedTools, agents, appendSubagentSystemPrompt, cliDefault, tryGuard = null, execEnv,
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // A remote run (exec-env, e2b): the sandbox template's pinned codex, its model calls through worca's model relay
@@ -871,7 +876,8 @@ export async function runCodexProcess({
   const scrub = envScrub || sandbox === 'read-only';
   const envOpts = { envScrub: scrub, envAllowlist, prefixes: ['CODEX_', 'OPENAI_'], hostPid: guardOn ? process.pid : null };
   // Guardrails: the deny rules codex can hold (codexRulePlan). A denied MCP server is never attached.
-  const plan = codexRulePlan(permissionRules);
+  // worca's own rules (the step request's); the older Claude-format list for a direct caller.
+  const plan = Array.isArray(rules) ? codexRulePlanOf(rules) : codexRulePlan(permissionRules);
   let mcpServers = null;
   if (mcpConfigPath && remote) {
     // codex attaches command servers only, and those run on this machine; the sandbox keeps url servers only.

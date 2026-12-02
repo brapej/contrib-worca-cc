@@ -170,6 +170,8 @@ export function adapterOptions(request, { adapterName, defaultBin, extraSettings
     // A non-Claude harness has its own default binary: only a caller's explicit `bin` reaches it (the Claude default must not).
     bin: adapterName === 'claude' || L.bin ? (L.bin ?? defaultBin) : undefined,
     extraSettings: extraSettings !== undefined ? extraSettings : L.extraSettings,
+    // worca's own deny rules (harness/rules.mjs), for the adapters that read them instead of Claude Code's list.
+    rules: request.rules,
   };
   return Object.fromEntries(reads.map((k) => [k, withDefaults[k]]));
 }

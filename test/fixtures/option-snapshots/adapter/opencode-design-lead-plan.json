@@ -24,14 +24,18 @@
       "mcpConfigPath": "<undefined>",
       "model": "anthropic/claude-sonnet-4-5",
       "onEvent": "<function>",
-      "permissionRules": {
-        "deny": [
-          "Read(~/.ssh/**)"
-        ]
-      },
       "prompt": "Design the landing page.",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
+      "rules": [
+        {
+          "deny": "path",
+          "glob": "~/.ssh/**",
+          "op": "read",
+          "origin": "set",
+          "text": "Read(~/.ssh/**)"
+        }
+      ],
       "sandbox": "<undefined>",
       "serverAliasSeed": "<undefined>",
       "signal": "<undefined>",
