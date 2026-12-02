@@ -113,6 +113,7 @@ import { autoModelsFor } from './auto/runnable.mjs';
 import { probeClaudeAuth, isClaudeSignedOutError, CLAUDE_SIGNED_OUT_MESSAGE } from './preflight.mjs';
 import { configuredClaudeBin } from './cli-resolve.mjs';
 import { helperEngineFor } from './model-env.mjs';
+import { helperHarness } from './settings.mjs';
 import {
   appendAudit, writeReview, reviewKindOf, writeDecomposition, updateTaskStatus,
   updatePhaseStatus, writeStepQuestions, readStepQuestions, forgetMissingArtifacts,
@@ -527,7 +528,7 @@ export class GraphOrchestrator extends RunHarness {
     const registry = this.registry;
     // Node models stay on the run engine; the classifier call runs on the helper engine (Claude on a Cursor run).
     const engine = this.claude.engine || 'claude';
-    const helper = helperEngineFor(engine);
+    const helper = helperEngineFor(engine, helperHarness());   // the run's own, else the helper harness setting
     let helperAuth = 'unknown';
     if (helper === 'claude') {
       // On a Claude run: the run's own sign-in. On a Cursor run: the helper's Claude (the seam probes with no bin).
@@ -655,7 +656,7 @@ export class GraphOrchestrator extends RunHarness {
   /** One round: classifier call (one assembler-driven retry), match, proposal. */
   async _autoRound({ registry, models, requireModel = false, model, effort, fingerprint, extras, taskText, classify, round }) {
     const runEngine = this.claude.engine || 'claude';
-    const helper = helperEngineFor(runEngine);
+    const helper = helperEngineFor(runEngine, helperHarness());
     const input = {
       taskText, extras, fingerprint, models, requireModel, registry,
       engine: helper,                                  // the classifier's own spawn: Claude on a Cursor run

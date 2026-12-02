@@ -12,6 +12,7 @@ import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs'
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { safeParseJson } from './protocol.mjs';
 import { helperEngineFor, AUX_EFFORT } from './model-env.mjs';
+import { helperHarness } from './settings.mjs';
 import {
   lookupPipelineRow, runDirForRow, upsertSubAgent, readPipelineExtras, runEngineOfRow, projectDirOfRow,
 } from './artifacts.mjs';
@@ -88,7 +89,7 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   const row = lookupPipelineRow(key, id);
   if (!row) throw new Error('pipeline not found');
   const dir = await runDirForRow(row);
-  const engine = helperEngineFor(runEngineOfRow(row));   // a Cursor run's overview runs on Claude
+  const engine = helperEngineFor(runEngineOfRow(row), helperHarness());   // a Cursor run's overview: the helper harness
   const onClaude = engine === 'claude';
   if (!force) {
     try { return JSON.parse(await readFile(join(dir, OVERVIEW_FILE), 'utf8')); } catch { /* none cached */ }

@@ -1119,6 +1119,7 @@
  "test/helper-call-cost.test.mjs": 0.36,
  "test/helper-call-profiles.test.mjs": 0.32,
  "test/helper-call.test.mjs": 0.51,
+ "test/helper-harness.test.mjs": 1.24,
  "test/helpers-engines-shared.test.mjs": 8.15,
  "test/helpers-git-template.test.mjs": 0.39,
  "test/helpers-rows.test.mjs": 0.06,

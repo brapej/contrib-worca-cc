@@ -97,7 +97,7 @@ import {
   autoWorkflowModel as storedAutoWorkflowModel, setAutoWorkflowModel, assertAutoWorkflowModelInput,
   prDescriptionModel as storedPrDescriptionModel, setPrDescriptionModel, assertPrDescriptionModelInput,
   memoryDefragModel, setMemoryDefragModel, assertMemoryDefragModelInput,
-  agentGenModel as storedAgentGenModel, setAgentGenModel, assertAgentGenModelInput,
+  agentGenModel as storedAgentGenModel, setAgentGenModel, assertAgentGenModelInput, assertHelperHarnessInput, setHelperHarness,
   namingModel as storedNamingModel, setNamingModel, assertNamingModelInput,
   commandSummaryModel as storedCommandSummaryModel, setCommandSummaryModel, assertCommandSummaryModelInput, setSecondOpinionModel, assertSecondOpinionModelInput,
   workspaceScanModels, setWorkspaceScanModels, assertWorkspaceScanInput,
@@ -8493,6 +8493,7 @@ async function applySettingsPatch(body, { person = null } = {}) {
     if (hasPrDescKey) asSettingsField('prDescriptionModel', () => assertPrDescriptionModelInput(body.prDescriptionModel ?? '', prDescModels));
     if (hasMemoryDefragKey) asSettingsField('memoryDefrag', () => assertMemoryDefragModelInput(body.memoryDefrag, defragModels));
     if (hasAgentGenKey) asSettingsField('agentGenModel', () => assertAgentGenModelInput(body.agentGenModel, agentGenModels));
+    if (has('helperHarness')) asSettingsField('helperHarness', () => assertHelperHarnessInput(body.helperHarness));   // harness contract step 10
     if (hasNamingModelKey) asSettingsField('namingModel', () => assertNamingModelInput(body.namingModel, namingModels));
     if (hasCommandSummaryModelKey) asSettingsField('commandSummaryModel', () => assertCommandSummaryModelInput(body.commandSummaryModel, csModels)); if (secondOpinionModels) asSettingsField('secondOpinionModel', () => assertSecondOpinionModelInput(body.secondOpinionModel, secondOpinionModels));
     if (hasWorkspaceScanKey) asSettingsField('workspaceScan', () => assertWorkspaceScanInput(body.workspaceScan, wsScanModels));
@@ -8587,7 +8588,7 @@ async function applySettingsPatch(body, { person = null } = {}) {
     if (hasAutoKey) await setAutoWorkflowModel(body.autoWorkflowModel ?? '', { models: autoModels });
     if (hasPrDescKey) await setPrDescriptionModel(body.prDescriptionModel ?? '', { models: prDescModels });
     if (hasMemoryDefragKey) await setMemoryDefragModel(body.memoryDefrag, { models: defragModels });
-    if (hasAgentGenKey) await setAgentGenModel(body.agentGenModel, { models: agentGenModels });
+    if (hasAgentGenKey) await setAgentGenModel(body.agentGenModel, { models: agentGenModels }); if (has('helperHarness')) await setHelperHarness(body.helperHarness);
     if (hasNamingModelKey) await setNamingModel(body.namingModel, { models: namingModels });
     if (hasCommandSummaryModelKey) await setCommandSummaryModel(body.commandSummaryModel, { models: csModels }); if (secondOpinionModels) await setSecondOpinionModel(body.secondOpinionModel, { models: secondOpinionModels });
     if (hasWorkspaceScanKey) await setWorkspaceScanModels(body.workspaceScan, { models: wsScanModels });

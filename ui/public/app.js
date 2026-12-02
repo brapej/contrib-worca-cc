@@ -21296,7 +21296,10 @@ function renderJobsTab() {
   const found = new Set([...root.querySelectorAll('.is-found[id]')].map((n) => n.id));
   const scrolled = [];
   for (let n = root.parentElement; n; n = n.parentElement) if (n.scrollTop) scrolled.push([n, n.scrollTop]);
-  root.replaceChildren(renderJobs(vm, { doc: document, engines: data.engines, locks: data.locks }));
+  const s = mvState.jobs.settings || {};
+  const helper = Array.isArray(s.helperHarnesses) ? { value: s.helperHarness || 'claude', options: s.helperHarnesses,
+    labels: Object.fromEntries(s.helperHarnesses.map((e) => [e, engineLabel(e)])) } : null;
+  root.replaceChildren(renderJobs(vm, { doc: document, engines: data.engines, locks: data.locks, helper }));
   const save = mvState.jobs.saving ? root.querySelector('.mdl-save') : null;
   if (save) {
     const spin = document.createElement('span');
@@ -21436,6 +21439,18 @@ async function onJobsClick(ev) {
   else if (is('mdl-save')) await saveJobs(t);
 }
 el.jobsRoot?.addEventListener('click', (ev) => { void onJobsClick(ev); });
+// The helper harness (harness contract step 10) saves at once, as Default for new runs does.
+el.jobsRoot?.addEventListener('change', async (ev) => {
+  const sel = ev.target.closest?.('select.mdl-helper-harness');
+  if (!sel) return;
+  try {
+    const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ helperHarness: sel.value }) });
+    const data = await safeJson(res);
+    if (!res.ok) { reportStatus(el.modelsJobsMsg, 'form-msg', data?.error || `HTTP ${res.status}`, 'err-inline'); return; }
+    mvState.jobs.settings = { ...(mvState.jobs.settings || {}), ...(data && typeof data === 'object' ? data : {}), helperHarness: sel.value };
+    reportStatus(el.modelsJobsMsg, 'form-msg', 'Saved.', 'ok');
+  } catch (e) { reportStatus(el.modelsJobsMsg, 'form-msg', `Worca did not answer (${e.message}).`, 'err-inline'); }
+});
 
 /** Reads the catalogue and the providers into mvState and draws the Catalogue. Each call takes a number and the
  *  newest one wins (an entry, a window focus, refreshModelsEverywhere): an older call writes no payload and no line,

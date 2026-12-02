@@ -50,7 +50,16 @@ export const HELPER_ENGINES = ENGINE_NAMES.filter((e) => HARNESS_FACTS[e].helper
 /** The engine a run's helper jobs run on. A run on an own-sign-in engine (OWN_SIGNIN_ENGINES: Cursor, Gemini CLI, Goose,
  *  OpenCode, Qwen Code) hands them to Claude: they read untrusted text, and those engines' shells cannot be switched off (no verified read-only mode). Copilot runs its own on its default model (no helper slots). The memory defrag and
  *  the workspace scan are agent nodes of the run, not helper jobs. */
-export function helperEngineFor(engine) { return RUN_ENGINES.includes(engine) && ENGINES[engine].helpers ? engine : 'claude'; }
+export function helperEngineFor(engine, fallback = 'claude') {
+  if (RUN_ENGINES.includes(engine) && ENGINES[engine].helpers) return engine;
+  return RUN_ENGINES.includes(fallback) && ENGINES[fallback].helpers ? fallback : 'claude';
+}
+/** The harness a run's helper jobs run on (the harness contract, step 10): the run's own harness when it runs helper
+ *  jobs itself, else `fallback` — the setting `helperHarness` (settings.mjs helperHarness; default Claude Code) when it
+ *  runs helper jobs, else Claude Code. */
+export const helperHarnessFor = helperEngineFor;
+/** The harnesses the `helperHarness` setting may name: those that run helper jobs themselves. */
+export const HELPER_HARNESSES = ENGINE_NAMES.filter((e) => ENGINES[e].helpers);
 /** Engines whose models connect through the engine's own sign-in (engine-switch.mjs ENGINES `signin`): a catalog entry
  *  takes no routing env and no upstream, and worca ships none of theirs (cursor-agent's login; gemini's and qwen's own
  *  sign-in; Goose's providers, `goose configure`; OpenCode's providers, `opencode auth login`). Cursor, Gemini CLI and

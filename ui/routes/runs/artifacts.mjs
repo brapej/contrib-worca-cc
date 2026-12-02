@@ -8,6 +8,7 @@ import { listModels, modelCostConfig } from '../../../src/core/config.mjs';
 import { protectedSectionKeys } from '../../../src/core/diff-anchor.mjs';
 import { requireFlag } from '../../../src/core/flags.mjs';
 import { helperEngineFor } from '../../../src/core/model-env.mjs';
+import { helperHarness } from '../../../src/core/settings.mjs';
 import { modelFacts } from '../../../src/core/model-tiers.mjs';
 import { generateOverview } from '../../../src/core/overview-agent.mjs';
 import { CLAUDE_SIGNED_OUT_CODE, CLAUDE_SIGNED_OUT_MESSAGE } from '../../../src/core/preflight.mjs';
@@ -178,7 +179,7 @@ app.post('/api/runs/:id/overview', async (req, res) => {
   } catch (err) {
     if (err instanceof JobModelRefusal) return res.status(409).json({ code: err.code, error: err.message, role: err.role });
     const msg = err && err.message ? err.message : String(err);
-    if (msg !== 'pipeline not found' && helperEngineFor(runEngine) === 'claude' && await failedBecauseSignedOut({ message: msg })) {
+    if (msg !== 'pipeline not found' && helperEngineFor(runEngine, helperHarness()) === 'claude' && await failedBecauseSignedOut({ message: msg })) {
       return res.status(409).json({ code: CLAUDE_SIGNED_OUT_CODE, error: CLAUDE_SIGNED_OUT_MESSAGE });
     }
     const code = msg === 'pipeline not found' ? 404 : 500;

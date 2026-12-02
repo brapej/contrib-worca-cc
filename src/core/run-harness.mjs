@@ -131,7 +131,7 @@ import { RemoteExecEnv, SCRIPT_SUPPORT_FILES } from './exec-env/remote-env.mjs';
 import { acquireSandboxSlot } from './exec-env/slots.mjs';
 import { priceRelayUsage, relayUsageTotal } from './exec-env/relay-usage.mjs';
 import { resolveRunEnvironment } from './exec-env/project-env.mjs';
-import { execEnvLimit } from './settings.mjs';
+import { execEnvLimit, helperHarness } from './settings.mjs';
 import { modelSlot, manifestModels, manifestNeedsModel, missingCredentials, describeMissing } from './broker-routing.mjs';
 import { syncPluginSlots } from './plugin-broker-slots.mjs';
 import { recoveryDelayMs, sleepAbortable } from './recovery-backoff.mjs';
@@ -4518,7 +4518,7 @@ export class RunHarness extends EventEmitter {
   }
 
   /** The engine worca's helper jobs run on (model-env.mjs helperEngineFor): Claude on a Cursor run. */
-  _helperEngine() { return helperEngineFor(this.claude.engine || 'claude'); }
+  _helperEngine() { return helperEngineFor(this.claude.engine || 'claude', helperHarness()); }
   /** The helper spawn's engine, plus the run's `bin` only when the helper runs on the run engine: the bin belongs
    *  to the run engine, and a "Claude" helper handed cursor-agent's bin would launch cursor-agent. */
   _helperSpawn() {
