@@ -38,7 +38,7 @@
  "src/core/memory-store.mjs": 2,
  "src/core/model-env.mjs": 3,
  "src/core/model-roles.mjs": 3,
- "src/core/model-test.mjs": 5,
+ "src/core/model-test.mjs": 3,
  "src/core/model-tiers.mjs": 5,
  "src/core/night/analysis.mjs": 2,
  "src/core/orchestrator.mjs": 13,

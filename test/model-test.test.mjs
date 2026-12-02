@@ -22,9 +22,9 @@ test('testModel: success returns ok + first-line capped reply (long replies capp
       assert.deepEqual(seen.allowedTools, []);
       assert.ok(seen.signal instanceof AbortSignal, 'timeout signal is wired');
       assert.ok(seen.prompt.length > 0);
-      // modelEnv is whatever resolveModelEnv says for this id (undefined in the
-      // sandboxed test env) — the key must be NAMED in the call either way.
-      assert.ok('modelEnv' in seen);
+      // modelEnv is whatever resolveModelEnv says for this id (undefined in the sandboxed test env). The call is built from
+      // one request shape (harness/presets.mjs), whose shim names any option no harness reads, so an unset key is left out.
+      assert.equal(seen.modelEnv, undefined);
     } },
     { name: 'testModel: long replies are capped', run: async () => {
       const run = async () => ({ text: 'x'.repeat(500), exitCode: 0 });

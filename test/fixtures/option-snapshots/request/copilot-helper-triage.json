@@ -20,6 +20,9 @@
     },
     "extras": {
       "claude": {
+        "settingSources": [
+          "project"
+        ],
         "toolLists": {
           "allowed": [],
           "offered": []

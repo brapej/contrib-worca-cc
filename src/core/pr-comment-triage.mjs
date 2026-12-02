@@ -5,6 +5,7 @@
 // Booked on the run that created the PR (sub_agents), like the PR description.
 import { randomUUID } from 'node:crypto';
 import { runClaude } from './claude-runner.mjs';
+import { textCallOptions } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -111,21 +112,12 @@ export async function triagePrComment({ body, author, projectKey = null, engine 
   const startedAt = new Date().toISOString();
   let text = '';
   try {
+    // The comment is untrusted: no tool of any kind and no MCP server (harness/presets.mjs); on Claude Code not the user's
+    // ~/.claude hooks, plugins or output style either, which change how the model answers.
     ({ text } = await runClaudeImpl({
-      cwd,
-      systemPrompt: TRIAGE_SYSTEM_PROMPT,
-      prompt: buildTriagePrompt({ body, author }),
-      // The comment is untrusted: no tools and no MCP server on Claude, a read-only sandbox elsewhere.
-      allowedTools: [],
-      tools: [],
-      strictMcpConfig: true,
-      // Not the user's ~/.claude hooks, plugins or output style: they change how the model answers.
-      ...(onClaude ? { settingSources: ['project'] } : {}),
-      model: model || undefined,
-      modelEnv: onClaude ? resolveModelEnv(model) : undefined,
-      ...(onClaude ? {} : { engine: helper, sandbox: 'read-only' }),
-      effort: pick.effort ?? AUX_EFFORT,
-      spawnKind: 'aux',
+      ...textCallOptions({ harness: helper, cwd, systemPrompt: TRIAGE_SYSTEM_PROMPT, prompt: buildTriagePrompt({ body, author }),
+        model: model || undefined, modelEnv: onClaude ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+        kind: 'aux', projectSettingsOnly: true }),
       signal: ctrl.signal,
       onEvent: normalizingOnEvent((e) => {
         if (e.type !== 'result' || e.costUsd == null) return;

@@ -5,7 +5,6 @@
     "cwd": "<REPO>",
     "effort": "low",
     "model": "sonnet",
-    "modelEnv": "<undefined>",
     "onEvent": "<function>",
     "permissionMode": "acceptEdits",
     "prompt": "Reply with exactly OK.",

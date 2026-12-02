@@ -6,6 +6,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runClaude } from './claude-runner.mjs';
+import { textCallOptions } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -108,18 +109,11 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   let costUsd = null;
   let usage = null;
   const startedAt = new Date().toISOString();
+  // Pure reasoning over the prompt: no tool of any kind and no MCP server, on every harness (harness/presets.mjs). Without
+  // them a CLI's default tool set under acceptEdits could act on the prompt's text.
   const { text } = await runClaudeImpl({
-    cwd: dir,
-    systemPrompt: OVERVIEW_SYSTEM_PROMPT,
-    prompt,
-    allowedTools: [],                 // pure reasoning over the prompt; no tools needed
-    // …so none are granted (as pr-description.mjs): `--tools ""` and no MCP servers. Without them the CLI's
-    // default tool set (Bash, Edit, Task…) under acceptEdits could act on the prompt's text.
-    ...(onClaude ? { tools: [], strictMcpConfig: true } : {}),
-    model: runModel,
-    effort: pick.effort ?? AUX_EFFORT,
-    modelEnv: onClaude ? resolveModelEnv(runModel) : undefined,
-    ...(onClaude ? {} : { engine, sandbox: 'read-only' }),
+    ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: OVERVIEW_SYSTEM_PROMPT, prompt, model: runModel, effort: pick.effort ?? AUX_EFFORT,
+      modelEnv: onClaude ? resolveModelEnv(runModel) : undefined }),
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;

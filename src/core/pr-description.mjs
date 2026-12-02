@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { runClaude } from './claude-runner.mjs';
+import { textCallOptions } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { resolveJobModel, modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -165,22 +166,13 @@ export async function generatePrDescription(key, id, {
   let costUsd = null;
   let usage = null;
   const startedAt = new Date().toISOString();
+  // The diff and the prompt are untrusted: no tool of any kind and no MCP server, so an injected instruction has nothing to
+  // act with (harness/presets.mjs). Claude Code holds it with `--tools ""` and a strict MCP config; Codex and Copilot with a
+  // read-only sandbox and a scrubbed env, where a shell can still READ files, so the draft is reviewed before use.
   const { text } = await runClaudeImpl({
-    cwd: dir,
-    systemPrompt: prDescriptionSystemPrompt(forge),
-    prompt,
-    allowedTools: [],                 // pure writing over the prompt; no tools needed
-    // The diff and the prompt are untrusted. On Claude: no built-in tool (`--tools ""`) and no
-    // MCP server (strict config, none given), so an injected instruction has nothing to act with.
-    // Codex ignores both: it gets a read-only sandbox (no writes, no network) and a scrubbed env
-    // (engines/codex.mjs), but its shell can still READ files, so the draft is reviewed before use.
-    tools: [],
-    strictMcpConfig: true,
-    model: model || undefined,
-    modelEnv: onClaude ? resolveModelEnv(model) : undefined,
-    ...(onClaude ? {} : { engine, sandbox: 'read-only' }),
-    effort: pick.effort ?? AUX_EFFORT,
-    spawnKind: 'aux',                 // credential broker: a short-lived token (broker-client.mjs)
+    ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: prDescriptionSystemPrompt(forge), prompt, model: model || undefined,
+      modelEnv: onClaude ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+      kind: 'aux' }),                 // credential broker: a short-lived token (broker-client.mjs)
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;

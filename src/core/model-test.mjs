@@ -9,6 +9,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runClaude } from './claude-runner.mjs';
+import { getEngine } from './engines/index.mjs';
+import { textCallOptions, readOnlyHolds } from './harness/presets.mjs';
 import { resolveModelEnv, engineOfModel, PREDEFINED_MODELS } from './config.mjs';
 import { listGlobalModels } from './settings.mjs';
 import { listPluginModels } from './plugin-models.mjs';
@@ -111,24 +113,17 @@ export async function testModel(id, { signal, bin, run = runClaude, signedOut = 
   let scratch = null;
   try {
     if (OWN_SIGNIN_ENGINES.includes(engine) || engine === 'copilot') scratch = mkdtempSync(join(tmpdir(), 'worca-model-test-'));   // inside: a throw here still runs the finally
+    // No tool of any kind (cwd is the server's own checkout), read-only where the harness has a read-only mode (its plan);
+    // a harness with none runs it in a scratch folder: the prompt is worca's own text (harness/presets.mjs).
     const { text } = await run({
-      cwd: scratch || process.cwd(),
-      systemPrompt: SYSTEM,
-      prompt: 'Reply with exactly OK.',
-      model: id,
-      modelEnv: onClaude ? resolveModelEnv(id) : undefined,
-      // Codex and Copilot run it read-only. The sign-in engines have no read-only mode; the prompt is worca's own text.
-      ...(onClaude ? {} : { engine, ...(engine === 'codex' || engine === 'copilot' ? { sandbox: 'read-only' } : {}) }),
-      // Copilot refuses --reasoning-effort on a model without reasoning (Claude Haiku 4.5: "does not support reasoning
-      // effort configuration"), and its built-in rows cannot tell which: the test names no effort there.
-      ...(engine === 'copilot' ? {} : { effort: AUX_EFFORT }),
-      permissionMode: 'acceptEdits',
-      allowedTools: [],          // empty → no --allowedTools flag; pure text gen
-      ...(onClaude ? { tools: [], strictMcpConfig: true } : {}),   // and no tools at all: cwd is the server's own checkout
+      ...textCallOptions({ harness: engine, cwd: scratch || process.cwd(), systemPrompt: SYSTEM, prompt: 'Reply with exactly OK.', model: id,
+        modelEnv: onClaude ? resolveModelEnv(id) : undefined, level: readOnlyHolds(engine, getEngine) ? 'read' : 'write',
+        // Copilot refuses --reasoning-effort on a model without reasoning (Claude Haiku 4.5: "does not support reasoning
+        // effort configuration"), and its built-in rows cannot tell which: the test names no effort there.
+        effort: engine === 'copilot' ? undefined : AUX_EFFORT,
+        permissionMode: 'acceptEdits', kind: 'test', bin }),   // kind: the credential broker's 10-minute token (broker-client.mjs)
       signal: ctrl.signal,
-      bin,
       onEvent: () => {},
-      spawnKind: 'test',         // credential broker: a 10-minute token (broker-client.mjs)
     });
     const reply = String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l) || '';
     if (!reply) {
