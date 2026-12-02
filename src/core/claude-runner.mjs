@@ -74,6 +74,7 @@ export function mockEnabled(opts) {
  * @param {string[]} [o.allowedTools]    e.g. ["Read","Write","Edit","Bash"]
  * @param {string} [o.permissionMode]    e.g. "acceptEdits"
  * @param {string} [o.model]             optional model id
+ * @param {boolean} [o.cliDefault]       true ⇒ "Let Codex decide" (#1450): codex names no model. Other engines ignore it.
  * @param {string} [o.effort]            optional reasoning effort
  * @param {(e:{type:string})=>void} [o.onEvent]  receives the normalized event vocabulary
  *   (src/core/engines/events.mjs), never raw stream-json envelopes — unless `rawEvents`
@@ -150,6 +151,8 @@ export async function runClaude(o = {}) {
     allowedTools,
     permissionMode = 'acceptEdits',
     model,
+    // #1450: "Let Codex decide" (phases.mjs runOpts): the codex adapter then names no model of its own. Only codex reads it.
+    cliDefault,
     effort,
     onEvent = () => {},
     signal,
@@ -287,6 +290,7 @@ export async function runClaude(o = {}) {
     noGit,
     permissionMode,
     model,
+    cliDefault,
     effort,
     onEvent,
     signal,
