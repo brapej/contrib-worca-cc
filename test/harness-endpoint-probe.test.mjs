@@ -5,15 +5,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGlobalModel, updateProvider } from '../src/core/settings.mjs';
 import { stopBridge } from '../src/core/bridge/server.mjs';
 import { _resetForTests } from '../src/core/db.mjs';
-import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
-import { qwenReplyLines } from './helpers/fake-gemini-family.mjs';
-import { QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_MIN_VERSION } from '../src/core/engines/cli-specs.mjs';
+import { fakeGatewayQwen } from './helpers/fake-gateway-qwen.mjs';
 import { probeEndpoint } from '../tools/harness-endpoint-probe.mjs';
 
 const POSIX = process.platform === 'win32' ? { skip: 'the fake CLI is a POSIX shell script' } : {};
@@ -51,21 +49,7 @@ after(async () => {
   for (const d of scratch) rmSync(d, { recursive: true, force: true });
 });
 
-/** A stand-in qwen: `call` — it calls the endpoint its env names and prints the answer; otherwise it prints `reply`. */
-function fakeQwenCli({ call, reply = 'PONG' }) {
-  const dir = tmp('worca-probe-fake-');
-  const js = join(dir, 'qwen.cjs');
-  const lines = (text) => qwenReplyLines(text).map((l) => JSON.stringify(l)).join('\n');
-  writeFileSync(js, call
-    ? `(async()=>{const r=await fetch(process.env.OPENAI_BASE_URL+"/chat/completions",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+process.env.OPENAI_API_KEY},` +
-      `body:JSON.stringify({model:process.env.OPENAI_MODEL,messages:[{role:"user",content:"x"}]})});const b=await r.json();const t=(b.choices&&b.choices[0].message.content)||"";` +
-      `const L=${JSON.stringify(qwenReplyLines('@@'))}.map((l)=>JSON.stringify(l).split("@@").join(t));process.stdout.write(L.join("\\n")+"\\n");})();`
-    : `process.stdout.write(${JSON.stringify(lines(reply) + '\n')});`);
-  const bin = join(dir, 'qwen');
-  writeFileSync(bin, `#!/bin/sh\n${shHelpPrelude(dir, { name: 'qwen', version: QWEN_MIN_VERSION, flags: [...QWEN_CLI_FLAGS, ...QWEN_CHAT_ONLY_FLAGS] })}cat > /dev/null\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(js)}\n`);
-  chmodSync(bin, 0o755);
-  return bin;
-}
+const fakeQwenCli = ({ call }) => fakeGatewayQwen(tmp('worca-probe-fake-'), { calls: call ? 1 : 0 });
 
 test('without --yes the probe runs nothing and says what one run would spend', async () => {
   const r = await probeEndpoint({ harness: 'qwen', model: 'probe-model' });

@@ -11,7 +11,7 @@ import { icon } from './icons.mjs';
 import { copyButton, copyFromButton } from './copy-button.mjs';
 import { makeSwitch } from './switch.mjs';
 import { codexReaches, runsOnText } from '../../src/shared/connections.mjs';
-import { SIGN_IN_ENGINE_NAMES } from '../../src/shared/engine-switch.mjs';
+import { SIGN_IN_ENGINE_NAMES, HARNESS_FACTS } from '../../src/shared/engine-switch.mjs';
 import { IMAGE_SERVICES, originOf, pictureSeconds } from '../../src/shared/image-services.mjs';
 import { markedSelect, modelMark } from './models/brand-marks.mjs';
 import { addVaultNote } from './settings/secret-vault-note.mjs';
@@ -1272,18 +1272,16 @@ export function setConnectionWhere(root, where) {
   else applyConnectionMode(conn);
 }
 
-/** Which `where` an engine's model may use: Claude Code all three; Codex its own sign-in or an OpenAI-compatible
- *  Responses endpoint (codex ignores routing env); every other harness (Cursor, Copilot, Gemini CLI, Goose, OpenCode,
- *  Qwen Code) its own sign-in only. */
-const MODE_TEXT = Object.freeze({
-  claude: Object.freeze(['signin', 'env', 'provider']),
-  codex: Object.freeze(['signin', 'provider']),
-});
-
-/** MODE_TEXT's rule, public: claude → ['signin','env','provider']; codex → ['signin','provider']; else ['signin']. A
- *  missing engine is Claude Code. */
+/** Which `where` an engine's model may use, from its harness facts (the harness contract C4): its own sign-in always;
+ *  routing env when it was verified on Anthropic Messages (Claude Code); a provider when worca's gateway reaches it
+ *  (`endpoint.gateway`, checked live) or it reaches the provider's API itself (`endpoint.direct`: Codex's Responses
+ *  endpoint). Today: claude → ['signin','env','provider']; codex → ['signin','provider']; else ['signin']. A missing
+ *  engine is Claude Code. */
 export function wheresFor(engine) {
-  return [...(MODE_TEXT[engine || 'claude'] || ['signin'])];
+  const ep = HARNESS_FACTS[engine || 'claude']?.endpoint || {};
+  return ['signin',
+    ...((ep.verified || []).includes('anthropic-messages') ? ['env'] : []),
+    ...((ep.gateway || []).length || (ep.direct || []).length ? ['provider'] : [])];
 }
 
 /** Whether the Connection form resolves to OpenRouter chat completions: its own base URL, else the provider's. */

@@ -10,6 +10,7 @@ import { WORCA_PLUGIN_API, WORCA_PLUGIN_APIS, WORCA_AGENT_DATA_API, WORCA_ASK_FO
 import { EFFORTS, MODEL_ENGINES, OWN_SIGNIN_ENGINES, aModelOf, ownSignInNote, modelIdProblem, effortsForEngine, isReservedModelEnvKey, isMcpRegistryEnvKey, assertModelCost, assertModelUpstream, upstreamEnvConflict, codexUpstreamProblem } from './model-env.mjs';
 import { validateMetaV2, normalizeAgentMeta, indexByKey } from '../shared/graph/agent-meta.mjs';
 import { engineList } from '../shared/engine-switch.mjs';
+import { harnessesOf } from '../shared/connections.mjs';
 import { portsFnFor } from '../shared/graph/ports.mjs';
 import { validateGraph } from '../shared/graph/validate.mjs';
 import { validateScriptMetaV2, normalizeScriptMeta } from '../shared/graph/script-meta.mjs';
@@ -573,12 +574,15 @@ export function normalizeManifest(raw, { dir = '' } = {}) {
         errors.push(`${at} ("${id}"): a codex model takes no env — codex ignores routing env`);
         return;
       }
+      // An upstream runs on the harnesses its connection reaches (shared/connections.mjs harnessesOf): a harness with a
+      // sign-in of its own takes one once worca's gateway reaches it (its facts' endpoint.gateway, checked by a live run).
+      const gatewayTakes = !!upstream && harnessesOf({ engine, upstream }).includes(engine);
       // A model of an own-sign-in engine (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code) runs through the engine's own sign-in: no routing env, no upstream.
       if (OWN_SIGNIN_ENGINES.includes(engine) && Object.keys(env).length) {
         errors.push(`${at} ("${id}"): ${aModelOf(engine)} takes no env — ${ownSignInNote(engine)}`);
         return;
       }
-      if (OWN_SIGNIN_ENGINES.includes(engine) && upstream) {
+      if (OWN_SIGNIN_ENGINES.includes(engine) && upstream && !gatewayTakes) {
         errors.push(`${at} ("${id}"): ${aModelOf(engine)} takes no upstream — ${ownSignInNote(engine)}`);
         return;
       }
@@ -587,8 +591,8 @@ export function normalizeManifest(raw, { dir = '' } = {}) {
         errors.push(`${at} ("${id}"): ${idWhy}`);
         return;
       }
-      // A copilot model runs through the Copilot CLI's own sign-in: no routing env, no upstream.
-      if (engine === 'copilot' && (Object.keys(env).length || upstream)) {
+      // A copilot model runs through the Copilot CLI's own sign-in: no routing env, no upstream (until the gateway reaches it).
+      if (engine === 'copilot' && (Object.keys(env).length || (upstream && !gatewayTakes))) {
         errors.push(`${at} ("${id}"): a copilot model takes no ${upstream ? 'upstream' : 'env'} — the Copilot CLI connects with its own sign-in`);
         return;
       }

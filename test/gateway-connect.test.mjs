@@ -21,6 +21,7 @@ import { runStep } from '../src/core/harness/run-step.mjs';
 import { requestFromLegacy } from '../src/core/harness/legacy.mjs';
 import { withRequest } from '../src/core/harness/request.mjs';
 import { HARNESS_FAKES } from './helpers/harness-fakes.mjs';
+import { fakeGatewayQwen } from './helpers/fake-gateway-qwen.mjs';
 
 const POSIX = process.platform === 'win32' ? { skip: 'the fake CLIs are POSIX shell or node scripts' } : {};
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, WORCA_HOME: process.env.WORCA_HOME, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
@@ -133,4 +134,24 @@ test('a step request with a gateway connection: each fake CLI is handed the gate
     assert.ok(model, `${harness}: the model`);
     assert.ok(!JSON.stringify(rec.env).includes('sk-provider-key'), `${harness}: the provider's key stays in worca`);
   }
+});
+
+test('a local spawn on its own gateway tag is metered at the gateway: its result carries what the gateway counted', POSIX, async () => {
+  const dir = tmp('worca-gwc-meter-');
+  const bin = fakeGatewayQwen(dir, { calls: 2 });
+  const events = [];
+  const request = withRequest(requestFromLegacy({ engine: 'qwen', bin, cwd: tmp('worca-gwc-mcwd-'), prompt: 'ping', model: 'gw-model', mock: false, noGit: true,
+    onEvent: (e) => events.push(e) }), { model: { connection: { ...CONNECTION, tag: 'x:n_meter:1' } } });
+  await runStep(request);
+  const result = events.find((e) => e.type === 'result');
+  assert.ok(result, 'the run ended with a result');
+  assert.equal(result.relay?.messages, 2, 'both calls were counted');
+  const usage = Object.values(result.relay.byModel)[0];
+  assert.deepEqual([usage.input_tokens, usage.output_tokens], [6, 2], 'the provider\'s own counts, summed');
+  assert.ok(!events.some((e) => e.type === 'relayCost'), 'nothing was left after the result');
+  // A spawn with no tag of its own is not metered: a run's id may be shared.
+  const plain = [];
+  await runStep(withRequest(requestFromLegacy({ engine: 'qwen', bin, cwd: tmp('worca-gwc-mcwd-'), prompt: 'ping', model: 'gw-model', mock: false, noGit: true,
+    onEvent: (e) => plain.push(e) }), { model: { connection: CONNECTION } }));
+  assert.equal(plain.find((e) => e.type === 'result')?.relay, undefined);
 });
