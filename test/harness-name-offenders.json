@@ -68,7 +68,7 @@
  "src/core/workflow-export.mjs": 1,
  "src/core/workflow-tests/connectors.mjs": 1,
  "src/core/workflows.mjs": 4,
- "src/shared/connections.mjs": 3,
+ "src/shared/connections.mjs": 2,
  "src/shared/engine-switch.mjs": 2,
  "src/shared/graph/role-slots.mjs": 1,
  "src/shared/model-jobs.mjs": 2,
