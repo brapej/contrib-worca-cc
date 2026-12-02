@@ -411,12 +411,14 @@ const GEMINI_SPEC = Object.freeze({
     // file removed.
     const mcpServers = servers ? familyMcpServers(servers) : {};
     const thinking = geminiEffortSettings(effort);
-    const project = { ...(Object.keys(mcpServers).length ? { mcpServers } : {}), ...thinking };
+    // A connection through worca's gateway (`probe.env`) signs in with the gateway's key, as the chat self-test does.
+    const auth = probe ? { security: { auth: { selectedType: 'gemini-api-key' } } } : {};
+    const project = { ...(Object.keys(mcpServers).length ? { mcpServers } : {}), ...thinking, ...auth };
     writeProjectFiles('gemini', cwd, Object.keys(project).length ? { '.gemini/settings.json': `${JSON.stringify(project, null, 2)}\n` } : {}, { git: !noGit });
     const mcpNames = Object.keys(mcpServers);
     return {
       stdin: foldSystemPrompt(sys, prompt),
-      env: { GEMINI_CLI_TRUST_WORKSPACE: 'true' },
+      env: { GEMINI_CLI_TRUST_WORKSPACE: 'true', ...(probe ? probe.env : {}) },
       argsFor: (sessionId, resume) => buildGeminiArgs({ sessionId, resume, model, policyFile, includeDirs, mcpNames }),
     };
   },

@@ -8,6 +8,7 @@ import { harnessNames } from '../../shared/harness/index.mjs';
 import { claudePlan } from './claude-plan.mjs';
 import { claudeConnect } from './claude-connect.mjs';
 import { codexConnect } from './codex-connect.mjs';
+import { gatewayConnectFor } from './gateway-connect.mjs';
 import { codexPlan } from './codex-plan.mjs';
 import { copilotPlan } from './copilot-plan.mjs';
 import { cursorPlan } from './cursor-plan.mjs';
@@ -54,16 +55,28 @@ function runClaudeEngine(opts) {
   return claudeRun(opts);
 }
 
+/** A gateway connection (engines/gateway-connect.mjs) onto an adapter's own options: its endpoint hook (`probe`), the env
+ *  it adds (`connectEnv`), the model id its CLI is handed and the secrets it redacts. Codex reads `connected` itself. */
+function withConnected(run) {
+  return (opts) => {
+    const { connected, ...rest } = opts;
+    if (!connected || !Object.keys(connected).length) return run(rest);
+    return run({ ...rest, ...(connected.probe ? { probe: connected.probe } : {}), ...(connected.env ? { connectEnv: connected.env } : {}),
+      ...(connected.model ? { model: connected.model } : {}),
+      redactValues: [...(rest.redactValues || []), ...(connected.secrets || [])] });
+  };
+}
+
 // `reads`: the options of a step request this adapter reads (harness/legacy.mjs adapterOptions); nothing else reaches
 // it. Claude Code reads them all (its flags are the older options' own); the others read worca's own deny rules
 // (`rules`, harness/rules.mjs), never Claude Code's list.
-const CODEX_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'images', 'rules', 'allowedTools', 'agents', 'appendSubagentSystemPrompt', 'cliDefault', 'execEnv']);
-const COPILOT_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'allowedTools', 'agents', 'appendSubagentSystemPrompt', 'execEnv']);
+const CODEX_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'images', 'rules', 'allowedTools', 'agents', 'appendSubagentSystemPrompt', 'cliDefault', 'execEnv', 'connected']);
+const COPILOT_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'allowedTools', 'agents', 'appendSubagentSystemPrompt', 'execEnv', 'connected']);
 const CURSOR_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'rules', 'noGit', 'execEnv']);
-const GOOSE_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort']);
-const OPENCODE_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'rules', 'allowedTools', 'appendSubagentSystemPrompt', 'serverAliasSeed']);
-const GEMINI_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'noGit']);
-const QWEN_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'noGit']);
+const GOOSE_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'connected']);
+const OPENCODE_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'rules', 'allowedTools', 'appendSubagentSystemPrompt', 'serverAliasSeed', 'connected']);
+const GEMINI_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'noGit', 'connected']);
+const QWEN_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onEvent', 'signal', 'bin', 'resumeSessionId', 'access', 'envScrub', 'envAllowlist', 'asAgent', 'mcpConfigPath', 'spawnEnv', 'redactValues', 'maxTurns', 'tryGuard', 'effort', 'addDirs', 'writableDirs', 'rules', 'noGit', 'connected']);
 // `prepare(request)`: the harness's own step before a real spawn (harness/run-step.mjs); resolves the spawn's extraSettings.
 // `plan(request, ctx)`: how far it holds each field of a step request (harness/plan.mjs; engines/<name>-plan.mjs).
 // `connect(connection, {tag})`: what points its CLI at a model's connection (harness/connection.mjs).
@@ -83,7 +96,7 @@ const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, capabili
 const codexAdapter = Object.freeze({ name: 'codex', connect: codexConnect, plan: codexPlan, reads: CODEX_READS, capabilities: codexCapabilities, run: runCodexProcess, classifyError: classifyCodexError, preflight: codexPreflight,
   unenforcedRules, partialRules, ruleReach: CODEX_COMMAND_RULE_REACH, ruleKind: 'command rules', unattachableMcp: codexMcpProblems, chat: codexChat });
 // The GitHub Copilot CLI (engines/copilot.mjs): emits the normalized vocabulary itself, like codex.
-const copilotAdapter = Object.freeze({ name: 'copilot', plan: copilotPlan, reads: COPILOT_READS, capabilities: copilot.copilotCapabilities, run: copilot.runCopilotProcess,
+const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectFor('copilot'), plan: copilotPlan, reads: COPILOT_READS, capabilities: copilot.copilotCapabilities, run: withConnected(copilot.runCopilotProcess),
   classifyError: copilot.classifyCopilotError, preflight: copilot.copilotPreflight, unenforcedRules: copilot.unenforcedRules,
   partialRules: copilot.partialRules, ruleReach: copilot.COPILOT_COMMAND_RULE_REACH, ruleKind: 'command and write rules',
   unattachableMcp: copilot.copilotMcpProblems, chat: copilot.copilotChat });
@@ -93,17 +106,17 @@ const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, reads: C
   ruleReach: CURSOR_RULE_TERMS.reach, ruleKind: CURSOR_RULE_TERMS.kind, chat: cursorChat });
 // Gemini CLI and Qwen Code (engines/gemini.mjs, engines/qwen.mjs on the shared engines/gemini-family.mjs runner):
 // emit the normalized vocabulary themselves; command rules (and Gemini's path rules) are partial.
-const geminiAdapter = Object.freeze({ name: 'gemini', plan: geminiPlan, reads: GEMINI_READS, capabilities: gemini.geminiCapabilities, run: gemini.runGeminiProcess,
+const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor('gemini'), plan: geminiPlan, reads: GEMINI_READS, capabilities: gemini.geminiCapabilities, run: withConnected(gemini.runGeminiProcess),
   classifyError: gemini.classifyGeminiError, preflight: gemini.geminiPreflight, unenforcedRules: gemini.unenforcedRules,
   partialRules: gemini.partialRules, ruleReach: gemini.GEMINI_RULE_TERMS.reach, ruleKind: gemini.GEMINI_RULE_TERMS.kind, chat: gemini.geminiChat });
 // Goose (engines/goose.mjs) emits the normalized vocabulary itself. It holds no permission rule (capability false).
-const gooseAdapter = Object.freeze({ name: 'goose', plan: goosePlan, reads: GOOSE_READS, capabilities: goose.gooseCapabilities, run: goose.runGooseProcess,
+const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('goose'), plan: goosePlan, reads: GOOSE_READS, capabilities: goose.gooseCapabilities, run: withConnected(goose.runGooseProcess),
   classifyError: goose.classifyGooseError, preflight: goose.goosePreflight, unattachableMcp: goose.gooseMcpProblems, chat: goose.gooseChat });
 // OpenCode (engines/opencode.mjs) emits the normalized vocabulary itself; its rules ride OPENCODE_CONFIG_CONTENT.
-const opencodeAdapter = Object.freeze({ name: 'opencode', plan: opencodePlan, reads: OPENCODE_READS, capabilities: opencode.opencodeCapabilities, run: opencode.runOpencodeProcess,
+const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, reads: OPENCODE_READS, capabilities: opencode.opencodeCapabilities, run: withConnected(opencode.runOpencodeProcess),
   classifyError: opencode.classifyOpencodeError, preflight: opencode.opencodePreflight, unenforcedRules: opencode.unenforcedRules,
   partialRules: opencode.partialRules, ruleReach: opencode.OPENCODE_RULE_TERMS.reach, ruleKind: opencode.OPENCODE_RULE_TERMS.kind, chat: opencode.opencodeChat });
-const qwenAdapter = Object.freeze({ name: 'qwen', plan: qwenPlan, reads: QWEN_READS, capabilities: qwen.qwenCapabilities, run: qwen.runQwenProcess,
+const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, reads: QWEN_READS, capabilities: qwen.qwenCapabilities, run: withConnected(qwen.runQwenProcess),
   classifyError: qwen.classifyQwenError, preflight: qwen.qwenPreflight, unenforcedRules: qwen.unenforcedRules,
   partialRules: qwen.partialRules, ruleReach: qwen.QWEN_RULE_TERMS.reach, ruleKind: qwen.QWEN_RULE_TERMS.kind, chat: qwen.qwenChat });
 // The mock stands in for Claude in tests and smokes, so it declares Claude's map.
