@@ -10,7 +10,7 @@
 // The `copilot` PROVIDER (GitHub Copilot's API, reached through the bridge) is not the Copilot harness: a Copilot
 // sign-in row (`engine:'copilot'`) runs on the Copilot CLI only.
 // ONE source for the server and the browser (served as-is under /src/shared). Import-free but for engine-switch.
-import { ENGINES, MODEL_ENGINE_NAMES, engineLabel, HARNESS_FACTS } from './engine-switch.mjs';
+import { ENGINES, MODEL_ENGINE_NAMES, ENGINE_NAMES, engineLabel, HARNESS_FACTS } from './engine-switch.mjs';
 
 export const PROVIDER_LABELS = Object.freeze({ copilot: 'GitHub Copilot', openai: 'OpenAI-compatible', anthropic: 'Anthropic-compatible' });
 /** The name of each harness's own sign-in, as a provider. */
@@ -18,10 +18,21 @@ export const SIGNIN_LABELS = Object.freeze(Object.fromEntries(Object.entries(HAR
 
 const signinEngine = (m) => (m && MODEL_ENGINE_NAMES.includes(m.engine) ? m.engine : 'claude');
 
+/** The model APIs worca's gateway (the model bridge, src/core/bridge) serves a harness: what a harness must speak to
+ *  reach a key or endpoint provider through it (the harness contract C4). */
+export const GATEWAY_FRONTS = Object.freeze(['anthropic-messages']);
+
+/** The harnesses that reach `upstream` themselves, without the gateway (their facts' `endpoint.direct`): an
+ *  OpenAI-compatible endpoint of that API, no OpenRouter routing. */
+export function directReach(upstream) {
+  if (!upstream || upstream.provider !== 'openai' || upstream.openrouter) return [];
+  return ENGINE_NAMES.filter((h) => (HARNESS_FACTS[h].endpoint.direct || []).includes(upstream.api));
+}
+
 /** Whether Codex can connect to `upstream` itself: an OpenAI-compatible Responses endpoint, no OpenRouter routing
  *  (model-env.mjs codexUpstreamProblem holds the same rule for writes). */
 export function codexReaches(upstream) {
-  return !!upstream && upstream.provider === 'openai' && upstream.api === 'openai-responses' && !upstream.openrouter;
+  return directReach(upstream).includes('codex');
 }
 
 /**
@@ -36,7 +47,7 @@ export function connectionOf(m) {
   if (up && up.provider) {
     // `bridgedHost`: a composed row's GitHub host when its Copilot sign-in is a GHE.com tenant (config.mjs bridgeShape).
     const host = up.provider === 'copilot' && typeof m.bridgedHost === 'string' && m.bridgedHost ? { host: m.bridgedHost } : {};
-    return { kind: 'provider', provider: up.provider, api: up.api || null, codex: codexReaches(up), prefer: signinEngine(m), ...host };
+    return { kind: 'provider', provider: up.provider, api: up.api || null, codex: codexReaches(up), direct: directReach(up), prefer: signinEngine(m), ...host };
   }
   if (m?.env && typeof m.env === 'object' && 'ANTHROPIC_BASE_URL' in m.env) return { kind: 'env' };
   if (m?.routed && !m?.bridged && signinEngine(m) === 'claude') return { kind: 'env' };
@@ -48,9 +59,17 @@ export function harnessesOf(m) {
   if (Array.isArray(m?.harnesses)) return m.harnesses;
   const c = connectionOf(m);
   if (c.kind === 'signin') return [c.engine];
-  if (c.kind === 'env') return ['claude'];
-  if (!c.codex) return ['claude'];
-  return c.prefer === 'codex' ? ['codex', 'claude'] : ['claude', 'codex'];   // the entry's own engine first: its preferred harness
+  const verified = (h, api) => HARNESS_FACTS[h].endpoint.verified.includes(api);
+  // An Anthropic-style endpoint the entry routes to (its routing env): every harness verified on Anthropic Messages.
+  if (c.kind === 'env') return ENGINE_NAMES.filter((h) => verified(h, 'anthropic-messages'));
+  // A key or endpoint provider: through the gateway, every harness verified on an API it serves; directly, every harness
+  // that reaches the provider's own API itself. The entry's own engine first: its preferred harness.
+  const via = ENGINE_NAMES.filter((h) => GATEWAY_FRONTS.some((api) => verified(h, api)));
+  // A connection built before `direct` (a row's, a test's) says only whether Codex reaches it.
+  const reach = c.direct ?? (c.codex ? directReach({ provider: c.provider, api: c.api }) : []);
+  const direct = reach.filter((h) => !via.includes(h) && verified(h, c.api));
+  const all = [...via, ...direct];
+  return all.includes(c.prefer) ? [c.prefer, ...all.filter((h) => h !== c.prefer)] : all;
 }
 
 /** Can a run (or chat) on `engine` run the entry? A missing engine is Claude. */
