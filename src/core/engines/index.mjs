@@ -4,7 +4,7 @@
 // opts.mock) resolves every known engine to the offline mock. An adapter is
 // {name, capabilities, run, classifyError[, preflight, unenforcedRules, partialRules,
 // ruleReach, ruleKind, unattachableMcp, chat]}: see the codex, copilot, cursor, gemini, goose, opencode and qwen entries below.
-import { harnessNames } from '../../shared/harness/index.mjs';
+import { harnessNames, HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { claudePlan } from './claude-plan.mjs';
 import { claudeConnect } from './claude-connect.mjs';
 import { codexConnect } from './codex-connect.mjs';
@@ -151,7 +151,19 @@ export function getEngine(name = 'claude', { mock = false } = {}) {
   const key = typeof name === 'string' && name.trim() ? name.trim() : 'claude';
   const engine = ENGINES.get(key);
   if (!engine) throw new Error(`unknown engine "${key}" (known: ${[...ENGINES.keys()].join(', ')})`);
-  return mock ? mockAdapter : engine;
+  return mock ? mockFor(engine) : engine;
+}
+
+const mocks = new Map();
+/** The offline mock standing in for `engine` (the harness contract C7): it runs the mock, and carries the plan,
+ *  capabilities and facts of the harness it stands in for, so a mock run shows that harness's gaps, not Claude Code's. */
+function mockFor(engine) {
+  if (engine === mockAdapter) return mockAdapter;
+  if (!mocks.has(engine.name)) {
+    mocks.set(engine.name, Object.freeze({ ...mockAdapter, standsIn: engine.name, capabilities: engine.capabilities,
+      ...(engine.plan ? { plan: engine.plan } : {}), facts: HARNESS_FACTS[engine.name] }));
+  }
+  return mocks.get(engine.name);
 }
 
 /**
