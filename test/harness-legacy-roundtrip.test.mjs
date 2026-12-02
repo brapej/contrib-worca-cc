@@ -26,7 +26,8 @@ function pinnedCalls() {
   const mockDir = join(OPTION_DIR, 'mock');
   for (const f of readdirSync(mockDir).filter((x) => x.endsWith('.json')).sort()) {
     const doc = JSON.parse(readFileSync(join(mockDir, f), 'utf8'));
-    doc.caller.forEach((c, i) => out.push({ name: `mock/${f}#${i}`, caller: c, adapter: doc.adapter[i] || null }));
+    const callers = JSON.parse(readFileSync(join(OPTION_DIR, 'mock-caller', f), 'utf8'));
+    callers.caller.forEach((c, i) => out.push({ name: `mock/${f}#${i}`, caller: c, adapter: doc.adapter[i] || null }));
   }
   return out;
 }

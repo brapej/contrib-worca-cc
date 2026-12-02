@@ -1,0 +1,35 @@
+[
+  {
+    "access": {
+      "level": "read",
+      "search": false,
+      "shell": false,
+      "skills": false,
+      "subagents": false,
+      "web": false
+    },
+    "bin": "<FAKE_DIR>/copilot",
+    "extras": {
+      "claude": {
+        "toolLists": {
+          "allowed": []
+        }
+      }
+    },
+    "harness": "copilot",
+    "model": {
+      "effort": "low",
+      "id": "copilot/gpt-5.5"
+    },
+    "observe": {
+      "onEvent": "<function>"
+    },
+    "task": {
+      "instructions": "You summarize a finished code-change pipeline for a busy engineer. Be precise and terse. Only report diff findings that are NOT already in the provided review issues. Output ONLY the requested JSON object, nothing else.",
+      "prompt": "Summarize this pipeline run.\n\n## File summary\n{\n  \"filesNew\": 1\n}\n\n## Already-flagged review issues (do NOT repeat these)\n(none)\n\n## Diff \n```diff\ndiff --git a/x b/x\n+hi\n```\n\n## Output contract\nReturn ONLY this JSON object:\n{\n  \"narrative\": \"2-4 sentences: what this run did and why it matters\",\n  \"diffFindings\": [ { \"severity\": \"warn|note\", \"file\": \"path\", \"line\": 0, \"title\": \"...\", \"detail\": \"...\", \"newVsReview\": true } ],\n  \"diffCheckTruncated\": false\n}"
+    },
+    "workspace": {
+      "cwd": "<RUN_DIR>"
+    }
+  }
+]

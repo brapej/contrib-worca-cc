@@ -12,15 +12,18 @@ import { legacyFromAccess } from './access.mjs';
 import { checkPlan } from './plan.mjs';
 
 /** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner (runClaude),
- *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
+ *  `fn('request', request)` each step request runStep gets, `fn('adapter', engineName, opts)` what the adapter's `run`
+ *  gets. Null in production. */
 export const _spawnTap = { fn: null };
 
-/** The request fields whose drop a step says in the run log (dropped or held only in part), with their words. */
-export const DROP_LOG_FIELDS = Object.freeze(['model.effort', 'delegation.agents', 'delegation.sharedInstructions', 'context.skills',
-  'task.attachments', 'limits.spendUsd']);
-const DROP_WORDS = Object.freeze({ 'model.effort': 'the effort', 'delegation.agents': 'the sub-agent definitions',
-  'delegation.sharedInstructions': "the sub-agents' instructions", 'context.skills': 'the skills', 'task.attachments': 'the attached images',
-  'limits.spendUsd': 'the spend cap' });
+/** The request fields whose drop a pipeline step says in its run log, with their words: only drops the run-start gate
+ *  does not report once itself (its capability lines cover a harness with no effort, sub-agents or skills at all).
+ *  `partlyOnly`: said only when held in part (Gemini's effort, which depends on the model). */
+export const DROP_LOG_FIELDS = Object.freeze({
+  'model.effort': { words: 'the effort', partlyOnly: true },
+  'task.attachments': { words: 'the attached images' },
+  'limits.spendUsd': { words: 'the spend cap' },
+});
 
 /** Whether a request runs on the offline mock: its own `test.mock`, or WORCA_MOCK / ORCH_MOCK. */
 export function mockRequested(request) {
@@ -36,6 +39,7 @@ export function mockRequested(request) {
  * @param {Readonly<object>} request  harness/request.mjs
  */
 export async function runStep(request) {
+  if (_spawnTap.fn) _spawnTap.fn('request', request);
   const engineName = request.harness;
   const harness = engineName || 'claude';
   // The harness's plan (engines/<name>-plan.mjs): what it holds of this request. A file limit it cannot hold (the read
@@ -57,6 +61,17 @@ export async function runStep(request) {
     err.name = 'AbortError';
     throw err;
   }
+  // A setting a pipeline step asked for that the harness drops or holds only in part is said in its run log, one line
+  // each (DROP_LOG_FIELDS). A pipeline step runs as the agent user and names no spawn kind (phases.mjs runOpts); a chat
+  // turn, a helper call or a Design agent says nothing here.
+  const onEvent = request.observe?.onEvent;
+  if (typeof onEvent === 'function' && request.isolation?.runAs === 'agent' && !request.billing?.kind) {
+    for (const a of answers) {
+      const d = DROP_LOG_FIELDS[a.field];
+      if (!d || !(a.answer === 'partly' || (a.answer === 'dropped' && !d.partlyOnly))) continue;
+      try { onEvent({ type: 'stderr', stream: 'err', text: `[worca] ${harness}: ${d.words} ${a.answer === 'partly' ? 'held only in part' : 'not held'}${a.how ? ` — ${a.how}` : ''}` }); } catch { /* a listener never fails the step */ }
+    }
+  }
   const execEnv = request.isolation?.where;
   // BEFORE the adapter lookup, so a mock run is gated with the same words.
   const engineRefusal = execEnv?.remote ? remoteEngineRefusal(execEnv.title || 'Remote', engineName) : null;
@@ -71,16 +86,6 @@ export async function runStep(request) {
     const opts = mockOptions(request);
     if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
     return execEnv?.remote ? execEnv.runInProcess((o) => engine.run(o), opts) : engine.run(opts);
-  }
-  // A setting this step asked for that the harness drops or holds only in part is said in the run log, one line each:
-  // only the fields of DROP_LOG_FIELDS (the runner sets the rest on every harness, whatever it is).
-  const onEvent = request.observe?.onEvent;
-  if (typeof onEvent === 'function') {
-    for (const a of answers) {
-      const field = a.field.replace(/\[\d+\]$/, '');
-      if (!DROP_LOG_FIELDS.includes(field) || (a.answer !== 'dropped' && a.answer !== 'partly')) continue;
-      try { onEvent({ type: 'stderr', stream: 'err', text: `[worca] ${harness}: ${DROP_WORDS[field]} ${a.answer === 'partly' ? 'only in part' : 'not held'}${a.how ? ` — ${a.how}` : ''}` }); } catch { /* a listener never fails the step */ }
-    }
   }
   // The harness's own preparation before a real spawn (Claude Code: the cwd's committed `.mcp.json` approvals).
   const extraSettings = typeof engine.prepare === 'function' ? await engine.prepare(request) : undefined;

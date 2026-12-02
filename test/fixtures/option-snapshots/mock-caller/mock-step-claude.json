@@ -1,0 +1,62 @@
+{
+  "caller": [
+    {
+      "allowedTools": [
+        "Read",
+        "Edit"
+      ],
+      "cwd": "<CWD>",
+      "mock": true,
+      "model": "sonnet",
+      "permissionMode": "acceptEdits",
+      "prompt": "MOCK_ROLE: generic-producer\nTASK",
+      "resumeSessionId": "sess-1",
+      "systemPrompt": "SYS",
+      "workspaceWriteTargets": [
+        "/abs/member"
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "access": {
+        "level": "write",
+        "search": true,
+        "shell": false,
+        "skills": false,
+        "subagents": false,
+        "web": false
+      },
+      "extras": {
+        "claude": {
+          "permissionMode": "acceptEdits",
+          "toolLists": {
+            "allowed": [
+              "Read",
+              "Edit"
+            ]
+          }
+        }
+      },
+      "model": {
+        "id": "sonnet"
+      },
+      "session": {
+        "resume": "sess-1"
+      },
+      "task": {
+        "instructions": "SYS",
+        "prompt": "MOCK_ROLE: generic-producer\nTASK"
+      },
+      "test": {
+        "mock": true,
+        "mockWriteTargets": [
+          "/abs/member"
+        ]
+      },
+      "workspace": {
+        "cwd": "<CWD>"
+      }
+    }
+  ]
+}

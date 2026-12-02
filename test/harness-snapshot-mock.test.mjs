@@ -39,10 +39,14 @@ for (const [name, c] of Object.entries(CASES)) {
     const before = mockSpawnLog.length;
     const tap = await tapRunner(() => runClaude({ cwd, mock: true, ...opts, ...(remote ? { execEnv: remoteEnv() } : {}) }));
     const scrub = caseScrubber([[cwd, '<CWD>']]);
+    // What the mock records and runs (must not change while callers move), and what the caller and runStep handed it.
     assertFixture(join(OPTION_DIR, 'mock', `${name}.json`), {
       spawnLog: mockSpawnLog.slice(before),
-      caller: tap.caller.map((o) => plainOptions(o, scrub)),
       adapter: tap.adapter.map((a) => ({ engine: a.engine, opts: plainOptions(a.opts, scrub) })),
     }, scratch);
+    assertFixture(join(OPTION_DIR, 'mock-caller', `${name}.json`), {
+      caller: tap.caller.map((o) => plainOptions(o, scrub)),
+      requests: tap.requests.map((r) => plainOptions(r, scrub)),
+    }, scratch, { kind: 'caller' });
   });
 }

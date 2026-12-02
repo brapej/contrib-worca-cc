@@ -84,3 +84,17 @@ test('MCP servers: a sandbox run drops what the harness cannot attach there', ()
   assert.deepEqual(answersOf('claude', { remote: true }), ['held', 'held']);
   void rulesFromClaude;
 });
+
+test('a pipeline step says a drop the gate does not report: Gemini\'s effort on another model, a spend cap no cost counts', async () => {
+  const { runStep } = await import('../src/core/harness/run-step.mjs');
+  const lines = [];
+  const run = (legacy) => runStep(makeRequest({ ...requestFromLegacy({ mock: true, prompt: 'p', asAgent: true, onEvent: (e) => { if (e.type === 'stderr') lines.push(e.text); }, ...legacy }, { readMcp: false }) }));
+  await run({ engine: 'gemini', model: 'gemma-x', effort: 'high' });
+  await run({ engine: 'copilot', maxBudgetUsd: 1 });
+  await run({ engine: 'cursor', effort: 'high' });                 // the gate's own line ("no effort") covers it
+  await run({ engine: 'gemini', model: 'gemma-x', effort: 'high', spawnKind: 'aux' });   // not a pipeline step
+  assert.deepEqual(lines, [
+    '[worca] gemini: the effort held only in part — it applies to the Gemini 2.5 and 3 models only',
+    '[worca] copilot: the spend cap not held — it reports no cost, so no cap can count its spend',
+  ]);
+});

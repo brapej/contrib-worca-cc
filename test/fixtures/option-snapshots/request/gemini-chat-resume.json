@@ -1,0 +1,46 @@
+[
+  {
+    "access": {
+      "level": "locked",
+      "mcp": {
+        "configPath": "<ASK_SCRATCH>/mcp-msg1.json",
+        "servers": [
+          {
+            "def": {
+              "args": [
+                "/abs/mcp-stdio.mjs"
+              ],
+              "command": "<NODE>",
+              "env": {
+                "WORCA_ASK_THREAD": "ask_0123abcd"
+              }
+            },
+            "name": "worca"
+          }
+        ]
+      }
+    },
+    "bin": "<FAKE_DIR>/gemini",
+    "harness": "gemini",
+    "isolation": {
+      "cleanEnv": true,
+      "envAllow": [
+        "SSH_AUTH_SOCK"
+      ]
+    },
+    "model": {
+      "effort": "medium",
+      "id": "gemini-2.5-pro"
+    },
+    "session": {
+      "resume": "gemini:<UUID>"
+    },
+    "task": {
+      "instructions": "ASK SYSTEM",
+      "prompt": "How many runs failed today?"
+    },
+    "workspace": {
+      "cwd": "<ASK_SCRATCH>/gemini/ask_0123abcd"
+    }
+  }
+]

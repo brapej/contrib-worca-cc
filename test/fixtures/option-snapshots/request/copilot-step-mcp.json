@@ -1,0 +1,106 @@
+[
+  {
+    "access": {
+      "level": "write",
+      "mcp": {
+        "configPath": "<MCP_DIR>/mcp.json",
+        "grants": [
+          {
+            "server": "github",
+            "text": "mcp__github"
+          }
+        ],
+        "servers": [
+          {
+            "def": {
+              "args": [
+                "--stdio"
+              ],
+              "command": "gh-mcp",
+              "env": {
+                "GITHUB_TOKEN": "${MCPSECRET_GITHUB}"
+              }
+            },
+            "name": "github"
+          }
+        ]
+      },
+      "search": true,
+      "shell": true,
+      "skills": true,
+      "subagents": false,
+      "web": true
+    },
+    "bin": "<FAKE_DIR>/copilot",
+    "control": {
+      "signal": "<signal>"
+    },
+    "extras": {
+      "claude": {
+        "extraSettings": {
+          "autoMemoryEnabled": false
+        },
+        "permissionMode": "acceptEdits",
+        "settingSources": [
+          "project"
+        ],
+        "toolLists": {
+          "allowed": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill"
+          ],
+          "offered": [
+            "Read",
+            "Write",
+            "Edit",
+            "MultiEdit",
+            "Bash",
+            "Grep",
+            "Glob",
+            "Skill",
+            "WebFetch",
+            "ToolSearch"
+          ]
+        }
+      }
+    },
+    "harness": "copilot",
+    "isolation": {
+      "cleanEnv": true,
+      "env": {
+        "MCPSECRET_GITHUB": "<SECRET>"
+      },
+      "runAs": "agent"
+    },
+    "model": {
+      "id": "copilot/gpt-5.5"
+    },
+    "observe": {
+      "onEvent": "<function>",
+      "redact": [
+        "<SECRET>"
+      ]
+    },
+    "task": {
+      "instructions": "<SYSTEM_PROMPT>",
+      "prompt": "<PROMPT>"
+    },
+    "test": {
+      "mock": false,
+      "mockWriteTargets": []
+    },
+    "workspace": {
+      "cwd": "<PROJECT_DIR>",
+      "writeDirs": [
+        "/abs",
+        "<PIPELINE_DIR>"
+      ]
+    }
+  }
+]
