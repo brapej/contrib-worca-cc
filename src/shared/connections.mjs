@@ -18,9 +18,10 @@ export const SIGNIN_LABELS = Object.freeze(Object.fromEntries(Object.entries(HAR
 
 const signinEngine = (m) => (m && MODEL_ENGINE_NAMES.includes(m.engine) ? m.engine : 'claude');
 
-/** The model APIs worca's gateway (the model bridge, src/core/bridge) serves a harness: what a harness must speak to
- *  reach a key or endpoint provider through it (the harness contract C4). */
-export const GATEWAY_FRONTS = Object.freeze(['anthropic-messages']);
+/** The model APIs worca's gateway (the model bridge, src/core/bridge) serves a harness (the harness contract C4, step 9).
+ *  A harness reaches a key or endpoint provider through the gateway on a front its facts' `endpoint.gateway` lists:
+ *  one checked by a live run with its CLI. */
+export const GATEWAY_FRONTS = Object.freeze(['anthropic-messages', 'openai-chat', 'openai-responses', 'gemini']);
 
 /** The harnesses that reach `upstream` themselves, without the gateway (their facts' `endpoint.direct`): an
  *  OpenAI-compatible endpoint of that API, no OpenRouter routing. */
@@ -62,9 +63,9 @@ export function harnessesOf(m) {
   const verified = (h, api) => HARNESS_FACTS[h].endpoint.verified.includes(api);
   // An Anthropic-style endpoint the entry routes to (its routing env): every harness verified on Anthropic Messages.
   if (c.kind === 'env') return ENGINE_NAMES.filter((h) => verified(h, 'anthropic-messages'));
-  // A key or endpoint provider: through the gateway, every harness verified on an API it serves; directly, every harness
+  // A key or endpoint provider: through the gateway, every harness checked live on a front it serves; directly, every harness
   // that reaches the provider's own API itself. The entry's own engine first: its preferred harness.
-  const via = ENGINE_NAMES.filter((h) => GATEWAY_FRONTS.some((api) => verified(h, api)));
+  const via = ENGINE_NAMES.filter((h) => GATEWAY_FRONTS.some((api) => (HARNESS_FACTS[h].endpoint.gateway || []).includes(api)));
   // A connection built before `direct` (a row's, a test's) says only whether Codex reaches it.
   const reach = c.direct ?? (c.codex ? directReach({ provider: c.provider, api: c.api }) : []);
   const direct = reach.filter((h) => !via.includes(h) && verified(h, c.api));

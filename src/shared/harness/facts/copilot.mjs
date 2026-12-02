@@ -47,6 +47,6 @@ export default Object.freeze({
   instructionGlobs: Object.freeze(['.github/instructions/**/*.instructions.md']),
   helperCalls: Object.freeze({ keepsCopy: true, deletesSession: false, files: false }),
   speaks: Object.freeze(['anthropic-messages', 'openai-chat', 'openai-responses']),
-  endpoint: Object.freeze({ verified: Object.freeze([]) }),
+  endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze([]) }),
   drivers: Object.freeze(['cli']),
 });

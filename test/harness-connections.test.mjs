@@ -28,8 +28,8 @@ test('every kind of entry runs on the same harnesses as before, in the same orde
   for (const m of ENTRIES) assert.deepEqual(harnessesOf(m), oldHarnessesOf(m), m.id);
 });
 
-test('the gateway serves Anthropic Messages; Codex alone reaches an OpenAI Responses endpoint itself', () => {
-  assert.deepEqual([...GATEWAY_FRONTS], ['anthropic-messages']);
+test('the gateway serves four fronts; only Claude Code is switched on for one; Codex reaches an OpenAI Responses endpoint itself', () => {
+  assert.deepEqual([...GATEWAY_FRONTS], ['anthropic-messages', 'openai-chat', 'openai-responses', 'gemini']);
   assert.deepEqual(directReach({ provider: 'openai', api: 'openai-responses' }), ['codex']);
   assert.deepEqual(directReach({ provider: 'openai', api: 'openai-chat' }), []);
   assert.equal(codexReaches({ provider: 'openai', api: 'openai-responses', openrouter: true }), false);

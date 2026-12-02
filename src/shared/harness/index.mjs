@@ -25,8 +25,9 @@
 //   session            {prefix, lostConversation, cumulativeCost, sessionSumUsage, subagentsVerified}
 //   instructionFiles, instructionGlobs   the project files it reads as instructions
 //   helperCalls        {keepsCopy, deletesSession, files}: a Requirements helper call on it
-//   speaks             the model APIs its CLI can be pointed at; endpoint.verified: those checked by a live run;
-//                      endpoint.direct: the provider APIs it reaches itself, without worca's gateway
+//   speaks             the model APIs its CLI can be pointed at; endpoint.verified: those its CLI was checked against at an
+//                      endpoint; endpoint.gateway: worca's gateway fronts checked by a live run with it (a reach is
+//                      switched on here); endpoint.direct: the provider APIs it reaches itself, without the gateway
 //   drivers            how worca drives it ('cli'; 'acp' where built)
 import claude from './facts/claude.mjs';
 import codex from './facts/codex.mjs';

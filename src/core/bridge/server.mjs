@@ -19,9 +19,16 @@ import { handleMessages } from './upstream.mjs';
 import { estimateInputTokens } from './translate/response.mjs';
 import { bridgeErrors, PAYLOAD_CEILING_BYTES } from './errors.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
+import { toAnthropicRequest, neutralReply } from './neutral.mjs';
+import { chatToNeutral, chatRenderer } from './fronts/openai-chat.mjs';
+import { responsesToNeutral, responsesRenderer } from './fronts/openai-responses.mjs';
+import { geminiToNeutral, geminiRenderer } from './fronts/gemini.mjs';
 
 let state = null;   // { server, port, secret, listening: Promise<number>, log }
 const ROUTE_RE = /^\/m\/([^/]+)(?:\/r\/([^/]+))?\/v1\/(messages|messages\/count_tokens|models)\/?$/;
+// The gateway's other fronts (the harness contract, step 9): the APIs other harness CLIs speak, served for the same
+// catalog entry and converted through the neutral form (bridge/neutral.mjs) to the core above.
+const FRONT_RE = /^\/m\/([^/]+)(?:\/r\/([^/]+))?\/(?:v1\/(chat\/completions|responses)|v1beta\/models\/[^/:]+:(generateContent|streamGenerateContent|countTokens))\/?$/;
 
 /** The bridge's per-process bearer secret (created on first use). */
 export function bridgeSecret() {
@@ -144,7 +151,9 @@ const BROKER_TOKEN_RE = /^wbt_[A-Za-z0-9_-]{43}$/;
 function authorized(req) {
   const h = req.headers;
   const bearer = typeof h.authorization === 'string' && /^bearer\s+/i.test(h.authorization) ? h.authorization.replace(/^bearer\s+/i, '').trim() : '';
-  const key = typeof h['x-api-key'] === 'string' ? h['x-api-key'].trim() : '';
+  const key = typeof h['x-api-key'] === 'string' ? h['x-api-key'].trim()
+    : typeof h['x-goog-api-key'] === 'string' ? h['x-goog-api-key'].trim()   // the Gemini front's
+      : (new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('key') || '').trim();
   if ((bearer && bearer === state.secret) || (key && key === state.secret)) return { brokerToken: null };
   const tok = bearer || key;
   if (brokerEnabled() && BROKER_TOKEN_RE.test(tok)) return { brokerToken: tok };
@@ -153,6 +162,8 @@ function authorized(req) {
 
 async function handle(req, res) {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
+  const front = FRONT_RE.exec(url.pathname);
+  if (front) return handleFront(req, res, url, front);
   const m = ROUTE_RE.exec(url.pathname);
   if (!m) { const e = bridgeErrors.notFound(); return sendJson(res, e.status, e.body); }
   const auth = authorized(req);
@@ -194,4 +205,53 @@ async function handle(req, res) {
   const headers = {};
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k.toLowerCase()] = v;
   await handleMessages({ entry, body, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken }, reply);
+}
+
+/**
+ * One request on a front other than Anthropic Messages (the harness contract, step 9): the body as the neutral form,
+ * then as the Anthropic body the core takes; the core's answer read back as neutral events and written in the front's
+ * own shape. Same auth, payload ceiling, catalog lookup and abort as the Messages route.
+ */
+async function handleFront(req, res, url, m) {
+  const auth = authorized(req);
+  if (!auth) { const e = bridgeErrors.unauthorized(); return sendJson(res, e.status, e.body); }
+  const catalogId = decodeURIComponent(m[1]);
+  const tag = m[2] ? decodeURIComponent(m[2]) : '';
+  const api = m[3] === 'chat/completions' ? 'chat' : m[3] === 'responses' ? 'responses' : 'gemini';
+  const action = m[4] || '';
+  const entry = findBridgedEntry(catalogId);
+  if (!entry) { const e = bridgeErrors.unknownModel(catalogId); return sendJson(res, e.status, e.body); }
+  if (req.method !== 'POST') { const e = bridgeErrors.notFound(); return sendJson(res, e.status, e.body); }
+  let body;
+  try { body = JSON.parse(await readBody(req, PAYLOAD_CEILING_BYTES + 1024)); } catch (err) {
+    const e = err && err.code === 'TOO_LARGE' ? bridgeErrors.tooLarge() : bridgeErrors.badJson();
+    return sendJson(res, e.status, e.body);
+  }
+  if (!body || typeof body !== 'object') { const e = bridgeErrors.badJson(); return sendJson(res, e.status, e.body); }
+  const neutral = api === 'chat' ? chatToNeutral(body) : api === 'responses' ? responsesToNeutral(body) : geminiToNeutral(body, entry.id);
+  if (api === 'gemini') neutral.stream = action === 'streamGenerateContent';
+  const anthropic = { ...toAnthropicRequest({ ...neutral, model: entry.id }) };
+  if (action === 'countTokens') return sendJson(res, 200, { totalTokens: estimateInputTokens(anthropic) });
+  // Gemini streams as server-sent events only with alt=sse; without it the answer is one JSON array.
+  const sse = neutral.stream && (api !== 'gemini' || url.searchParams.get('alt') === 'sse');
+  let headed = false;
+  const out = {
+    write: (text) => {
+      if (!headed) { headed = true; res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); }
+      if (!res.destroyed) res.write(text);
+    },
+    end: () => { if (!res.destroyed) res.end(); },
+    json: (code, obj) => sendJson(res, code, api === 'gemini' && neutral.stream && !sse && code < 400 ? [obj] : obj),
+  };
+  const model = entry.id;
+  const renderer = api === 'chat' ? chatRenderer({ stream: sse, model, out })
+    : api === 'responses' ? responsesRenderer({ stream: sse, model, out }) : geminiRenderer({ stream: sse, model, out });
+  const ctrl = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });
+  const headers = {};
+  for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k.toLowerCase()] = v;
+  // The core streams to the reader when the front streams; a one-body answer is read whole.
+  anthropic.stream = !!sse;
+  await handleMessages({ entry, body: anthropic, requestHeaders: headers, tag, signal: ctrl.signal, fetch: state.fetch, log: state.log, brokerToken: auth.brokerToken },
+    neutralReply(renderer));
 }

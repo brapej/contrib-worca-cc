@@ -44,6 +44,6 @@ export default Object.freeze({
   helperCalls: Object.freeze({ keepsCopy: false, deletesSession: true, files: false }),
   speaks: Object.freeze(['openai-responses']),
   // direct: the provider APIs its CLI reaches itself, without worca's gateway (engines/codex-endpoint.mjs).
-  endpoint: Object.freeze({ verified: Object.freeze(['openai-responses']), direct: Object.freeze(['openai-responses']) }),
+  endpoint: Object.freeze({ verified: Object.freeze(['openai-responses']), gateway: Object.freeze([]), direct: Object.freeze(['openai-responses']) }),
   drivers: Object.freeze(['cli']),
 });

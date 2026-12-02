@@ -46,6 +46,6 @@ export default Object.freeze({
   instructionGlobs: Object.freeze([]),
   helperCalls: Object.freeze({ keepsCopy: false, deletesSession: false, files: false }),
   speaks: Object.freeze(['openai-chat', 'anthropic-messages']),
-  endpoint: Object.freeze({ verified: Object.freeze([]) }),
+  endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze([]) }),
   drivers: Object.freeze(['cli']),
 });
