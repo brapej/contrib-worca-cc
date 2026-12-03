@@ -34,7 +34,7 @@
     "WORCA_HOST_PID": "<PID>",
     "WORCA_TEST_CONCURRENCY": "<N>",
     "WORCAMCP1_HOME": "<HOME>",
-    "WORCAMCP1_SSH_AUTH_SOCK": "/var/run/com.apple.launchd.DP6zUsvzL7/Listeners",
+    "WORCAMCP1_SSH_AUTH_SOCK": "/run/worca-snapshot/agent.sock",
     "WORCAMCP1_WORCA_ASK_THREAD": "ask_0123abcd",
     "XDG_CACHE_HOME": "<WORCA_HOME>/engines/goose/chat-home/.cache",
     "XDG_CONFIG_HOME": "<WORCA_HOME>/engines/goose/chat-home/.config",
