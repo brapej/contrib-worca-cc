@@ -13,6 +13,7 @@ import { fanOutDirective, taskHeader } from '../src/core/phases.mjs';
 import { OPENCODE_SIGNED_OUT_HINT, OPENCODE_INVESTIGATOR_AGENT } from '../src/core/engines/opencode.mjs';
 import { fakeOpencode } from './helpers/fake-opencode.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
@@ -42,7 +43,7 @@ test('night decider: Claude, no opencode bin, never the OpenCode run\'s model', 
   await addGlobalModel({ id: 'anthropic/oc-m', engine: 'opencode' });
   const seen = [];
   const o = createOrchestrator({ projectDir: '/tmp/opencode-helpers', claude: { mock: false, engine: 'opencode', bin: FAKE_BIN, model: 'anthropic/oc-m' },
-    nightRunClaude: async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; } });
+    nightRunStep: asLegacyRunner(async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; }) });
   Object.assign(o, { state: { subAgents: [], steps: [] }, _upsertSubAgent: () => {}, _subAgentTransition: () => {},
     _recordCost: () => {}, _nightPlanPaths: async () => [], _runningStepKeys: () => [] });
   await o._nightAnalyze([{ id: 'q1', question: '?', options: ['a', 'b'] }], { kind: 'clarify' });

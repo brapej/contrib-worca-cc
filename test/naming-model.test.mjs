@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { estimateNamingUsd, resolveNamingModel } from '../src/core/naming.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const CLAUDE = { kind: 'signin', engine: 'claude' };
 const row = (id, extra = {}) => ({ id, label: id, efforts: ['low', 'medium', 'high'], engine: 'claude', connection: CLAUDE, harnesses: ['claude'], ...extra });
@@ -38,7 +39,7 @@ test('a refusal answers fallback without spawning', async () => {
   const calls = [];
   const refusal = { code: 'model-role-unset', role: 'quick', message: 'Set the Quick jobs role in Models › Jobs.' };
   const r = await suggestNames({ prompt: 'Add a README badge' }, { settings: () => ({ types: ['feat'], suggestTitle: true, suggestBranch: true, pattern: '{type}/{slug}' }),
-    pickModel: async () => ({ model: null, refusal }), run: async (o) => { calls.push(o); return { text: '{}' }; } });
+    pickModel: async () => ({ model: null, refusal }), run: asLegacyRunner(async (o) => { calls.push(o); return { text: '{}' }; }) });
   assert.deepEqual([r.source, r.error], ['fallback', refusal.message]);
   assert.equal(calls.length, 0);
 });
@@ -52,10 +53,10 @@ test('"Let Claude Code decide": run naming and group naming run with no model fl
   assert.equal(namingRuns(resolveNamingModel({ model: 'gone', source: 'slot' }, [])), false, 'a stale stored id never runs');
   const calls = [];
   const named = await suggestNames({ prompt: 'Add a README badge' }, { settings: () => ({ types: ['feat'], suggestTitle: true, suggestBranch: true, pattern: '{type}/{slug}' }),
-    pickModel: async () => cli, run: async (o) => { calls.push(o); return { text: '{"title":"Add a README badge","type":"feat","slug":"readme-badge"}' }; } });
+    pickModel: async () => cli, run: asLegacyRunner(async (o) => { calls.push(o); return { text: '{"title":"Add a README badge","type":"feat","slug":"readme-badge"}' }; }) });
   assert.equal(named.source, 'model', JSON.stringify(named));
   const group = await suggestGroupName({ chats: [{ title: 'Docs', firstMessage: 'Fix the README' }] },
-    { pickModel: async () => cli, run: async (o) => { calls.push(o); return { text: '{"name":"Docs work"}' }; } });
+    { pickModel: async () => cli, run: asLegacyRunner(async (o) => { calls.push(o); return { text: '{"name":"Docs work"}' }; }) });
   assert.deepEqual([group.source, group.name], ['model', 'Docs work']);
   assert.deepEqual(calls.map((o) => [o.model, o.effort]), [[undefined, 'high'], [undefined, 'high']], 'no --model; the slot effort');
 });

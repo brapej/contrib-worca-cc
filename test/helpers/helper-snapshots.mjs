@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import { useTempHome } from './temp-home.mjs';
 import { seedPipeline } from './db-seed.mjs';
 import { persistResults, persistDiffPatch } from '../../src/core/results.mjs';
-import { runClaude } from '../../src/core/claude-runner.mjs';
 import { runStep } from '../../src/core/harness/run-step.mjs';
 import { withRequest } from '../../src/core/harness/request.mjs';
 import { generateTitle } from '../../src/core/title.mjs';
@@ -54,9 +53,7 @@ export function defineHelperSnapshots(harnesses, { after, afterEach }, { jobs = 
   const workDir = tmp('worca-hsnap-help-work-');
   const cleanEnv = snapshotEnv(afterEach);
 
-  /** A runner that hands the fake CLI's path on, as a caller's own `bin` would: the step runner for a job that builds its
-   *  request, runClaude for one that still hands it the older options. */
-  const withBin = (bin) => (o) => runClaude({ ...o, bin });
+  /** A step runner that hands the fake CLI's path on, as a caller's own `bin` would. */
   const stepWithBin = (bin) => (r) => runStep(withRequest(r, { bin }));
   const pickOf = (model) => async () => ({ model, effort: null, refusal: null });
 
@@ -78,9 +75,9 @@ export function defineHelperSnapshots(harnesses, { after, afterEach }, { jobs = 
     overview: async ({ harness, bin, model }) => { const r = await seededRun(harness); return { result: await generateOverview(r.key, r.id, { force: true, runStepImpl: stepWithBin(bin), pickModel: pickOf(model) }), subs: [[r.dir, '<RUN_DIR>']] }; },
     'pr-description': async ({ harness, bin, model }) => { const r = await seededRun(harness); return { result: await generatePrDescription(r.key, r.id, { baseBranch: 'main', runStepImpl: stepWithBin(bin), pickModel: pickOf(model) }), subs: [[r.dir, '<RUN_DIR>']] }; },
     triage: ({ harness, bin, model }) => triagePrComment({ body: 'Please rename foo to bar.', author: 'octo', engine: harness, cwd: workDir, runStepImpl: stepWithBin(bin), pickModel: pickOf(model) }),
-    classifier: ({ harness, bin, model }) => classifyTask({ taskText: 'Add a README badge', models: [], engine: harness === 'claude' ? undefined : harness, model, cwd: workDir, bin, maxAttempts: 1 }, { run: withBin(bin) }),
+    classifier: ({ harness, bin, model }) => classifyTask({ taskText: 'Add a README badge', models: [], engine: harness === 'claude' ? undefined : harness, model, cwd: workDir, bin, maxAttempts: 1 }, { run: stepWithBin(bin) }),
     'night-review': ({ harness, bin, model }) => runNightAnalysis({
-      questions: [{ id: 'q1', text: 'Which?', options: ['a', 'b'], recommended: 'a' }], cwd: workDir, task: 'T', planPaths: [], memory: '', criteria: '', model, engine: harness, run: withBin(bin), bin }),
+      questions: [{ id: 'q1', text: 'Which?', options: ['a', 'b'], recommended: 'a' }], cwd: workDir, task: 'T', planPaths: [], memory: '', criteria: '', model, engine: harness, run: stepWithBin(bin), bin }),
     pinpoint: ({ bin, model }) => runPinpoint({ action: 'explain', text: 'const x = 1;', path: 'a.js', question: 'why?' }, { cwd: join(workDir, 'pin'), model, run: stepWithBin(bin) }),
     'model-test': ({ harness, bin, model }) => testModel(model, { engine: harness, run: stepWithBin(bin), bin }),
     'agent-gen': async ({ bin, model }) => {

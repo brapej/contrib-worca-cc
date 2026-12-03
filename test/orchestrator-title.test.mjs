@@ -17,6 +17,7 @@ import { checkRows } from './helpers/rows.mjs';
 import { stopAt, afterStarts } from './helpers/engines.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 import { checkoutNameIn } from '../src/core/worktree.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -192,7 +193,7 @@ test('a slice run keeps its title: no title generation, not provisional', async 
   const orch = createOrchestrator({
     projectDir, prompt: 'slice brief', title: 'Tags · 2/2: Run tags', auto: true, claude: { mock: true },
     shape: { perspectives: ['product'], slices: 'off', slice: { feature: 'feat_x', index: 2, total: 2, outline: SLICE_OUTLINE } },
-    titleRunClaude: async () => { throw new Error('generateTitle must not run for a slice'); },
+    titleRunStep: asLegacyRunner(async () => { throw new Error('generateTitle must not run for a slice'); }),
   });
   orch.pipeline = { id: 'p-slice', promptText: 'slice brief' };
   orch.state.titleProvisional = true;
@@ -208,7 +209,7 @@ test('a "[mock]" title result never replaces the started title (D35)', async () 
   const projectDir = await makeTmpDir();
   const orch = createOrchestrator({
     projectDir, prompt: 'plan this in slices', title: 'Chart definitions', claude: { mock: true },
-    titleRunClaude: async () => ({ text: '[mock] planner-plan: no MOCK_OUT given' }),
+    titleRunStep: asLegacyRunner(async () => ({ text: '[mock] planner-plan: no MOCK_OUT given' })),
   });
   const seen = [];
   orch.on('title', (p) => seen.push(p));
@@ -227,7 +228,7 @@ test('slice 1 started without shape.slice but resumed with runShape.slice index 
   const orch = createOrchestrator({
     projectDir, prompt: 'shape brief', auto: true, claude: { mock: true },
     shape: { perspectives: ['product'], slices: 'on' },
-    titleRunClaude: async () => { calls++; return { text: 'Tags' }; },
+    titleRunStep: asLegacyRunner(async () => { calls++; return { text: 'Tags' }; }),
   });
   orch.runShape = { ...orch.runShape, slice: { feature: 'feat_x', index: 1, total: 2, outline: SLICE_OUTLINE } };
   orch.pipeline = { id: 'p-slice1', promptText: 'shape brief' };
@@ -245,7 +246,7 @@ test('the run-title call is booked (row, aux title, total) whether it settles be
       const projectDir = await makeTmpDir();
       const titleRunClaude = async (o) => { titleResult(o); return { text: 'Add a settings page' }; };
       const orch = createOrchestrator({ projectDir, prompt: 'Add a settings page with dark mode', auto: true,
-        claude: { mock: true, bin: '/nonexistent/claude-must-not-spawn' }, titleRunClaude });
+        claude: { mock: true, bin: '/nonexistent/claude-must-not-spawn' }, titleRunStep: asLegacyRunner(titleRunClaude) });
       const res = await orch.run();
       await orch._titlePromise;
       assert.equal(res.status, 'done', JSON.stringify(res));
@@ -266,7 +267,7 @@ test('the run-title call is booked (row, aux title, total) whether it settles be
       const released = new Promise((r) => { release = r; });
       const titleRunClaude = async (o) => { await released; titleResult(o); return { text: 'Add a settings page' }; };
       const orch = createOrchestrator({ projectDir, prompt: 'Add a settings page with dark mode', auto: true,
-        claude: { mock: true, bin: '/nonexistent/claude-must-not-spawn' }, titleRunClaude });
+        claude: { mock: true, bin: '/nonexistent/claude-must-not-spawn' }, titleRunStep: asLegacyRunner(titleRunClaude) });
       orch._recordRunMetrics = async () => {};   // its 5 s title grace would otherwise wait for the held title
       const res = await orch.run();
       assert.equal(res.status, 'done');
@@ -317,7 +318,7 @@ async function pausedRunWithHeldTitle({ pauseAt = [1], titleGapMs = 0, beforeRun
     verifier: async () => ({ status: 'ok', issues: [], review: { issues: [] }, summary: '' }),
   });
   const claude = { mock: true, bin: '/nonexistent/claude-must-not-spawn' };
-  const orch1 = createOrchestrator({ projectDir, prompt: 'Add a settings page with dark mode', auto: true, claude, runners: mkRunners(), titleRunClaude });
+  const orch1 = createOrchestrator({ projectDir, prompt: 'Add a settings page with dark mode', auto: true, claude, runners: mkRunners(), titleRunStep: asLegacyRunner(titleRunClaude) });
   orchRef = orch1;
   if (beforeRun) beforeRun(orch1);
   assert.equal((await orch1.run()).status, 'paused');

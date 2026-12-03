@@ -2,7 +2,11 @@
 // The nightDecider: ONE headless, read-only call on the run's engine that scores each option of
 // an ask on weighted criteria. Inline prompt (like the Auto classifier), NOT a registered agent,
 // so it never appears in the workflow/step catalogs.
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { isNormalized } from '../engines/events.mjs';
 import { resolveModelEnv, resolveModelCost } from '../config.mjs';
@@ -126,7 +130,7 @@ const zeroTurnUsage = () => ({ input_tokens: 0, output_tokens: 0, cache_read_inp
  * @returns {Promise<{byId:Record<string,object>, costUsd:number, priced:boolean, usage:object, turnUsage:object, turnModel:string|null, peakContextTokens:number}>}
  */
 export async function runNightAnalysis({ questions, cwd, task, planPaths, memory, criteria, context, model = null, effort = 'medium',
-  engine = 'claude', run = runClaude, bin, mock = false, envScrub, envAllowlist, signal, bridgeTag = null } = {}) {
+  engine = 'claude', run = runStep, bin, mock = false, envScrub, envAllowlist, signal, bridgeTag = null } = {}) {
   if (mockEnabled({ mock })) {
     // Offline mock (claude.mock / WORCA_MOCK, like the Auto classifier): deterministic, $0 — recommended else first, confident enough to pass 60.
     const byId = {};
@@ -191,25 +195,37 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
   const systemPrompt = nightDeciderSystemPrompt(engine, cwd);
   const prompt = buildAnalysisPrompt({ questions, task, planPaths, memory, criteria: criteria || {}, context });
   try {
-    const res = await run({
-      cwd, systemPrompt, prompt,
+    // The prompt carries agent-written question text, so the spawn is sandboxed like Ask Worca's:
+    // no MCP servers, user hooks/plugins or slash commands, no edit mode, secret paths denied.
+    const tools = [...TOOLS];
+    const mcpPath = ownFiles ? undefined : (mcpConfigPath || undefined);
+    const deny = rulesFromClaude({ deny: [...NIGHT_DENY_RULES] });
+    const res = await run(makeRequest({
+      harness: ownFiles ? undefined : engine,
+      bin,
+      task: { instructions: systemPrompt, prompt },
+      workspace: { cwd },
+      access: accessFromLegacy({ sandbox: ownFiles ? undefined : 'read-only', allowedTools: tools, tools, mcpConfigPath: mcpPath, strictMcpConfig: true,
+        mcpServers: mcpServersOf(mcpPath) }),
+      rules: deny.rules,
       // `model` / `effort` = the RESOLVED decider pair (night/decider-model.mjs): env and cost follow it.
       // `bridgeTag` names this call to worca's model bridge, so a bridged model's upstream-reported cost
       // can be read back below (the CLI prices an id it does not know at $0). No-op for other models.
-      model, modelEnv: routed ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined, effort,
-      ...(ownFiles ? {} : { engine, sandbox: 'read-only', mcpConfigPath }),
-      // The prompt carries agent-written question text, so the spawn is sandboxed like Ask Worca's:
-      // no MCP servers, user hooks/plugins or slash commands, no edit mode, secret paths denied.
-      permissionMode: 'dontAsk', strictMcpConfig: true, settingSources: ['project'], disableSlashCommands: true,
-      permissionRules: { deny: [...NIGHT_DENY_RULES] },
-      allowedTools: [...TOOLS], tools: [...TOOLS], maxTurns: MAX_TURNS,
-      signal: ctrl.signal, bin, envScrub, envAllowlist, spawnKind: 'aux',
-      onEvent: (e) => {
-        // Any stream frame (a Claude stream-json line, or an engine's normalized event): the CLI started.
-        if ((e?.raw && typeof e.raw === 'object') || (isNormalized(e) && e.type !== 'stderr' && e.type !== 'log')) sawFrame = true;
-        onFrame(e);
+      model: { id: model, effort, env: routed ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined },
+      limits: { turns: MAX_TURNS },
+      isolation: { cleanEnv: envScrub, envAllow: envAllowlist },
+      observe: {
+        onEvent: (e) => {
+          // Any stream frame (a Claude stream-json line, or an engine's normalized event): the CLI started.
+          if ((e?.raw && typeof e.raw === 'object') || (isNormalized(e) && e.type !== 'stderr' && e.type !== 'log')) sawFrame = true;
+          onFrame(e);
+        },
       },
-    });
+      control: { signal: ctrl.signal },
+      billing: { kind: 'aux' },
+      extras: { claude: { permissionMode: 'dontAsk', toolLists: { allowed: tools, offered: [...tools] }, settingSources: ['project'], disableSlashCommands: true,
+        ...(deny.claude !== undefined ? { permissionRules: deny.claude } : {}) } },
+    }));
     // 6.3: the prompt and the raw reply ride the result, so the decision can be audited afterwards.
     return { byId: normalizeAnalysis(safeParseJson(String(res?.text || ''))), costUsd, priced, usage, turnUsage: turnUsage(), turnModel, peakContextTokens,
       systemPrompt, prompt, rawReply: String(res?.text || '') };

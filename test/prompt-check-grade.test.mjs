@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(test.after);
 const { worcaHome } = await import('../src/core/projects.mjs');
-const { runClaude } = await import('../src/core/claude-runner.mjs');
+const { runStep } = await import('../src/core/harness/run-step.mjs');
 const { GUIDE_CHECK_LABELS, GUIDE_DEFAULT_QUESTIONS } = await import('../src/shared/prompt-check/assessment.mjs');
 const {
   GUIDE_CHECK_TIMEOUT_MS, GUIDE_CHECK_MAX_INFLIGHT, GUIDE_RATE_PER_MIN, GUIDE_CALL_OPTS, PROMPT_DELIMITERS, quotePromptText,
@@ -26,7 +27,7 @@ function withRunner(t, run, extra = {}) {
   _setGuideCheckForTest({ run, ...extra });
   t.after(() => _setGuideCheckForTest(null));
 }
-const replying = (calls, text = JSON.stringify(REPLY)) => async (o) => { calls.push(o); return { text }; };
+const replying = (calls, text = JSON.stringify(REPLY)) => asLegacyRunner(async (o) => { calls.push(o); return { text }; });
 /** A call that ends only when its signal aborts (with a late safety reply, so a broken abort fails and never hangs). */
 const hanging = (o) => new Promise((resolve, reject) => {
   const safety = setTimeout(() => resolve({ text: '{}' }), 3000);
@@ -53,10 +54,10 @@ test('the limits: 20 s per check, at most 4 in flight, and the frozen lockdown s
 
 test('R-sec-2: the runner gets the given model and effort, the whole lockdown set and an empty folder that is removed', async (t) => {
   const seen = [];
-  withRunner(t, async (o) => {
+  withRunner(t, asLegacyRunner(async (o) => {
     seen.push({ ...o, cwdExists: existsSync(o.cwd), files: existsSync(o.cwd) ? readdirSync(o.cwd) : null });
     return { text: JSON.stringify(REPLY) };
-  });
+  }));
   const r = await checkPrompt({ text: TEXT, register: 'plain' }, { model: MODEL, effort: 'high' });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(seen.length, 1);
@@ -94,10 +95,10 @@ test('checkPrompt resolves the normalized result: labels of the register, covere
 
 test('checkPrompt hands each priced result to onCost with the model it ran on', async (t) => {
   const costs = [];
-  withRunner(t, async (o) => {
+  withRunner(t, asLegacyRunner(async (o) => {
     o.onEvent({ type: 'result', costUsd: 0.001, usage: { input_tokens: 10, output_tokens: 5 } });
     return { text: JSON.stringify(REPLY) };
-  });
+  }));
   await checkPrompt({ text: TEXT, register: 'plain' }, { model: MODEL, onCost: (c) => costs.push(c) });
   assert.equal(costs.length, 1);
   assert.equal(costs[0].model, MODEL);
@@ -107,9 +108,9 @@ test('checkPrompt hands each priced result to onCost with the model it ran on', 
 test('R-arch-2: checkPrompt never throws: "model call failed" and "unreadable reply", with the folder removed', async (t) => {
   const folders = [];
   for (const [reason, run] of [
-    ['model call failed', async (o) => { folders.push(o.cwd); throw new Error('boom'); }],
-    ['unreadable reply', async (o) => { folders.push(o.cwd); return { text: 'sure!' }; }],
-    ['unreadable reply', async (o) => { folders.push(o.cwd); return { text: '{not json}' }; }],
+    ['model call failed', asLegacyRunner(async (o) => { folders.push(o.cwd); throw new Error('boom'); })],
+    ['unreadable reply', asLegacyRunner(async (o) => { folders.push(o.cwd); return { text: 'sure!' }; })],
+    ['unreadable reply', asLegacyRunner(async (o) => { folders.push(o.cwd); return { text: '{not json}' }; })],
   ]) {
     withRunner(t, run);
     assert.deepEqual(await checkPrompt({ text: TEXT, register: 'plain' }, { model: MODEL }), { ok: false, reason });
@@ -194,12 +195,12 @@ test('mockCheck: deterministic, covered where the label words appear, sized by t
   assert.equal(mockCheck('zz '.repeat(200), 'plain').size, 'large');
 });
 
-test('guideRunner: runClaude by default, a mock that spawns nothing under WORCA_MOCK, and the test override over both', async (t) => {
+test('guideRunner: runStep by default, a mock that spawns nothing under WORCA_MOCK, and the test override over both', async (t) => {
   _setGuideCheckForTest(null);
   t.after(() => _setGuideCheckForTest(null));
-  await withMockEnv(undefined, () => assert.equal(guideRunner(), runClaude));
+  await withMockEnv(undefined, () => assert.equal(guideRunner(), runStep));
   await withMockEnv('1', async () => {
-    assert.notEqual(guideRunner(), runClaude);
+    assert.notEqual(guideRunner(), runStep);
     const r = await checkPrompt({ text: 'Who is it for: the team', register: 'plain' }, { model: MODEL });
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.result.checks[0].covered, true, 'the mock read the quoted text');
@@ -216,7 +217,7 @@ test('guideRunner(mock) takes the given mock under WORCA_MOCK only, and the test
   _setGuideCheckForTest(null);
   t.after(() => _setGuideCheckForTest(null));
   const mine = async () => ({ text: '{}' });
-  await withMockEnv(undefined, () => assert.equal(guideRunner(mine), runClaude));
+  await withMockEnv(undefined, () => assert.equal(guideRunner(mine), runStep));
   await withMockEnv('1', () => {
     assert.equal(guideRunner(mine), mine);
     const run = replying([]);
@@ -229,7 +230,7 @@ test('R-arch-10: runGuideCall resolves the raw reply of the locked-down call, or
   const { runGuideCall } = await import('../src/core/prompt-check/grade.mjs');
   const parts = { systemPrompt: 'system', prompt: 'ask' };
   const seen = [];
-  withRunner(t, async (o) => { seen.push({ ...o, cwdExists: existsSync(o.cwd) }); return { text: 'raw words' }; });
+  withRunner(t, asLegacyRunner(async (o) => { seen.push({ ...o, cwdExists: existsSync(o.cwd) }); return { text: 'raw words' }; }));
   assert.deepEqual(await runGuideCall(parts, { model: MODEL }), { ok: true, reply: 'raw words' });
   assert.equal(seen[0].prompt, 'ask');
   assert.equal(seen[0].systemPrompt, 'system');
@@ -302,7 +303,7 @@ test('the rate: 30 calls a minute per person, counted apart per person, refilled
 test('R-arch-8: runGuideCall takes `run` for one call and `forceMock` for `mock` without WORCA_MOCK; a test runner still wins over the mock', async (t) => {
   await withMockEnv(undefined, async () => {
     const mock = async () => ({ text: 'from the mock' });
-    assert.equal(guideRunner(mock), runClaude, 'without forceMock, as before');
+    assert.equal(guideRunner(mock), runStep, 'without forceMock, as before');
     assert.equal(guideRunner(mock, { forceMock: true }), mock);
     const asked = { systemPrompt: 's', prompt: 'p' };
     assert.deepEqual(await runGuideCall(asked, { model: MODEL, mock, forceMock: true }), { ok: true, reply: 'from the mock' });

@@ -5,7 +5,10 @@
 // (name / description / tools / model, never the body; Task 10) — and from the
 // catalog, so plugin agents and custom models are covered automatically. Mock
 // mode answers from recipes.mjs without spawning.
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelCostConfig, estimateCost } from '../config.mjs';
 import { modelFacts, factsBrief, contextText, MODEL_PICK_POLICY } from '../model-tiers.mjs';
@@ -305,7 +308,7 @@ export async function classifyTask(input, deps = {}) {
   // (engines/codex-files-mcp.mjs), behind the same secret-path denies.
   const repoLook = !!lookAsked;
   const timeout = Number.isFinite(timeoutMs) ? timeoutMs : (repoLook ? REPO_LOOK_TIMEOUT_MS : CLASSIFIER_TIMEOUT_MS);
-  const run = deps.run || runClaude;
+  const run = deps.run || runStep;
   const usage = { input_tokens: 0, output_tokens: 0 };
   // The vocabulary is pure and offline, and BOTH arms stamp its size into the signals (A9).
   const agents = agentVocabulary(registry, { domain });
@@ -342,20 +345,28 @@ export async function classifyTask(input, deps = {}) {
     const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeout);
     let text = '';
     try {
-      const res = await run({
-        cwd, systemPrompt, prompt, model, modelEnv: routed ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined,
-        // A locked-down chat's classifier (ask/workflow-deps.mjs) runs on that chat's engine through the chat's own
-        // lockdown with no MCP server (askLockdown): text only, no read-only helper mode needed.
-        ...(ownFiles ? {} : { engine, sandbox: 'read-only', ...(askLockdown ? { askLockdown: true } : {}), ...(mcpConfigPath ? { mcpConfigPath } : {}) }),
-        effort: effort || 'medium', permissionMode: 'acceptEdits',
-        // Text-only: no built-in tools at all. Repo look: the three read-only tools, hard-capped
-        // by --max-turns (the prompt budget is smaller, so a normal reply lands first).
-        allowedTools: repoLook ? [...REPO_LOOK_TOOLS] : [], tools: repoLook ? [...REPO_LOOK_TOOLS] : [],
-        ...(repoLook ? { maxTurns: REPO_LOOK_MAX_TURNS } : {}),
+      // Text-only: no built-in tools at all. Repo look: the three read-only tools, hard-capped
+      // by --max-turns (the prompt budget is smaller, so a normal reply lands first).
+      const tools = repoLook ? [...REPO_LOOK_TOOLS] : [];
+      // A locked-down chat's classifier (ask/workflow-deps.mjs) runs on that chat's engine through the chat's own
+      // lockdown with no MCP server (askLockdown): text only, no read-only helper mode needed.
+      const locked = !ownFiles && !!askLockdown;
+      const mcpPath = ownFiles ? undefined : (mcpConfigPath || undefined);
+      const res = await run(makeRequest({
+        harness: ownFiles ? undefined : engine,
+        bin,
+        task: { instructions: systemPrompt, prompt },
         // Legacy-mode workspace: the non-primary worktrees (on another engine they are file-tool roots above, never writable dirs).
-        ...(repoLook && ownFiles && addDirs.length ? { addDirs: [...addDirs] } : {}),
-        signal: ctrl.signal, bin, mock, envScrub: askLockdown && !ownFiles ? true : envScrub, envAllowlist,
-        onEvent: normalizingOnEvent((e) => {
+        workspace: { cwd, dirs: repoLook && ownFiles && addDirs.length ? [...addDirs] : undefined },
+        access: accessFromLegacy({ askLockdown: locked ? true : undefined, sandbox: ownFiles ? undefined : 'read-only', allowedTools: tools, tools,
+          mcpConfigPath: mcpPath, mcpServers: mcpServersOf(mcpPath) }),
+        model: { id: model, effort: effort || 'medium', env: routed ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined },
+        limits: { turns: repoLook ? REPO_LOOK_MAX_TURNS : undefined },
+        isolation: { cleanEnv: locked ? true : envScrub, envAllow: envAllowlist },
+        control: { signal: ctrl.signal },
+        extras: { claude: { permissionMode: 'acceptEdits', toolLists: { allowed: tools, offered: [...tools] } } },
+        test: { mock },
+        observe: { onEvent: normalizingOnEvent((e) => {
           // ONLY the terminal `result` event is booked: its `usage` is the whole call
           // (per-message usage arrives separately), and it carries the cost — so cost
           // and tokens come from the same event.
@@ -375,8 +386,8 @@ export async function classifyTask(input, deps = {}) {
           if (up) forgetBridgeTag(bridgeTag);
           const c = up ? up.costUsd : resolveModelCost(model, Number(e.costUsd), u);
           if (Number.isFinite(c)) costUsd += c;
-        }),
-      });
+        }) },
+      }));
       text = res?.text || '';
     } catch (err) {
       // A bridged attempt cut before its `result` (a timeout, a pause, a stop, a crash) was still billed

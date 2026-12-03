@@ -18,6 +18,7 @@ import { INTENT_LEADS, shapeRoleLine } from '../src/shared/intent-leads.mjs';
 // A namespace read, so a missing _setStoryReadForTest fails only its own tests.
 import * as STORY_READ from '../src/core/shape/story-read.mjs';
 import * as STORY from '../src/shared/shape/story.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const home = useSandboxHome(after);
@@ -68,7 +69,7 @@ const REPLY = {
 };
 function stub(extra = {}) {
   const calls = [];
-  _setGuideCheckForTest({ pickModel, ...extra, run: async (o) => { calls.push(o); return { text: JSON.stringify(REPLY) }; } });
+  _setGuideCheckForTest({ pickModel, ...extra, run: asLegacyRunner(async (o) => { calls.push(o); return { text: JSON.stringify(REPLY) }; }) });
   return calls;
 }
 
@@ -287,10 +288,10 @@ function heldStub() {
     calls: [], released: false,
     release: () => { held.released = true; for (const open of gates.splice(0)) open(); },
   };
-  _setGuideCheckForTest({ pickModel, run: (o) => new Promise((resolve) => {
+  _setGuideCheckForTest({ pickModel, run: asLegacyRunner((o) => new Promise((resolve) => {
     held.calls.push(o);
     gates.push(() => resolve({ text: JSON.stringify(REPLY) }));
-  }) });
+  })) });
   return held;
 }
 async function until(pred, what, ms = 30000) {

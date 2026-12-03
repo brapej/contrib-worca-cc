@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCommandSummariser, summariseCommandCard, commandSummariesWanted, redactCommand, buildSummaryPrompt, parseSummary } from '../src/core/ask/command-summary.mjs';
 import { resolveNamingModel } from '../src/core/naming.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const TOKEN = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';   // ghp_ + 36 characters
 const HAIKU = async () => ({ model: 'claude-haiku-5-5', effort: 'low' });
 const CLI_DECIDES_PICK = async () => resolveNamingModel({ model: null, effort: undefined, source: 'cli-decides', stale: null, refusal: null }, []);
 const spy = (text = 'Listing the files') => {
   const calls = [];
-  return { calls, run: async (o) => { calls.push(o); return { text }; } };
+  return { calls, run: asLegacyRunner(async (o) => { calls.push(o); return { text }; }) };
 };
 
 test('the prompt holds the redacted command and nothing else: never the output', async () => {

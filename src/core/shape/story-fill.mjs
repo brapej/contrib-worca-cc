@@ -107,11 +107,11 @@ function quotedText(prompt) {
 
 /** The runner of a mock fill: answers the mock proposals of the asked ids in the prompt's register, and the size of the
  *  message and the kept parts together by words. */
-export const storyFillMock = async (o) => {
-  const { ids, register } = mockInput(o?.prompt);
+export const storyFillMock = async (request) => {
+  const { ids, register } = mockInput(request?.task?.prompt);
   return { text: JSON.stringify({
     proposals: Object.fromEntries(ids.map((id) => [id, MOCK_PROPOSALS[register][id]])),
-    size: mockCheck(quotedText(o?.prompt), register).size,
+    size: mockCheck(quotedText(request?.task?.prompt), register).size,
   }) };
 };
 

@@ -16,6 +16,7 @@ import { INTENT_LEADS, shapeRoleLine } from '../src/shared/intent-leads.mjs';
 import { storyHead } from '../src/shared/shape/story.mjs';
 // A namespace read: the stamp is a new export of the same module.
 import * as STORY from '../src/shared/shape/story.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 useSandboxHome(after);
@@ -70,11 +71,11 @@ const FILL_ONE = { proposals: { who: 'Reviewers who have an open review' } };
  *  resolves. */
 function stub(fill = FILL_ONE, extra = {}) {
   const state = { calls: [], fill, hold: null };
-  _setGuideCheckForTest({ pickModel, ...extra, run: async (o) => {
+  _setGuideCheckForTest({ pickModel, ...extra, run: asLegacyRunner(async (o) => {
     state.calls.push(o);
     if (state.calls.length > 1 && state.hold) await state.hold;
     return { text: JSON.stringify(state.calls.length === 1 ? REPLY : state.fill) };
-  } });
+  }) });
   return state;
 }
 

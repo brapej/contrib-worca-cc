@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { _resetForTests } from '../src/core/db.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 let home, srv, base, prev;
 
@@ -248,7 +249,7 @@ const REPLY = JSON.stringify({ checks: { who: { covered: true }, what: { covered
 /** Installs a recording stub in place of the model runner. */
 async function stubModel() {
   const calls = [];
-  (await grade())._setGuideCheckForTest({ run: async (o) => { calls.push(o); return { text: REPLY }; } });
+  (await grade())._setGuideCheckForTest({ run: asLegacyRunner(async (o) => { calls.push(o); return { text: REPLY }; }) });
   return calls;
 }
 

@@ -5,6 +5,7 @@
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const { getDb } = await import('../src/core/db.mjs');
@@ -46,7 +47,7 @@ const STORY = {
 
 let seq = 0;
 const key = () => `story-key-${++seq}`;
-const replying = (calls, reply = FIXTURE) => async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; };
+const replying = (calls, reply = FIXTURE) => asLegacyRunner(async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; });
 /** readStory on a fresh key with the fixture text and a model pick; `input` and `opts` override either. */
 async function read(input = {}, opts = {}) {
   const { readStory } = await mod();
@@ -57,11 +58,11 @@ function holding(replyFor = () => FIXTURE) {
   const calls = [];
   const gates = [];
   const waiters = [];
-  const run = (o) => new Promise((resolve) => {
+  const run = asLegacyRunner((o) => new Promise((resolve) => {
     calls.push(o);
     gates.push(() => resolve({ text: JSON.stringify(replyFor(o)) }));
     for (const w of waiters) if (calls.length >= w.n) w.resolve();
-  });
+  }));
   const entered = (n) => new Promise((resolve, reject) => {
     if (calls.length >= n) { resolve(); return; }
     const t = setTimeout(() => reject(new Error(`only ${calls.length} of ${n} calls entered`)), 3000);
@@ -325,7 +326,7 @@ test('the story mock answers a part as covered when its label is named, else wit
     assert.deepEqual(Object.keys(got.proposals).sort(), GUIDE_CHECK_IDS.filter((id) => id !== 'limits').sort(), register);
     assert.ok(Object.values(got.proposals).every((p) => p.length > 0));
     assert.ok(['small', 'medium', 'large'].includes(got.size));
-    const answered = await storyMockRun({ prompt: storyReadPrompt({ text, register }).prompt });
+    const answered = await storyMockRun({ task: { prompt: storyReadPrompt({ text, register }).prompt } });
     assert.deepEqual(JSON.parse(answered.text), JSON.parse(JSON.stringify(reply)),
       `${register}: the runner reads the text and register back from the prompt`);
   }
@@ -385,10 +386,10 @@ test('R-qa-4: after a reset of the seam the limit is 10 000 ms again', async () 
 test('R-arch-8: a priced read writes one utility cost row of kind guide', async () => {
   const rows = () => getDb().prepare("SELECT amount_usd, model FROM utility_cost_ledger WHERE kind = 'guide'").all();
   const before = rows().length;
-  await read({}, { run: async (o) => {
+  await read({}, { run: asLegacyRunner(async (o) => {
     o.onEvent({ type: 'result', costUsd: 0.001, usage: { input_tokens: 10, output_tokens: 5 } });
     return { text: JSON.stringify(FIXTURE) };
-  } });
+  }) });
   const now = rows();
   assert.equal(now.length, before + 1);
   assert.equal(now.at(-1).model, MODEL);

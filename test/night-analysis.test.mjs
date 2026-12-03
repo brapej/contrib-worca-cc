@@ -5,6 +5,7 @@ import { normalizeAnalysis, buildAnalysisPrompt, runNightAnalysis, readMemoryTex
 import { writeMemory, memoryRoot, projectScope, GLOBAL_SCOPE } from '../src/core/memory-store.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { resolveModelEnv } from '../src/core/config.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -33,11 +34,11 @@ test('prompt carries question, options, criteria weights, memory and task', () =
 
 test('runNightAnalysis parses the reply and reports cost', async () => {
   let seen = null;
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     seen = o;
     o.onEvent({ type: 'result', text: '', costUsd: 0.02, isError: false, usage: { input_tokens: 10, output_tokens: 5 } });
     return { text: '```json\n{"decisions":[{"id":"q1","choice":"Redis","confidence":70,"rationale":"r","reversible":true,"scores":{}}]}\n```' };
-  };
+  });
   const r = await runNightAnalysis({ questions: [{ id: 'q1', question: '?', options: ['Redis'] }], cwd: '/tmp', run, memory: '', task: 't' });
   assert.equal(r.byId.q1.choice, 'Redis');
   assert.ok(r.costUsd > 0);
@@ -61,7 +62,7 @@ test('mock mode answers offline: recommended else first, confident', async () =>
 
 test('runNightAnalysis runs the model and effort it is given (medium when none), with that model\'s env', async () => {
   const seen = [];
-  const run = async (o) => { seen.push(o); return { text: '{"decisions":[]}' }; };
+  const run = asLegacyRunner(async (o) => { seen.push(o); return { text: '{"decisions":[]}' }; });
   const qs = [{ id: 'q1', question: '?', options: ['a'] }];
   await runNightAnalysis({ questions: qs, cwd: '/tmp', run, memory: '', task: 't', model: 'claude-haiku-4-5', effort: 'high' });
   await runNightAnalysis({ questions: qs, cwd: '/tmp', run, memory: '', task: 't' });
@@ -69,7 +70,7 @@ test('runNightAnalysis runs the model and effort it is given (medium when none),
   assert.deepEqual(seen[0].modelEnv, resolveModelEnv('claude-haiku-4-5'));
   assert.equal(seen[1].modelEnv, undefined, 'no model, no routing env');
   let called = false;
-  const r = await runNightAnalysis({ mock: true, model: 'claude-haiku-4-5', effort: 'max', run: async () => { called = true; return { text: '' }; }, questions: [{ id: 'a', options: ['x'] }] });
+  const r = await runNightAnalysis({ mock: true, model: 'claude-haiku-4-5', effort: 'max', run: asLegacyRunner(async () => { called = true; return { text: '' }; }), questions: [{ id: 'a', options: ['x'] }] });
   assert.equal(called, false, 'the mock branch still returns before any spawn');
   assert.deepEqual([r.byId.a.choice, r.costUsd], ['x', 0]);
 });
@@ -95,7 +96,7 @@ test('memory: project rules come before global ones, so a cut drops global rules
 });
 
 test('runNightAnalysis reports the fullest its own context got (sub-agent turns do not count)', async () => {
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     const turn = (usage, parent = null) => o.onEvent({ type: 'usage', messageId: null, parentId: parent, usage, phase: 'message' });
     turn({ input_tokens: 1000, cache_read_input_tokens: 500, cache_creation_input_tokens: 200 });
     turn({ input_tokens: 300, cache_read_input_tokens: 2700 });
@@ -104,17 +105,17 @@ test('runNightAnalysis reports the fullest its own context got (sub-agent turns 
     o.onEvent({ type: 'usage', messageId: 'msg_x', parentId: null, usage: { input_tokens: 88_888 }, phase: 'start' });
     o.onEvent({ type: 'result', text: '', costUsd: 0.01, isError: false, usage: { input_tokens: 1300, output_tokens: 40 } });
     return { text: '{"decisions":[]}' };
-  };
+  });
   const r = await runNightAnalysis({ questions: [{ id: 'q1', question: '?', options: ['a'] }], cwd: '/tmp', run, memory: '', task: 't' });
   assert.equal(r.peakContextTokens, 3000);
 });
 
 test('runNightAnalysis normalizes a raw Claude envelope handed to its onEvent (a test seam)', async () => {
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', usage: { input_tokens: 700, cache_read_input_tokens: 300 } } } });
     o.onEvent({ type: 'result', costUsd: 0.01, raw: { type: 'result', total_cost_usd: 0.01, usage: { input_tokens: 700, output_tokens: 9 } } });
     return { text: '{"decisions":[]}' };
-  };
+  });
   const r = await runNightAnalysis({ questions: [{ id: 'q1', question: '?', options: ['a'] }], cwd: '/tmp', run, memory: '', task: 't' });
   assert.equal(r.peakContextTokens, 1000);
   assert.deepEqual(r.usage, { input_tokens: 700, output_tokens: 9 });
@@ -122,12 +123,12 @@ test('runNightAnalysis normalizes a raw Claude envelope handed to its onEvent (a
 });
 
 test('an aborted analysis attaches the per-message usage it saw (deduped by message id), unpriced', async () => {
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'a', usage: { input_tokens: 10, output_tokens: 1 } } } });
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'a', usage: { input_tokens: 10, output_tokens: 1 } } } });
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'b', usage: { input_tokens: 20, output_tokens: 2, cache_read_input_tokens: 5 } } } });
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-  };
+  });
   const err = await runNightAnalysis({ questions: [{ id: 'q', question: 'Q?', options: ['x', 'y'] }], run, model: 'claude-sonnet-5-5' }).catch((e) => e);
   assert.deepEqual(err.turnUsage, { input_tokens: 30, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 });
   assert.deepEqual([err.costUsd, err.priced, err.notStarted], [0, false, undefined]);
@@ -136,9 +137,9 @@ test('an aborted analysis attaches the per-message usage it saw (deduped by mess
 test('priced: a result that carries a cost (even $0) is priced; no result, or a result with no cost, is not', async () => {
   const qs = [{ id: 'q', question: 'Q?', options: ['x'] }];
   const reply = { text: '{"decisions":[]}' };
-  const withCost = await runNightAnalysis({ questions: qs, run: async (o) => { o.onEvent({ type: 'result', costUsd: 0, raw: { type: 'result', usage: {} } }); return reply; } });
-  const noCost = await runNightAnalysis({ questions: qs, run: async (o) => { o.onEvent({ type: 'result', raw: { type: 'result', usage: {} } }); return reply; } });
-  const noResult = await runNightAnalysis({ questions: qs, run: async () => reply });
+  const withCost = await runNightAnalysis({ questions: qs, run: asLegacyRunner(async (o) => { o.onEvent({ type: 'result', costUsd: 0, raw: { type: 'result', usage: {} } }); return reply; }) });
+  const noCost = await runNightAnalysis({ questions: qs, run: asLegacyRunner(async (o) => { o.onEvent({ type: 'result', raw: { type: 'result', usage: {} } }); return reply; }) });
+  const noResult = await runNightAnalysis({ questions: qs, run: asLegacyRunner(async () => reply) });
   const mock = await runNightAnalysis({ mock: true, questions: [{ id: 'q', options: ['x'] }] });
   assert.deepEqual([withCost.priced, noCost.priced, noResult.priced, mock.priced], [true, false, false, true]);
 });
@@ -147,13 +148,13 @@ test('an already-aborted signal spawns nothing and says so (notStarted)', async 
   let called = false;
   const ctrl = new AbortController(); ctrl.abort();
   const err = await runNightAnalysis({ questions: [{ id: 'q', question: 'Q?', options: ['x'] }], signal: ctrl.signal,
-    run: async () => { called = true; return { text: '' }; } }).catch((e) => e);
+    run: asLegacyRunner(async () => { called = true; return { text: '' }; }) }).catch((e) => e);
   assert.equal(called, false);
   assert.deepEqual([err.name, err.notStarted, err.priced], ['AbortError', true, false]);
 });
 
 test('a call that produced no frame at all never reached the API: notStarted, nothing priced', async () => {
   const err = await runNightAnalysis({ questions: [{ id: 'q', question: 'Q?', options: ['x'] }],
-    run: async () => { throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }); } }).catch((e) => e);
+    run: asLegacyRunner(async () => { throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }); }) }).catch((e) => e);
   assert.deepEqual([err.code, err.notStarted, err.priced, err.costUsd], ['ENOENT', true, false, 0]);
 });
