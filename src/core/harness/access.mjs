@@ -69,14 +69,29 @@ export function accessFromLegacy({ askLockdown, sandbox, allowedTools, tools, mc
   };
 }
 
+/** The lockdown an access stands for, as an adapter's `askLockdown` reads it: truthy exactly when its level is `locked`;
+ *  the value a caller gave (a harness's own lockdown flags) when there was one. Undefined for no access. */
+export function lockdownOf(access) {
+  if (!access) return undefined;
+  if (Object.hasOwn(access, 'lockdownValue')) return access.lockdownValue;
+  return access.level === 'locked' ? true : undefined;
+}
+
+/** The sandbox an access stands for, as an adapter's `sandbox` reads it: the one it names (null: none), else
+ *  `read-only` for any level but `write`. Undefined for no access. */
+export function sandboxOf(access) {
+  if (!access) return undefined;
+  if (Object.hasOwn(access, 'sandbox')) return access.sandbox === null ? undefined : access.sandbox;
+  return access.level === 'write' ? undefined : 'read-only';
+}
+
 /** The older options back from neutral access: `{askLockdown?, sandbox?, mcpConfigPath?, mcpServerGrants?, strictMcpConfig?}`. */
 export function legacyFromAccess(access) {
   if (!access) return {};
   const out = {};
-  if (access.level === 'locked') out.askLockdown = Object.hasOwn(access, 'lockdownValue') ? access.lockdownValue : true;
-  else if (Object.hasOwn(access, 'lockdownValue')) out.askLockdown = access.lockdownValue;
-  const implied = access.level === 'write' ? undefined : 'read-only';
-  const sandbox = Object.hasOwn(access, 'sandbox') ? (access.sandbox === null ? undefined : access.sandbox) : implied;
+  const askLockdown = lockdownOf(access);
+  if (access.level === 'locked' || Object.hasOwn(access, 'lockdownValue')) out.askLockdown = askLockdown;
+  const sandbox = sandboxOf(access);
   if (sandbox !== undefined) out.sandbox = sandbox;
   const mcp = access.mcp || {};
   if (Object.hasOwn(mcp, 'configPath')) out.mcpConfigPath = mcp.configPath;

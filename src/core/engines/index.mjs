@@ -22,7 +22,7 @@ import { normalizingOnEvent } from './claude-events.mjs';
 import { classifyError } from '../recoverable-error.mjs';
 import { runCodexProcess, codexCapabilities, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
 import * as copilot from './copilot.mjs';
-import { runCursorProcess, cursorCapabilities, classifyCursorError, cursorPreflight,
+import { runCursorProcess, cursorInput, cursorCapabilities, classifyCursorError, cursorPreflight,
   unenforcedRules as cursorUnenforced, partialRules as cursorPartial, CURSOR_RULE_TERMS, cursorChat } from './cursor.mjs';
 import * as gemini from './gemini.mjs';
 import * as goose from './goose.mjs';
@@ -103,7 +103,7 @@ const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectF
   partialRules: copilot.partialRules, ruleReach: copilot.COPILOT_COMMAND_RULE_REACH, ruleKind: 'command and write rules',
   unattachableMcp: copilot.copilotMcpProblems, chat: copilot.copilotChat });
 // cursor emits the normalized vocabulary itself (engines/cursor.mjs). Every rule it is given is partial (cursorRulePlan).
-const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, reads: CURSOR_READS, capabilities: cursorCapabilities, run: runCursorProcess, classifyError: classifyCursorError,
+const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, reads: CURSOR_READS, input: cursorInput, capabilities: cursorCapabilities, run: runCursorProcess, classifyError: classifyCursorError,
   preflight: cursorPreflight, unenforcedRules: cursorUnenforced, partialRules: cursorPartial,
   ruleReach: CURSOR_RULE_TERMS.reach, ruleKind: CURSOR_RULE_TERMS.kind, chat: cursorChat });
 // Gemini CLI and Qwen Code (engines/gemini.mjs, engines/qwen.mjs on the shared engines/gemini-family.mjs runner):

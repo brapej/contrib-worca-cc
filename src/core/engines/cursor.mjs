@@ -36,7 +36,8 @@
 // - assumed absent (capability false): a system-prompt flag, an effort flag, a per-spawn tool allowlist, sub-agents,
 //   a skills folder worca can fill, a turn or spend cap, and any switch that turns the shell or file tools off — so
 //   an Ask chat (CURSOR_ASK_LOCKDOWN) and a read-only spawn refuse.
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput, noGitOf } from '../harness/adapter-input.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
@@ -363,6 +364,15 @@ function cursorSignedIn({ bin, timeoutMs, env }) {
 export const CURSOR_RESUME_NOT_FOUND_RE = /(?:chat|conversation|session)[^.\n]*not found|no (?:chat|conversation|session) (?:found|with id)/i;
 
 /**
+ * Cursor's input from a step request (harness/request.mjs): the fields every adapter reads, then worca's deny rules as
+ * they are, whether the folder is a git checkout, and where it runs. runStep hands it to runCursorProcess.
+ * @param {Readonly<object>} request
+ */
+export function cursorInput(request) {
+  return { ...commonInput(request), rules: request.rules, noGit: noGitOf(request), execEnv: request.isolation?.where };
+}
+
+/**
  * Run one Cursor turn. Same resolved value and rejection contract as the Claude adapter: {text, exitCode}; an Error
  * with `errorClass` on failure. Options Cursor has no lever for (allowedTools, effort, agents, maxBudgetUsd,
  * writableDirs, addDirs — Cursor has no sandbox) are ignored; the run start logs each as a degradation. `maxTurns`
@@ -375,7 +385,7 @@ export async function runCursorProcess({
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
   // Claude-format list for a direct caller.
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
