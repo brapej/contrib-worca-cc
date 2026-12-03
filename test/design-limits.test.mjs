@@ -22,6 +22,7 @@ import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild } from '../src/core/design/store.mjs';
 import { createDesignChat } from '../ui/public/design/chat.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const registries = [];
 const servers = [];
@@ -56,7 +57,7 @@ function rig({ caps, globalCap, personOf } = {}) {
     deps: {
       staggerMs: 0,
       retryDelayMs: 0,
-      runClaude: async (o) => {
+      runStep: asLegacyRunner(async (o) => {
         const designId = DESIGN_RE.exec(o.cwd)[1];
         spawns.push({ designId, role: ROLE_RE.exec(o.systemPrompt)?.[1] ?? null, bill: currentBillTo(), owner: currentOwner() });
         await new Promise((resolve, reject) => {
@@ -74,7 +75,7 @@ function rig({ caps, globalCap, personOf } = {}) {
           queue.push(gate);
         });
         return runClaude({ ...o, mock: true });
-      },
+      }),
     },
   };
   if (caps !== undefined) opts.caps = caps;

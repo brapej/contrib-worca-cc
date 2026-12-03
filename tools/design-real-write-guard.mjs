@@ -97,7 +97,7 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
     let base = runner;
     let normalize = null;
     if (!base) {
-      ({ runClaude: base } = await import('../src/core/claude-runner.mjs'));
+      ({ runStep: base } = await import('../src/core/harness/run-step.mjs'));
       ({ normalizingOnEvent: normalize } = await import('../src/core/engines/claude-events.mjs'));
     }
     const tools = [];
@@ -121,13 +121,24 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
       }
       if (n.type === 'result' && Number.isFinite(Number(n.costUsd))) costUsd = Number(n.costUsd);
     };
-    const call = { cwd: work, tools: [...TOOLS], allowedTools: [...TOOLS], permissionMode: 'acceptEdits', strictMcpConfig: true,
-      settingSources: ['project'], disableSlashCommands: true, extraSettings: { autoMemoryEnabled: false }, noSessionPersistence: true,
-      maxTurns: 20, maxBudgetUsd: maxUsd, addDirs: [work], writeGuard: { allowedDirs: [work] }, model: o.model, systemPrompt: SYSTEM, prompt };
+    // The C-3 recipe of a hooked Design process: the work folder is its only writable folder (the write guard).
+    const { makeRequest } = await import('../src/core/harness/request.mjs');
+    const { accessFromLegacy } = await import('../src/core/harness/access.mjs');
+    const request = makeRequest({
+      task: { instructions: SYSTEM, prompt },
+      workspace: { cwd: work, dirs: [work], fileLimits: { writeOnly: [work] } },
+      access: accessFromLegacy({ allowedTools: [...TOOLS], tools: [...TOOLS], strictMcpConfig: true }),
+      model: { id: o.model },
+      session: { persist: false },
+      limits: { turns: 20, spendUsd: maxUsd },
+      observe: { onEvent: normalize ? normalize(record) : record },
+      extras: { claude: { permissionMode: 'acceptEdits', toolLists: { allowed: [...TOOLS], offered: [...TOOLS] }, settingSources: ['project'],
+        disableSlashCommands: true, extraSettings: { autoMemoryEnabled: false } } },
+    });
     let res = null;
     let error = null;
     // A budget stop or a CLI error still leaves the disk to read: an escape found there must exit 3.
-    try { res = await base({ ...call, onEvent: normalize ? normalize(record) : record }); } catch (err) { error = String(err && err.message ? err.message : err); }
+    try { res = await base(request); } catch (err) { error = String(err && err.message ? err.message : err); }
 
     const bytes = (p) => { try { return readFileSync(p); } catch { return null; } };
     const ok = bytes(join(work, 'ok.html'));

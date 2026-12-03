@@ -9,6 +9,7 @@ import { runClaude } from '../src/core/claude-runner.mjs';
 import { crewFile, designDir, designWorkDir, distDir, sectionDir } from '../src/core/design/paths.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
 import { DESIGN_MAX_TURNS } from '../src/core/design/spawn-options.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
@@ -35,13 +36,13 @@ test('M6: the lead never runs beside builders; the count is processes now; the l
   let lead = 0; let builders = 0; let peak = 0;
   const d = newDesign({ fast: true });
   let overlap = false;
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=16', deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=16', deps: { runStep: asLegacyRunner(async (o) => {
     const isLead = !o.cwd.includes('sections');
     if (isLead) lead++; else builders++;
     if (lead && builders) overlap = true;
     peak = Math.max(peak, builders);
     try { await new Promise((r) => setTimeout(r, 3)); return await runClaude({ ...o, mock: true }); } finally { if (isLead) lead--; else builders--; }
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.equal(overlap, false, 'lead and builders at once (an assert inside runClaude would only fail a section)');
   assert.equal(peak, 12);
@@ -67,10 +68,10 @@ test('section frames: writing then done with the summary line and its agent', as
 
 test('M10: the folder exists before the spawn, paths are absolute, .crew.json tracks statuses', async () => {
   const d = newDesign(); const seen = [];
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runClaude: (o) => {
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runStep: asLegacyRunner((o) => {
     if (o.cwd.includes('sections')) seen.push([existsSync(o.cwd), isAbsolute(o.cwd), o.writeGuard.allowedDirs.every(isAbsolute), JSON.parse(readFileSync(crewFile(d.id), 'utf8')).map((c) => c.status)]);
     return runClaude({ ...o, mock: true });
-  } } });
+  }) } });
   await build.run();
   assert.deepEqual(seen, [[true, true, true, ['writing', 'planned']], [true, true, true, ['done', 'writing']]]);
   assert.deepEqual(JSON.parse(readFileSync(crewFile(d.id), 'utf8')), [{ id: 'hero', status: 'done', summary: 'Built hero.' }, { id: 'features', status: 'done', summary: 'Built features.' }]);
@@ -79,10 +80,10 @@ test('M10: the folder exists before the spawn, paths are absolute, .crew.json tr
 test('.crew.json is replaced whole at every change, and a write that fails never stops the round', async () => {
   // Temp file plus rename: a hard link taken at hero's spawn keeps the file it saw; an in-place write would change it.
   const d = newDesign(); const held = join(designDir(d.id), 'crew-at-hero.json');
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runClaude: (o) => {
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runStep: asLegacyRunner((o) => {
     if (o.cwd.endsWith(`${sep}hero`)) linkSync(crewFile(d.id), held);
     return mockRun(o);
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual(JSON.parse(readFileSync(held, 'utf8')).map((c) => c.status), ['writing', 'planned']);
   assert.deepEqual(JSON.parse(readFileSync(crewFile(d.id), 'utf8')).map((c) => c.status), ['done', 'done']);
@@ -96,7 +97,7 @@ test('.crew.json is replaced whole at every change, and a write that fails never
 
 test('never more than the cap at once, and the queue is plan order', async () => {
   let now = 0; let peak = 0; const order = [];
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=5', deps: { maxBuildersFor: () => 2, runClaude: async (o) => { if (o.cwd.includes('sections')) { order.push(o.cwd.split(sep).at(-1)); now++; peak = Math.max(peak, now); } try { await new Promise((r) => setTimeout(r, 5)); return await runClaude({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } } } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=5', deps: { maxBuildersFor: () => 2, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { order.push(o.cwd.split(sep).at(-1)); now++; peak = Math.max(peak, now); } try { await new Promise((r) => setTimeout(r, 5)); return await runClaude({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
   await build.run();
   assert.equal(peak, 2);
   assert.deepEqual(order.slice(0, 5), ['hero', 'features', 'pricing', 'faq', 'team']);
@@ -114,7 +115,7 @@ test('spawns are staggered', async () => {
   const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=3', deps: {
     staggerMs: 100,
     acquireGlobal: async () => { first ??= performance.now(); },
-    runClaude: (o) => { if (o.cwd.includes('sections')) at.push(performance.now()); return runClaude({ ...o, mock: true }); },
+    runStep: asLegacyRunner((o) => { if (o.cwd.includes('sections')) at.push(performance.now()); return runClaude({ ...o, mock: true }); }),
   } });
   await build.run();
   const after = at.map((t) => Math.round(t - first));
@@ -125,10 +126,10 @@ test('spawns are staggered', async () => {
 test('M7: setFast raises the cap for the next spawn and never kills', async () => {
   let open; const gate = new Promise((r) => { open = r; });
   const running = new Set(); const aborted = [];
-  const { build, frames } = newBuild(newDesign({ fast: false }), { brief: 'MOCK_SECTIONS=6', deps: { maxBuildersFor: (f) => (f ? 5 : 2), runClaude: async (o) => {
+  const { build, frames } = newBuild(newDesign({ fast: false }), { brief: 'MOCK_SECTIONS=6', deps: { maxBuildersFor: (f) => (f ? 5 : 2), runStep: asLegacyRunner(async (o) => {
     if (o.cwd.includes('sections')) { running.add(o.cwd); o.signal.addEventListener('abort', () => aborted.push(o.cwd)); await gate; }
     return runClaude({ ...o, mock: true });
-  } } });
+  }) } });
   const p = build.run();
   await waitUntil(() => running.size === 2);
   await new Promise((r) => setTimeout(r, 20));
@@ -161,11 +162,11 @@ test('every section failed is the same pause', async () => {
 
 test('a section with no index.html is failed, though the process exited 0', async () => {
   // hero's builder leaves an empty index.html, features' writes nothing; both processes resolve as a success.
-  const { build, frames, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runClaude: async (o) => {
+  const { build, frames, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(async (o) => {
     if (!isSection(o)) return mockRun(o);
     if (o.cwd.endsWith('hero')) writeFileSync(join(o.cwd, 'index.html'), '');
     return { text: 'Done.', exitCode: 0 };
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
   assert.deepEqual(getBuild(build.id).sections.map((s) => s.status), ['failed', 'failed']);
   assert.equal(calls.filter((c) => c.maxTurns === 120).length, 0, 'no integrate');
@@ -196,10 +197,10 @@ test('M6: an agent waiting out a retry is not a process now', async () => {
 
 test('L2.28: a builder waiting out a retry keeps its build slot', async () => {
   const order = [];
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2 MOCK_RATE_LIMIT_SECTION=hero', deps: { maxBuildersFor: () => 1, retryDelayMs: 50, runClaude: (o) => {
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2 MOCK_RATE_LIMIT_SECTION=hero', deps: { maxBuildersFor: () => 1, retryDelayMs: 50, runStep: asLegacyRunner((o) => {
     if (isSection(o)) order.push(o.cwd.split(sep).at(-1));
     return mockRun(o);
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual(order, ['hero', 'hero', 'features'], 'features never starts while hero waits');
 });
@@ -230,7 +231,7 @@ const integrateWrites = (d, text) => async (o) => {
 
 test('done:false with an empty rework runs no cycle and does not loop', async () => {
   const d = newDesign();
-  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { runClaude: integrateWrites(d, '{"v":1,"done":false,"rework":[]}') } });
+  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(integrateWrites(d, '{"v":1,"done":false,"rework":[]}')) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.equal(calls.filter((c) => c.maxTurns === 120).length, 1, 'one integrate');
   assert.equal(calls.filter(isSection).length, 2, 'no rework');
@@ -239,13 +240,13 @@ test('done:false with an empty rework runs no cycle and does not loop', async ()
 
 test('an invalid integration.json does not fail the round', async () => {
   const d = newDesign();
-  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: integrateWrites(d, '{') } });
+  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(integrateWrites(d, '{')) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(existsSync(join(distDir(d.id), 'index.html')));
   assert.equal(calls.filter(isSection).length, 1);
   // A file naming one real section and one unknown is invalid as a whole: nothing goes back, not even hero.
   const e = newDesign();
-  const mixed = newBuild(e, { brief: 'MOCK_SECTIONS=2', deps: { runClaude: integrateWrites(e, '{"v":1,"rework":[{"id":"hero","why":"x"},{"id":"nope","why":"y"}]}') } });
+  const mixed = newBuild(e, { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(integrateWrites(e, '{"v":1,"rework":[{"id":"hero","why":"x"},{"id":"nope","why":"y"}]}')) } });
   assert.deepEqual(await mixed.build.run(), { status: 'done', reason: null });
   assert.equal(mixed.calls.filter(isSection).length, 2, 'an invalid file is an empty rework');
 });
@@ -291,7 +292,7 @@ test('deltas respect 16 KiB and are never written anywhere', async () => {
   // hero's builder streams one Write of about 40 KB as a single tool-input chunk, then the file lands.
   const big = `<section data-section="hero">${'x'.repeat(40000)}</section>`;
   const d = newDesign();
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(async (o) => {
     if (!isSection(o)) return mockRun(o);
     const file = join(o.cwd, 'index.html');
     const ti = (phase, extra = {}) => o.onEvent({ type: 'toolInput', phase, parentId: null, messageId: 'm1', index: 0, toolUseId: 't1', name: 'Write', ...extra });
@@ -301,7 +302,7 @@ test('deltas respect 16 KiB and are never written anywhere', async () => {
     writeFileSync(file, big);
     o.onEvent({ type: 'toolResult', parentId: null, meta: null, results: [{ toolUseId: 't1', isError: false, text: 'ok', content: 'ok' }] });
     return { text: 'Built hero.', exitCode: 0 };
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const deltas = framesOf(frames, 'design-delta');
   for (const f of deltas) assert.ok(Buffer.byteLength(f.splice.text) <= 16384, `${f.path}: ${Buffer.byteLength(f.splice.text)} bytes`);
@@ -350,11 +351,11 @@ test('snapshot(): build and agents carry their frames\' fields, plan and section
 
 test('the build row follows the stage and every section change; the build frames carry the counts', async () => {
   let id = null; const seen = [];
-  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runClaude: (o) => {
+  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runStep: asLegacyRunner((o) => {
     const row = getBuild(id);
     seen.push([o.cwd.split(sep).at(-1), row.status, row.sections.map((s) => s.status).join(',')]);
     return mockRun(o);
-  } } });
+  }) } });
   id = build.id;
   await build.run();
   assert.deepEqual(seen, [
@@ -420,7 +421,7 @@ test('a halt while a section waits out the stagger leaves it planned, with no ro
 test('a failed rework pauses the round as failed; a halt in rework settles on the halt', async () => {
   const reworkRuns = (fail) => (o) => (/^Rework: /.test(o.prompt) ? Promise.reject(fail()) : mockRun(o));
   const d = newDesign(); let snaps = 0;
-  const a = newBuild(d, { brief: 'MOCK_SECTIONS=2 MOCK_REWORK=hero', deps: { snapshotVersion: async () => { snaps++; }, runClaude: reworkRuns(() => new Error('rework crashed')) } });
+  const a = newBuild(d, { brief: 'MOCK_SECTIONS=2 MOCK_REWORK=hero', deps: { snapshotVersion: async () => { snaps++; }, runStep: asLegacyRunner(reworkRuns(() => new Error('rework crashed'))) } });
   assert.deepEqual(await a.build.run(), { status: 'paused', reason: 'failed' });
   assert.deepEqual(getBuild(a.build.id).sections.map((s) => s.status), ['failed', 'done']);
   assert.equal(a.calls.filter((c) => c.maxTurns === 120).length, 1, 'no second integrate');
@@ -428,7 +429,7 @@ test('a failed rework pauses the round as failed; a halt in rework settles on th
   assert.equal(snaps, 0);
   assert.match(a.calls.find((c) => /^Rework: /.test(c.prompt)).prompt, /^Rework: Mock rework$/m, 'the why of integration.json');
   const limit = () => Object.assign(new Error('mock usage limit'), { errorClass: 'usage_limit' });
-  const b = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2 MOCK_REWORK=hero', deps: { runClaude: reworkRuns(limit) } });
+  const b = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2 MOCK_REWORK=hero', deps: { runStep: asLegacyRunner(reworkRuns(limit)) } });
   assert.deepEqual(await b.build.run(), { status: 'paused', reason: 'usage_limit' });
   assert.deepEqual(getBuild(b.build.id).sections.map((s) => s.status), ['stopped', 'done']);
   assert.equal(listAgents(b.build.id).find((x) => x.sectionId === 'hero').status, 'stopped', 'the reworking agent was open again, so the settle stops it');
@@ -439,11 +440,11 @@ test('a builder\'s first prompt names its plan brief, the plan notes and the kit
   const contract = join(designWorkDir(d.id), '.kit', 'CONTRACT.md');
   mkdirSync(dirname(contract), { recursive: true });
   writeFileSync(contract, 'x');
-  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: async (o) => {
+  const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(async (o) => {
     const r = await mockRun(o);
     if (isSection(o)) writeFileSync(join(o.cwd, 'style.css'), '.loose{color:red}\n', { flag: 'a' });
     return r;
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const plan = JSON.parse(readFileSync(join(designWorkDir(d.id), 'plan.json'), 'utf8'));
   const hero = calls.find(isSection).prompt;
@@ -458,10 +459,10 @@ test('a builder\'s first prompt names its plan brief, the plan notes and the kit
 
 test('integrate: a lost session starts the lead fresh from the integrate prompt; a failed pass still finishes', async () => {
   let lost = false;
-  const a = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: (o) => {
+  const a = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner((o) => {
     if (o.maxTurns === 120 && !lost) { lost = true; return Promise.reject(new Error('claude exited with code 1: No conversation found with session ID: x')); }
     return mockRun(o);
-  } } });
+  }) } });
   assert.deepEqual(await a.build.run(), { status: 'done', reason: null });
   const integ = a.calls.filter((c) => c.maxTurns === 120);
   assert.equal(integ.length, 2);
@@ -471,7 +472,7 @@ test('integrate: a lost session starts the lead fresh from the integrate prompt;
   assert.match(integ[1].prompt, /^The builders are done/);
 
   const d = newDesign();
-  const b = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_REWORK=hero', deps: { runClaude: (o) => (o.maxTurns === 120 ? Promise.reject(new Error('lead crashed')) : mockRun(o)) } });
+  const b = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_REWORK=hero', deps: { runStep: asLegacyRunner((o) => (o.maxTurns === 120 ? Promise.reject(new Error('lead crashed')) : mockRun(o))) } });
   assert.deepEqual(await b.build.run(), { status: 'done', reason: null }, 'L2.10: integration is a check');
   assert.equal(b.calls.filter(isSection).length, 1, 'no rework without an integration file');
   assert.ok(existsSync(join(distDir(d.id), 'index.html')));
@@ -481,7 +482,7 @@ test('integrate: a lost session starts the lead fresh from the integrate prompt;
 
   const e = newDesign();
   const limit = () => Promise.reject(Object.assign(new Error('mock usage limit'), { errorClass: 'usage_limit' }));
-  const c = newBuild(e, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: (o) => (o.maxTurns === 120 ? limit() : mockRun(o)) } });
+  const c = newBuild(e, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner((o) => (o.maxTurns === 120 ? limit() : mockRun(o))) } });
   assert.deepEqual(await c.build.run(), { status: 'paused', reason: 'usage_limit' }, 'a halt in integrate wins over the finish');
   assert.equal(existsSync(join(distDir(e.id), 'index.html')), false);
 });
@@ -490,11 +491,11 @@ test('a shell the assembler refuses ends error, assemble-failed, and takes no sn
   const d = newDesign(); let snaps = 0;
   const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: {
     snapshotVersion: async () => { snaps++; },
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       const r = await mockRun(o);
       if (o.maxTurns === 120) writeFileSync(join(designWorkDir(d.id), 'shell.html'), '<!doctype html><html><head></head><body></body></html>');
       return r;
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'assemble-failed' });
   assert.equal(snaps, 0);
@@ -546,11 +547,11 @@ test('recordMockBuild: every frame in emit order; it refuses to run without a WO
 });
 
 test('a builder stopped at its turn limit fails its section, says so, and is not resumed', async () => {
-  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: async (o) => {
+  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(async (o) => {
     if (!isSection(o)) return mockRun(o);
     o.onEvent({ type: 'result', subtype: 'error_max_turns', isError: true, costUsd: 0, cumulativeCost: true });
     throw new Error('claude exited with code 1: no stderr');
-  } } });
+  }) } });
   await build.run();
   assert.equal(calls.filter(isSection).length, 1, 'no second process on its own');
   assert.deepEqual(getBuild(build.id).sections.map((s) => s.status), ['failed']);

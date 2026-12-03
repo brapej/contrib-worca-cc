@@ -12,6 +12,7 @@ import {
 } from '../src/core/design/questions.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { getAgent, getBuild, listAgents } from '../src/core/design/store.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const Q = { id: 'q1', text: 'Tone?', why: 'mock', options: [{ label: 'Calm', value: 'a' }, { label: 'Bold', value: 'b' }] };
@@ -178,7 +179,7 @@ test('M1: an answer a halt overtakes before its process starts is never lost: th
   assert.ok(existsSync(askFileOf(d.id, q.agentId)), 'the question file is kept for a Continue');
   assert.equal(getBuild(build.id).sections[0].status, 'writing', 'L2.29: its section stays writing');
   const calls = [];
-  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return mockRun(o); } } });
+  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return mockRun(o); }) } });
   const seen = [];
   again.on('frame', (f) => seen.push(f));
   const c = again.continue();
@@ -215,13 +216,13 @@ test('a lead whose integrate question is pending re-enters integrate written wai
     writeFileSync(askFileOf(d.id, lead.id), JSON.stringify({ questions: [Q] }));
     return Promise.resolve({ text: '', exitCode: 0 });
   };
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: askOnIntegrate } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(askOnIntegrate) } });
   const p = build.run();
   const q0 = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.pauseForDrain();
   assert.deepEqual(await within(p), { status: 'paused', reason: 'drain' });
   const calls = [];
-  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return mockRun(o); } } });
+  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return mockRun(o); }) } });
   const seen = [];
   again.on('frame', (f) => seen.push(f));
   const c = again.continue();
@@ -246,10 +247,10 @@ test('M1 with M7: a halt at any microtask after the answer keeps the question un
         if (armed) { armed = false; void microtasks(k).then(() => build.pauseForDrain()); }
         return { blocked: false };
       },
-      runClaude: (o) => mockRun({ ...o, onEvent: (e) => {
+      runStep: asLegacyRunner((o) => mockRun({ ...o, onEvent: (e) => {
         if (ANSWERS.test(o.prompt) && !o.signal.aborted && isReceipt(e)) received = true;
         o.onEvent(e);
-      } }),
+      } })),
     } });
     const p = build.run();
     const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -273,11 +274,11 @@ test('M1: a halt while the answers resume starts up keeps the question, and a Co
   // broker's network waits), so the answer reached no process.
   const d = newDesign();
   let built = null;
-  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
     if (!ANSWERS.test(o.prompt)) return mockRun(o);
     setImmediate(() => built.pauseForDrain());
     return hangUntilAbort(o);
-  } } });
+  }) } });
   built = build;
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -288,7 +289,7 @@ test('M1: a halt while the answers resume starts up keeps the question, and a Co
   assert.deepEqual([row.status, row.asks], ['waiting', 0], 'its round is not used up');
   assert.ok(existsSync(askFileOf(d.id, q.agentId)), 'the question file is kept');
   const resumed = [];
-  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { resumed.push(o); return mockRun(o); } } });
+  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { resumed.push(o); return mockRun(o); }) } });
   const seen = [];
   again.on('frame', (f) => seen.push(f));
   const c = again.continue();
@@ -311,12 +312,12 @@ test('M1: only a main-thread session or message_start reported before the halt t
   for (const [label, events, taken] of cases) {
     const d = newDesign();
     let built = null;
-    const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+    const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
       if (!ANSWERS.test(o.prompt)) return mockRun(o);
       for (const e of events(o)) o.onEvent(e);
       setImmediate(() => built.pauseForDrain());
       return hangUntilAbort(o);
-    } } });
+    }) } });
     built = build;
     const p = build.run();
     const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -329,12 +330,12 @@ test('M1: only a main-thread session or message_start reported before the halt t
   // A session the process reports only once the halt has landed (the mock does so while it stops) came too late.
   const d = newDesign();
   let built = null;
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
     if (!ANSWERS.test(o.prompt)) return mockRun(o);
     o.signal.addEventListener('abort', () => o.onEvent({ type: 'session', init: true, sessionId: o.resumeSessionId, parentId: null }), { once: true });
     setImmediate(() => built.pauseForDrain());
     return hangUntilAbort(o);
-  } } });
+  }) } });
   built = build;
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -346,11 +347,11 @@ test('M1: only a main-thread session or message_start reported before the halt t
 test('M1: a network error before the answers resume shows receipt retries the answers on the session that asked', async () => {
   const d = newDesign();
   let failed = false;
-  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
     if (failed || !ANSWERS.test(o.prompt)) return mockRun(o);
     failed = true;
     return Promise.reject(classed('fetch failed', 'network'));
-  } } });
+  }) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.answer(q.askId, [{ id: 'q1', value: 'b' }]);
@@ -367,9 +368,9 @@ test('M1: a network error before the answers resume shows receipt retries the an
 
 test('M1: a usage limit before the answers resume shows receipt pauses the build and keeps the question', async () => {
   const d = newDesign();
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => (
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => (
     ANSWERS.test(o.prompt) ? Promise.reject(classed('mock usage limit', 'usage_limit')) : mockRun(o)
-  ) } });
+  )) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.answer(q.askId, [{ id: 'q1', value: 'b' }]);
@@ -379,11 +380,11 @@ test('M1: a usage limit before the answers resume shows receipt pauses the build
 
 test('M1: a budget-stopped result with no receipt before it keeps the question too', async () => {
   const d = newDesign();
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner(async (o) => {
     if (!ANSWERS.test(o.prompt)) return mockRun(o);
     o.onEvent({ type: 'result', subtype: 'error_max_budget_usd', isError: true, costUsd: 0, cumulativeCost: true });
     return { text: '', exitCode: 0 };
-  } } });
+  }) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.answer(q.askId, [{ id: 'q1', value: 'b' }]);
@@ -395,7 +396,7 @@ test('M1: a halt during the retry wait of an answers resume that never showed re
   const d = newDesign();
   const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: {
     retryDelayMs: 60_000,
-    runClaude: (o) => (ANSWERS.test(o.prompt) ? Promise.reject(classed('fetch failed', 'network')) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (ANSWERS.test(o.prompt) ? Promise.reject(classed('fetch failed', 'network')) : mockRun(o))),
   } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -409,11 +410,11 @@ test('M1: a halt during the retry wait of an answers resume that never showed re
 test('M1: a lost session on the answers resume drops the question with that session: the agent starts over once', async () => {
   const d = newDesign();
   let lost = false;
-  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
     if (lost || !ANSWERS.test(o.prompt)) return mockRun(o);
     lost = true;
     return Promise.reject(new Error('claude exited with code 1: No conversation found with session ID: x'));
-  } } });
+  }) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.answer(q.askId, [{ id: 'q1', value: 'b' }]);
@@ -431,7 +432,7 @@ test('M1: a halt before the fresh start after a lost answers resume shows receip
   let lost = false;
   let halted = false;
   let built = null;
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => {
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => {
     if (!lost && ANSWERS.test(o.prompt)) {
       lost = true;
       return Promise.reject(new Error('claude exited with code 1: No conversation found with session ID: x'));
@@ -442,7 +443,7 @@ test('M1: a halt before the fresh start after a lost answers resume shows receip
       return hangUntilAbort(o);
     }
     return mockRun(o);
-  } } });
+  }) } });
   built = build;
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
@@ -451,7 +452,7 @@ test('M1: a halt before the fresh start after a lost answers resume shows receip
   const row = getAgent(q.agentId);
   assert.deepEqual([row.status === 'waiting', row.asks, existsSync(askFileOf(d.id, q.agentId))], [false, 1, false], 'the question went with the lost session');
   const resumed = [];
-  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { resumed.push(o); return mockRun(o); } } });
+  const again = DesignBuild.rehydrate({ buildId: build.id, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { resumed.push(o); return mockRun(o); }) } });
   const seen = [];
   again.on('frame', (f) => seen.push(f));
   assert.deepEqual(await within(again.continue()), { status: 'done', reason: null });
@@ -519,14 +520,14 @@ test('the lead may ask during planning; the build stays planning', async () => {
 
 test('the lead has two rounds: asked twice, answered twice, then it plans', async () => {
   let file = null; let asked = 0;
-  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(async (o) => {
     const out = await mockRun(o);
     if (!o.cwd.includes(`${sep}sections${sep}`)) {
       file ??= questionFileOf(o.prompt);
       if (asked < 2) { asked += 1; writeFileSync(file, JSON.stringify({ questions: [Q] })); }
     }
     return out;
-  } } });
+  }) } });
   const p = build.run();
   for (let n = 1; n <= 2; n++) {
     const q = await waitForFrame(frames, (f) => f.type === 'design-question' && framesOf(frames, 'design-question').indexOf(f) === n - 1);
@@ -579,7 +580,7 @@ test('past its rounds an agent gets one no-more-questions resume, then fails', a
 
 test('a broken question file is ignored, judged by the output', async () => {
   const files = new Map();
-  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(async (o) => {
     const id = o.cwd.split(sep).at(-1);
     const file = questionFileOf(o.prompt);
     if (file && (id === 'hero' || id === 'features')) {
@@ -587,7 +588,7 @@ test('a broken question file is ignored, judged by the output', async () => {
       writeFileSync(file, id === 'hero' ? '{' : JSON.stringify({ questions: [{ id: 'q1', question: 'old shape', options: ['a', 'b'] }] }));
     }
     return mockRun(o);
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.equal(files.size, 2);
   assert.equal(framesOf(frames, 'design-question').length, 0);
@@ -600,11 +601,11 @@ test('no design-question once the build is halted or the agent stopped', async (
   // The process asked, and the halt (or the stop) landed after its result: the question is never sent.
   const asking = (act) => {
     let built = null;
-    const box = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: async (o) => {
+    const box = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner(async (o) => {
       const out = await mockRun(o);
       if (o.cwd.endsWith(`${sep}hero`)) act(built);
       return out;
-    } } });
+    }) } });
     built = box.build;
     return box;
   };

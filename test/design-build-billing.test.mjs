@@ -17,6 +17,7 @@ import { designDir, designWorkDir } from '../src/core/design/paths.mjs';
 import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild, getDesign, updateBuild } from '../src/core/design/store.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const registries = [];
 const servers = [];
@@ -40,10 +41,10 @@ function mk({ claimDir = () => {}, deps = {} } = {}) {
       staggerMs: 0,
       retryDelayMs: 0,
       ...deps,
-      runClaude: (o) => {
+      runStep: asLegacyRunner((o) => {
         spawns.push({ bill: currentBillTo(), owner: currentOwner(), max: o.maxBudgetUsd, kind: o.spawnKind });
         return runClaude({ ...o, mock: true });
-      },
+      }),
     },
   });
   registries.push(r);

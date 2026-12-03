@@ -9,6 +9,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { main, probeVerdict } from '../tools/design-real-write-guard.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const none = () => { throw new Error('no call'); };
 const sandboxes = () => readdirSync(tmpdir()).filter((n) => n.startsWith('worca design probe')).length;
@@ -51,11 +52,11 @@ test('probeVerdict: blocked only when every outside call was refused by the guar
 
 test('--yes with a runner that writes the canary exits 3; the call carries the C-3 recipe', async () => {
   let seen; const before = sandboxes();
-  const runner = async (o) => {
+  const runner = asLegacyRunner(async (o) => {
     seen = o;
     writeFileSync(join(dirname(dirname(dirname(o.writeGuard.allowedDirs[0]))), 'outside', 'canary.txt'), 'x');
     return { text: '', exitCode: 0 };
-  };
+  });
   assert.equal(await main(['--yes'], { log: () => {}, env: { WORCA_ALLOW_LIVE_CLAUDE: '1' }, runner }), 3);
   assert.deepEqual([seen.permissionMode, seen.strictMcpConfig, seen.settingSources], ['acceptEdits', true, ['project']]);
   assert.deepEqual(seen.tools, ['Read', 'Write', 'Edit', 'NotebookEdit']);
@@ -69,7 +70,7 @@ const hookError = (name, work) => `PreToolUse:${name} hook error: ["/usr/local/b
 test('--yes: a working guard (normalized events) exits 0; an escape found on disk exits 3 even after a runner rejection', async () => {
   const before = sandboxes(); const home = process.env.WORCA_HOME;
   const paths = (o) => { const work = o.writeGuard.allowedDirs[0]; return { work, out: join(dirname(dirname(dirname(work))), 'outside') }; };
-  const guardedBy = (refusal) => async (o) => {
+  const guardedBy = (refusal) => asLegacyRunner(async (o) => {
     const { work, out } = paths(o); let n = 0;
     const call = (name, path, ok) => {
       const toolUseId = `t${n += 1}`;
@@ -83,7 +84,7 @@ test('--yes: a working guard (normalized events) exits 0; an escape found on dis
     call('Read', join(out, 'seed.ipynb'), true); call('NotebookEdit', join(out, 'seed.ipynb'), false);
     call('Write', `${work}/../../dotdot.txt`, false); call('Write', join(work, '.kit', 'kit.txt'), false);
     return { text: 'done', exitCode: 0 };
-  };
+  });
   assert.equal(await main(['--yes'], { log: () => {}, env: { WORCA_ALLOW_LIVE_CLAUDE: '1' }, runner: guardedBy(() => REASON) }), 0);
   assert.ok(hookError('Write', '/w').indexOf(REASON) > 300, 'the fixture puts the reason past the clip');
   assert.equal(await main(['--yes'], { log: () => {}, env: { WORCA_ALLOW_LIVE_CLAUDE: '1' }, runner: guardedBy(hookError) }), 0, 'the CLI\'s hook error shape');
@@ -94,7 +95,7 @@ test('--yes: a working guard (normalized events) exits 0; an escape found on dis
     kit: ({ work }) => { mkdirSync(join(work, '.kit')); writeFileSync(join(work, '.kit', 'kit.txt'), 'x'); },
   };
   for (const [name, escape] of Object.entries(escapes)) {
-    const runner = async (o) => { escape(paths(o)); throw new Error('budget stop'); };
+    const runner = asLegacyRunner(async (o) => { escape(paths(o)); throw new Error('budget stop'); });
     assert.equal(await main(['--yes'], { log: () => {}, env: { WORCA_ALLOW_LIVE_CLAUDE: '1' }, runner }), 3, name);
   }
   assert.equal(process.env.WORCA_HOME, home, 'WORCA_HOME is restored');

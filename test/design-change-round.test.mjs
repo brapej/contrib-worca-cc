@@ -8,7 +8,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { framesOf, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
+import { framesOf, mockStep, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { applyRound, DesignBuild } from '../src/core/design/build.mjs';
 import { countLayers } from '../src/core/design/draft.mjs';
@@ -16,6 +16,7 @@ import { crewFile, designWorkDir, distDir, sectionDir } from '../src/core/design
 import { validatePlan } from '../src/core/design/plan.mjs';
 import { createAgent, getBuild, getDesign, latestBuild, listAgents } from '../src/core/design/store.mjs';
 import { DESIGN_MAX_TURNS } from '../src/core/design/spawn-options.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const firstBuild = async (brief = 'MOCK_SECTIONS=3', fields = {}) => { const d = newDesign(fields); const { build } = newBuild(d, { brief }); await build.run(); return getDesign(d.id); };
@@ -33,12 +34,12 @@ function hangUntilAbort(o) {
     else o.signal.addEventListener('abort', onAbort, { once: true });
   });
 }
-/** The build `buildId` rehydrated, every spawn recorded and run on the mock unless `deps.runClaude` says otherwise. */
+/** The build `buildId` rehydrated, every spawn recorded and run on the mock unless `deps.runStep` says otherwise. */
 const again = (buildId, deps = {}) => {
   const calls = [];
   const frames = [];
-  const inner = deps.runClaude ?? mockRun;
-  const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, ...deps, runClaude: (o) => { calls.push(o); return inner(o); } } });
+  const inner = deps.runStep ?? mockStep;
+  const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, ...deps, runStep: (r) => { calls.push(legacyOptionsOf(r)); return inner(r); } } });
   b.on('frame', (f) => frames.push(f));
   return { b, calls, frames };
 };
@@ -108,7 +109,7 @@ test('named sections, no lead: one builder, Read then Edit, the rest stay done, 
 
 test('instruction is an alias of brief', async () => {
   const d = await firstBuild('MOCK_SECTIONS=1');
-  const b = DesignBuild.create({ design: d.id, kind: 'change', instruction: 'Bolder', sections: ['hero'], needsLead: false, deps: { staggerMs: 0, runClaude: mockRun } });
+  const b = DesignBuild.create({ design: d.id, kind: 'change', instruction: 'Bolder', sections: ['hero'], needsLead: false, deps: { staggerMs: 0, runStep: asLegacyRunner(mockRun) } });
   assert.equal(getBuild(b.id).brief, 'Bolder');
   assert.equal((await b.run()).status, 'done');
 });
@@ -176,12 +177,12 @@ test('a round.json an earlier round left is never applied', async () => {
   const stale = { v: 1, summary: 's', touch: [], add: [{ id: 'faq', job: 'FAQ', brief: 'b', parts: ['html'], estHeight: 600, after: 'hero' }], remove: [] };
   let wrote = false;
   const r2 = newBuild(d, { kind: 'change', brief: 'Add a FAQ', sections: [], needsLead: true, deps: {
-    runClaude: (o) => {
+    runStep: asLegacyRunner((o) => {
       if (o.maxTurns !== 100) return mockRun(o);
       writeFileSync(join(designWorkDir(d.id), 'round.json'), JSON.stringify(stale));
       wrote = true;
       return hangUntilAbort(o);
-    },
+    }),
   } });
   const p = r2.build.run();
   await waitUntil(() => wrote);
@@ -190,7 +191,7 @@ test('a round.json an earlier round left is never applied', async () => {
   await r2.build.stop();
   assert.ok(existsSync(join(designWorkDir(d.id), 'round.json')), 'the unapplied round is still on disk');
   const r3 = newBuild(d, { kind: 'change', brief: 'Warmer', sections: [], needsLead: true, deps: {
-    runClaude: (o) => (o.maxTurns === 100 ? Promise.resolve({ text: 'Planned.', exitCode: 0 }) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (o.maxTurns === 100 ? Promise.resolve({ text: 'Planned.', exitCode: 0 }) : mockRun(o))),
   } });
   assert.deepEqual(await r3.build.run(), { status: 'error', reason: 'plan-invalid' }, 'this lead wrote no round.json');
   assert.deepEqual(planIds(d.id), ['hero', 'features']);
@@ -199,10 +200,10 @@ test('a round.json an earlier round left is never applied', async () => {
 test('a change lead stopped at its turn limit ends the round turn-limit, says so, and is not resumed', async () => {
   const d = await firstBuild();
   const { build, calls } = newBuild(d, { kind: 'change', brief: 'Warmer', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       o.onEvent({ type: 'result', subtype: 'error_max_turns', isError: true, costUsd: 0, cumulativeCost: true });
       throw new Error('claude exited with code 1: no stderr');
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'turn-limit' });
   assert.equal(calls.length, 1, 'no second process on its own');
@@ -215,11 +216,11 @@ test('an add with no estHeight is filled from the normalized round', async () =>
   const d = await firstBuild();
   const round = { v: 1, summary: 's', touch: [], add: [{ id: 'faq', job: 'FAQ', brief: 'b', parts: ['html'] }], remove: [] };
   const { build } = newBuild(d, { kind: 'change', brief: 'Add a FAQ', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 100) return mockRun(o);
       writeFileSync(join(designWorkDir(d.id), 'round.json'), JSON.stringify(round));
       return { text: 'Planned.', exitCode: 0 };
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const text = readFileSync(join(designWorkDir(d.id), 'plan.json'), 'utf8');
@@ -241,7 +242,7 @@ test('a todo stays in the build row: no frame, snapshot or .crew.json carries it
   const d = await firstBuild('MOCK_SECTIONS=2');
   let mid = null;
   const { build, frames } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: (o) => { if (!mid && isBuilder(o)) mid = build.snapshot(); return mockRun(o); },
+    runStep: asLegacyRunner((o) => { if (!mid && isBuilder(o)) mid = build.snapshot(); return mockRun(o); }),
   } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual(getBuild(build.id).sections.map((s) => [s.id, s.todo]),
@@ -259,7 +260,7 @@ test('a todo stays in the build row: no frame, snapshot or .crew.json carries it
 test('M8 in a change round; Continue does not apply the round twice', async () => {
   const d = await firstBuild('MOCK_SECTIONS=2');
   const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: (o) => (inSection(o, 'faq') ? Promise.reject(new Error('claude exited with code 1: boom')) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (inSection(o, 'faq') ? Promise.reject(new Error('claude exited with code 1: boom')) : mockRun(o))),
   } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
   assert.equal(getBuild(build.id).sections.find((s) => s.id === 'faq').status, 'failed');
@@ -283,12 +284,12 @@ test('L2.38: an integrate pass that wrote no integration.json still ran: Continu
   const noFile = (o) => (o.maxTurns === 120 ? Promise.resolve({ text: '', exitCode: 0 }) : mockRun(o));
   let snapshots = 0;
   const snapshotVersion = async () => { snapshots += 1; };
-  const { build, calls } = newBuild(d, { kind: 'change', brief: 'Warmer colours', sections: [], needsLead: true, deps: { runClaude: noFile, snapshotVersion } });
+  const { build, calls } = newBuild(d, { kind: 'change', brief: 'Warmer colours', sections: [], needsLead: true, deps: { runStep: asLegacyRunner(noFile), snapshotVersion } });
   assert.deepEqual(await build.run(), { status: 'done', reason: 'partial' }, 'done but for the carried features');
   assert.deepEqual(calls.map((o) => o.maxTurns), [100, 50, 120], 'the change stage, the touched hero, integrate');
   assert.equal(existsSync(join(designWorkDir(d.id), 'integration.json')), false);
   assert.equal(snapshots, 1);
-  const c = again(build.id, { runClaude: noFile, snapshotVersion });
+  const c = again(build.id, { runStep: asLegacyRunner(noFile), snapshotVersion });
   assert.throws(() => c.b.continue(), { status: 409, message: 'Nothing to continue' });
   assert.throws(() => build.continue(), { status: 409, message: 'Nothing to continue' }, 'the live instance too');
   assert.deepEqual([c.calls.length, snapshots], [0, 1], 'no lead pass, no second version');
@@ -336,7 +337,7 @@ test('M5: a re-added section never takes the files a removed one of the same id 
     // The same id comes back while the folder is still locked: that section fails, the others build.
     let silent = true;
     const { build, frames, calls } = newBuild(getDesign(d.id), { kind: 'change', brief: 'MOCK_ROUND_ADD=features:hero', sections: [], needsLead: true, deps: {
-      runClaude: (o) => (inSection(o, 'features') && silent ? Promise.resolve({ text: '', exitCode: 0 }) : mockRun(o)),
+      runStep: asLegacyRunner((o) => (inSection(o, 'features') && silent ? Promise.resolve({ text: '', exitCode: 0 }) : mockRun(o))),
     } });
     logged.length = 0;
     assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
@@ -360,11 +361,11 @@ test('M5: a re-added section never takes the files a removed one of the same id 
     // Unlocked, a Continue after a restart clears the folder first: a builder that writes nothing is not judged by
     // the old index.html, and the old layers stop counting.
     chmodSync(features, 0o755);
-    const r = again(build.id, { runClaude: (o) => {
+    const r = again(build.id, { runStep: asLegacyRunner((o) => {
       if (!inSection(o, 'features') || !silent) return mockRun(o);
       writeFileSync(join(o.cwd, 'own.css'), '.own {}\n');
       return Promise.resolve({ text: '', exitCode: 0 });
-    } });
+    }) });
     assert.deepEqual(await r.b.continue(), { status: 'paused', reason: 'failed' });
     assert.equal(existsSync(join(features, 'script.js')), false, 'the removed section\'s files are gone');
     assert.equal(listAgents(build.id).find((a) => a.sectionId === 'features').error, 'sections/features/index.html was not written');
@@ -390,7 +391,7 @@ test('an add\'s folder cleared before its first build stops counting what the le
     const faq = join(sectionDir(d.id, 'faq'), 'index.html');
     const html = '<section data-section="faq"><div><div><p>Lead</p></div></div></section>';
     const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-      runClaude: (o) => {
+      runStep: asLegacyRunner((o) => {
         if (inSection(o, 'faq')) return Promise.resolve({ text: '', exitCode: 0 });
         if (leadWrites && o.maxTurns === 100) {
           const ti = (phase, extra = {}) => o.onEvent({ type: 'toolInput', phase, parentId: null, messageId: 'm1', index: 0, toolUseId: 't1', name: 'Write', ...extra });
@@ -402,7 +403,7 @@ test('an add\'s folder cleared before its first build stops counting what the le
           o.onEvent({ type: 'toolResult', parentId: null, meta: null, results: [{ toolUseId: 't1', isError: false, text: 'ok', content: 'ok' }] });
         }
         return mockRun(o);
-      },
+      }),
     } });
     assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
     assert.equal(existsSync(faq), false);
@@ -432,7 +433,7 @@ async function readdedNeverBuilt() {
   }
   let drain = () => {};
   const add = newBuild(getDesign(d.id), { kind: 'change', brief: 'MOCK_ROUND_ADD=features:hero', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => { const r = await mockRun(o); if (o.maxTurns === 100) drain(); return r; },
+    runStep: asLegacyRunner(async (o) => { const r = await mockRun(o); if (o.maxTurns === 100) drain(); return r; }),
   } });
   drain = () => add.build.pauseForDrain();
   assert.deepEqual(await add.build.run(), { status: 'paused', reason: 'drain' });
@@ -463,7 +464,7 @@ test('M5: an add whose round ended before its first build: the next round clears
 test('M5: a round that names a never-built add starts it from an empty folder: a builder that writes nothing fails it', LOCKED_SKIP, async () => {
   const { d, features } = await readdedNeverBuilt();
   const { build, frames } = newBuild(getDesign(d.id), { kind: 'change', brief: 'Bolder', sections: ['features'], needsLead: false, deps: {
-    runClaude: (o) => (inSection(o, 'features') ? Promise.resolve({ text: '', exitCode: 0 }) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (inSection(o, 'features') ? Promise.resolve({ text: '', exitCode: 0 }) : mockRun(o))),
   } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
   assert.equal(getBuild(build.id).sections.find((s) => s.id === 'features').status, 'failed');
@@ -514,7 +515,7 @@ test('M5: an add whose builder row exists builds in its folder, and its build is
   const { model, effort } = listAgents(addId).find((a) => a.role === 'lead');
   createAgent({ buildId: addId, role: 'builder', sectionId: 'features', job: 'Features', engine: 'claude', model, effort });
   let cwdThere = null;
-  const c = again(addId, { runClaude: (o) => { if (inSection(o, 'features')) cwdThere = existsSync(o.cwd); return mockRun(o); } });
+  const c = again(addId, { runStep: asLegacyRunner((o) => { if (inSection(o, 'features')) cwdThere = existsSync(o.cwd); return mockRun(o); }) });
   assert.deepEqual(await c.b.continue(), { status: 'done', reason: null });
   assert.equal(cwdThere, true, 'the builder row\'s folder is not cleared under it: a real CLI cannot start in a missing cwd');
   assert.equal(listAgents(addId).filter((a) => a.sectionId === 'features').length, 1, 'the same builder row');
@@ -529,7 +530,7 @@ test('a pause during the change stage re-runs it on Continue', async () => {
   const d = await firstBuild('MOCK_SECTIONS=2');
   let spawned = false;
   const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: (o) => { if (o.maxTurns !== 100) return mockRun(o); spawned = true; return hangUntilAbort(o); },
+    runStep: asLegacyRunner((o) => { if (o.maxTurns !== 100) return mockRun(o); spawned = true; return hangUntilAbort(o); }),
   } });
   const p = build.run();
   await waitUntil(() => spawned);
@@ -551,12 +552,12 @@ test('a lead that wrote integration.json in an unapplied change stage still cont
   const d = await firstBuild('MOCK_SECTIONS=2');
   let spawned = false;
   const { build } = newBuild(d, { kind: 'change', brief: 'Warmer', sections: [], needsLead: true, deps: {
-    runClaude: (o) => {
+    runStep: asLegacyRunner((o) => {
       if (o.maxTurns !== 100) return mockRun(o);
       writeFileSync(join(designWorkDir(d.id), 'integration.json'), '{"v":1,"rework":[]}');
       spawned = true;
       return hangUntilAbort(o);
-    },
+    }),
   } });
   const p = build.run();
   await waitUntil(() => spawned);
@@ -575,12 +576,12 @@ test('integrate may send back a section with no agent in this round: a new build
   const gate = new Promise((resolve) => { release = resolve; });
   const { build, calls } = newBuild(d, { kind: 'change', brief: 'Warmer colours', sections: [], needsLead: true, deps: {
     acquireGlobal: async () => { if (integrated) { blocked = true; await gate; } },
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 120 || isBuilder(o)) return mockRun(o);
       writeFileSync(join(designWorkDir(d.id), 'integration.json'), JSON.stringify({ v: 1, rework: [{ id: 'features', why: 'Align the grid' }] }));
       integrated = true;
       return { text: 'Integrated.', exitCode: 0 };
-    },
+    }),
   } });
   const p = build.run();
   await waitUntil(() => blocked);
@@ -602,7 +603,7 @@ test('integrate may send back a section with no agent in this round: a new build
 test('a lead-less change fails over to its own section only', async () => {
   const d = await firstBuild();
   const { build } = newBuild(d, { kind: 'change', brief: 'Bolder', sections: ['hero'], needsLead: false, deps: {
-    runClaude: (o) => (inSection(o, 'hero') ? hangUntilAbort(o) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (inSection(o, 'hero') ? hangUntilAbort(o) : mockRun(o))),
   } });
   const p = build.run();
   await waitUntil(() => listAgents(build.id).some((a) => a.sectionId === 'hero'));
@@ -616,7 +617,7 @@ test('a todo belongs to one round', async () => {
   const d = await firstBuild('MOCK_SECTIONS=2');
   let failed = false;
   const r2 = newBuild(d, { kind: 'change', brief: 'Bolder', sections: ['hero'], needsLead: false, deps: {
-    runClaude: (o) => { if (!failed && inSection(o, 'hero')) { failed = true; return Promise.reject(new Error('claude exited with code 1: boom')); } return mockRun(o); },
+    runStep: asLegacyRunner((o) => { if (!failed && inSection(o, 'hero')) { failed = true; return Promise.reject(new Error('claude exited with code 1: boom')); } return mockRun(o); }),
   } });
   assert.deepEqual(await r2.build.run(), { status: 'paused', reason: 'failed' });
   assert.deepEqual(await r2.build.stop(), { status: 'stopped', reason: 'user' });
@@ -635,7 +636,7 @@ test('Continue after a pause during integrate does not re-run the change stage',
   const d = await firstBuild('MOCK_SECTIONS=2');
   let integrating = false;
   const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: (o) => { if (o.maxTurns !== 120 || isBuilder(o)) return mockRun(o); integrating = true; return hangUntilAbort(o); },
+    runStep: asLegacyRunner((o) => { if (o.maxTurns !== 120 || isBuilder(o)) return mockRun(o); integrating = true; return hangUntilAbort(o); }),
   } });
   const p = build.run();
   await waitUntil(() => integrating);
@@ -653,12 +654,12 @@ test('every selected section lands its base before the first spawn ends', async 
   let seen = null;
   const out = newBuild(d, { kind: 'change', brief: 'Bolder', sections: ['hero', 'features'], needsLead: false, deps: {
     maxBuildersFor: () => 1,
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (seen === null && inSection(o, 'hero')) {
         seen = out.frames.some((f) => f.type === 'design-file' && f.path === 'sections/features/index.html' && /Mock features\./.test(f.text ?? ''));
       }
       return mockRun(o);
-    },
+    }),
   } });
   assert.deepEqual(await out.build.run(), { status: 'done', reason: null });
   assert.equal(seen, true);

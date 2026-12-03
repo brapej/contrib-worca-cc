@@ -17,6 +17,7 @@ import { listPictures } from '../src/core/design/store.mjs';
 import { imagesReady } from '../src/core/images.mjs';
 import { updateImages } from '../src/core/settings.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 
 useDesignEnv(after);
@@ -40,7 +41,7 @@ const seenRun = (texts) => async (o) => { const r = await runClaude({ ...o, mock
 test('1 a slow picture: the command ends with 3, the lead waits again with the name alone, one ask, one picture', async () => {
   const slow = { ...on, generatePicture: async (o) => { await sleep(900, o.signal); return gen(o); } };
   const d = newDesign(); const texts = [];
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE=hero:wide MOCK_PICTURE_WAIT_MS=250', deps: { ...slow, runClaude: seenRun(texts) } });
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE=hero:wide MOCK_PICTURE_WAIT_MS=250', deps: { ...slow, runStep: asLegacyRunner(seenRun(texts)) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.match(texts[0], /Pictures: hero 3(,3)*,0\./, 'first 3, then the name alone until 0');
   assert.deepEqual(readdirSync(picturesDir(d.id)).filter((n) => n.endsWith('.ask.json')), ['hero.ask.json'], 'the name alone wrote no ask');
@@ -51,7 +52,7 @@ test('2 a refused description in mock mode: a failed row and frame, the reason p
   await updateImages({ service: 'other', baseUrl: 'http://127.0.0.1:9/v1', model: 'mock-model', apiKey: 'mock-key', price: 0.02 });   // the sandbox home's service
   assert.equal(imagesReady(), true);
   const d = newDesign(); const texts = [];
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE_FAIL=bad:wide MOCK_PICTURE=good:square', deps: { runClaude: seenRun(texts) } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE_FAIL=bad:wide MOCK_PICTURE=good:square', deps: { runStep: asLegacyRunner(seenRun(texts)) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const rows = listPictures(d.id); const bad = rows.find((r) => r.name === 'bad');
   assert.deepEqual([bad.state, bad.reason, bad.file, bad.costUsd], ['failed', 'the image service refused this description: mock', null, null]);
@@ -64,7 +65,7 @@ test('2 a refused description in mock mode: a failed row and frame, the reason p
 });
 test('3 no Picture kit line: the tokens do nothing', async () => {
   const d = newDesign({ pictures: false }); const texts = [];
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE=hero:wide', deps: { ...on, runClaude: seenRun(texts) } });
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_PICTURE=hero:wide', deps: { ...on, runStep: asLegacyRunner(seenRun(texts)) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.doesNotMatch(texts[0], /Pictures:/); assert.equal(gen.calls.length, 0);
 });

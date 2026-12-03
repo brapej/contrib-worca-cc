@@ -9,6 +9,7 @@ import { prepare } from '../src/core/db.mjs';
 import { distDir } from '../src/core/design/paths.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const hung = (brief, deps) => newBuild(newDesign(), { brief, deps });
@@ -96,10 +97,10 @@ test('stopping the lead while it plans stops the build; while it integrates only
   await waitForFrame(a.frames, (f) => f.type === 'design-agent' && f.status !== 'starting');
   a.build.stopAgent(framesOf(a.frames, 'design-agent')[0].agentId);
   assert.deepEqual(await pa, { status: 'stopped', reason: 'user' });
-  // integrate case: deps.runClaude hangs on maxTurns 120 until aborted; stopAgent(lead) -> result { status:'done', reason:null }, dist exists
+  // integrate case: deps.runStep hangs on maxTurns 120 until aborted; stopAgent(lead) -> result { status:'done', reason:null }, dist exists
   const d = newDesign(); let leadAtSnapshot = null; let bid = null;
   const b = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: {
-    runClaude: (o) => (o.maxTurns === 120 ? hangUntilAbort(o) : mockRun(o)),
+    runStep: asLegacyRunner((o) => (o.maxTurns === 120 ? hangUntilAbort(o) : mockRun(o))),
     snapshotVersion: async () => { leadAtSnapshot = listAgents(bid).find((x) => x.role === 'lead').status; },
   } });
   bid = b.build.id;
@@ -188,7 +189,7 @@ test('M7: a halt that lands after the last check before a spawn, at any microtas
           if (++asked === nth) void microtasks(k).then(() => { halted = true; build.pauseForDrain(); });
           return { blocked: false };
         },
-        runClaude: (o) => { if (halted) late.push(o.cwd.split(sep).at(-1)); return mockRun(o); },
+        runStep: asLegacyRunner((o) => { if (halted) late.push(o.cwd.split(sep).at(-1)); return mockRun(o); }),
       } });
       const end = await within(build.run());
       assert.deepEqual(late, [], `spawn ${nth}, halt after ${k} microtasks: no process starts once halted`);
@@ -254,7 +255,7 @@ test('stop one ends a wait for the machine slot', async () => {
 test('a booking writes the agent row\'s cost with its ledger row and sends fresh figures, before the process ends', async () => {
   let built = null; let atResult = null; let buildAtResult = null; let sessionAtResult = null; let framed = null;
   const near = (v, want) => Math.abs(v - want) < 1e-9;
-  const { build, frames } = hung('MOCK_SECTIONS=1', { runClaude: async (o) => {
+  const { build, frames } = hung('MOCK_SECTIONS=1', { runStep: asLegacyRunner(async (o) => {
     if (!o.cwd.endsWith(`${sep}hero`)) return mockRun(o);
     writeFileSync(join(o.cwd, 'index.html'), '<section data-section="hero"><h2>Hero</h2></section>\n');
     o.onEvent({ type: 'result', subtype: 'success', costUsd: 0.01, cumulativeCost: true, parentId: null });
@@ -267,7 +268,7 @@ test('a booking writes the agent row\'s cost with its ledger row and sends fresh
       agent: framesOf(frames, 'design-agent').some((f) => f.sectionId === 'hero' && f.status !== 'done' && near(f.costUsd, 0.01)),
       build: framesOf(frames, 'design-build').some((f) => near(f.stats.costUsd, 0.01)),
     };
-  } });
+  }) });
   built = build;
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(near(atResult, 0.01), `the row has the booked cost at once (${atResult})`);
@@ -281,7 +282,7 @@ test('a booking writes the agent row\'s cost with its ledger row and sends fresh
 
 test('a process that sent its result books nothing at the exit, even with priced usage still open', async () => {
   let built = null; let openUsd = null;
-  const { build } = hung('MOCK_SECTIONS=1', { runClaude: async (o) => {
+  const { build } = hung('MOCK_SECTIONS=1', { runStep: asLegacyRunner(async (o) => {
     if (!o.cwd.endsWith(`${sep}hero`)) return mockRun(o);
     writeFileSync(join(o.cwd, 'index.html'), '<section data-section="hero"><h2>Hero</h2></section>\n');
     o.onEvent({ type: 'session', sessionId: 'sess-hero', model: 'claude-sonnet-5-5', init: true });
@@ -289,7 +290,7 @@ test('a process that sent its result books nothing at the exit, even with priced
     // A main-thread message opened after the result: priced usage the meter still holds at the exit.
     o.onEvent({ type: 'usage', messageId: 'late', parentId: null, phase: 'start', usage: { input_tokens: 1000, output_tokens: 500 } });
     openUsd = built._agents.find((a) => a.sectionId === 'hero').meter.snapshot().estimatedUsd;
-  } });
+  }) });
   built = build;
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(openUsd > 0, `the late usage is priced and open at the exit (${openUsd})`);
@@ -314,10 +315,10 @@ test('stop one reaches an agent with no process: a builder in its retry wait end
 
 test('a stopped section is stopped at once: the integrate pass and .crew.json already see it', async () => {
   let seen = null; let built = null;
-  const { build, frames } = hung('MOCK_SECTIONS=2 MOCK_HANG_SECTION=hero', { runClaude: (o) => {
+  const { build, frames } = hung('MOCK_SECTIONS=2 MOCK_HANG_SECTION=hero', { runStep: asLegacyRunner((o) => {
     if (o.maxTurns === 120) seen = getBuild(built.id).sections.map((s) => s.status);
     return mockRun(o);
-  } });
+  }) });
   built = build;
   const p = build.run();
   await waitForFrame(frames, (f) => f.type === 'design-delta' && f.sectionId === 'hero');
@@ -336,13 +337,13 @@ test('a stopped section is stopped at once: the integrate pass and .crew.json al
 
 test('L2.31: an abort that lands after an error result keeps the result\'s outcome', async () => {
   let built = null;
-  const { build } = hung('MOCK_SECTIONS=1', { runClaude: async (o) => {
+  const { build } = hung('MOCK_SECTIONS=1', { runStep: asLegacyRunner(async (o) => {
     if (!o.cwd.endsWith(`${sep}hero`)) return mockRun(o);
     writeFileSync(join(o.cwd, 'index.html'), '<section data-section="hero"><h2>Hero</h2></section>\n');
     o.onEvent({ type: 'result', subtype: 'error_max_turns', parentId: null });
     built.stopAgent(agentOf(built, 'hero').id);
     throw abortError();
-  } });
+  }) });
   built = build;
   assert.deepEqual(await build.run(), { status: 'done', reason: null }, 'judged by its output, like the same result with no abort');
   assert.deepEqual(getBuild(build.id).sections.map((s) => s.status), ['done']);
@@ -353,7 +354,7 @@ test('a waiter parked on an agent wakes with null at a halt or a stop; a paused 
   // The seam the question pass waits on: `_park` parks, `_wake` resolves it, a halt or a stop resolves it with null.
   const parkOn = ({ onParked, stopFirst = false } = {}) => {
     const parked = []; let built = null;
-    const box = hung('MOCK_SECTIONS=2', { runClaude: async (o) => {
+    const box = hung('MOCK_SECTIONS=2', { runStep: asLegacyRunner(async (o) => {
       if (!o.cwd.endsWith(`${sep}hero`)) return mockRun(o);
       const agent = built._agents.find((x) => x.sectionId === 'hero');
       if (stopFirst) built.stopAgent(agent.id);
@@ -364,7 +365,7 @@ test('a waiter parked on an agent wakes with null at a halt or a stop; a paused 
       parked.push(v);
       if (v === null) throw abortError();
       return mockRun(o);
-    } });
+    }) });
     built = box.build;
     return { ...box, parked };
   };
@@ -446,11 +447,11 @@ test('a park resolves null at once for an agent marked stopped or whose stop sig
 
 test('stop one aborts only that agent\'s process', async () => {
   const signals = new Map();
-  const { build } = hung('MOCK_SECTIONS=2', { runClaude: (o) => {
+  const { build } = hung('MOCK_SECTIONS=2', { runStep: asLegacyRunner((o) => {
     if (!o.cwd.includes(`${sep}sections${sep}`)) return mockRun(o);
     signals.set(o.cwd.split(sep).at(-1), o.signal);
     return hangUntilAbort(o);
-  } });
+  }) });
   const p = build.run();
   await waitUntil(() => build.runningCount === 2 && signals.size === 2);
   assert.equal(build.stopAgent(agentOf(build, 'hero').id), true);

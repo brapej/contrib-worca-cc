@@ -21,6 +21,7 @@ import { createDesignBuilds, ROUND_STARTING } from '../src/core/design/registry.
 import { DESIGN_ROUTES, registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild, getDesign, listAgents, updateBuild, updateDesign } from '../src/core/design/store.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const servers = [];
 const registries = [];
@@ -405,7 +406,7 @@ test('continue: 202 with sections or with no body; 409, 422, 403, 503, credentia
 
   // The mock off (mockEnabled reads the env): the gate refuses before anything starts.
   const spawns = [];
-  const live = registry({ deps: { mock: false, runClaude: async (o) => { spawns.push(o); throw new Error('no live Claude in tests'); } } });
+  const live = registry({ deps: { mock: false, runStep: asLegacyRunner(async (o) => { spawns.push(o); throw new Error('no live Claude in tests'); }) } });
   const credential = await mkApp({ designBuilds: live, brokerStartRefusal: async (req, models) => { asked.push(models); return 'no key'; } });
   const saved = { WORCA_MOCK: process.env.WORCA_MOCK, ORCH_MOCK: process.env.ORCH_MOCK };
   delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK;
@@ -422,7 +423,7 @@ test('continue: 202 with sections or with no body; 409, 422, 403, 503, credentia
 
   // `by` is the person asking: their Continue is billed to them.
   const billed = [];
-  const billing = registry({ deps: { runClaude: (o) => { billed.push(currentBillTo()); return runClaude({ ...o, mock: true }); } } });
+  const billing = registry({ deps: { runStep: asLegacyRunner((o) => { billed.push(currentBillTo()); return runClaude({ ...o, mock: true }); }) } });
   const billApp = await mkApp({ designBuilds: billing });
   const prevHeader = process.env.WORCA_IDENTITY_HEADER;
   process.env.WORCA_IDENTITY_HEADER = 'x-test-user';

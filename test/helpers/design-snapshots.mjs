@@ -1,5 +1,5 @@
-// test/helpers/design-snapshots.mjs — what the harness CLI receives for a Design agent: designSpawnOptions ->
-// runClaude -> the adapter, for the lead's plan pass and a section builder, on every harness Design runs on (Goose is
+// test/helpers/design-snapshots.mjs — what the harness CLI receives for a Design agent: designSpawnRequest ->
+// runStep -> the adapter, for the lead's plan pass and a section builder, on every harness Design runs on (Goose is
 // refused: design/engines.mjs DESIGN_ENGINES).
 //
 // Regenerating (after a DELIBERATE change, review the diff):
@@ -10,8 +10,9 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { useTempHome } from './temp-home.mjs';
-import { runClaude } from '../../src/core/claude-runner.mjs';
-import { designSpawnOptions } from '../../src/core/design/spawn-options.mjs';
+import { runStep } from '../../src/core/harness/run-step.mjs';
+import { withRequest } from '../../src/core/harness/request.mjs';
+import { designSpawnRequest } from '../../src/core/design/spawn-options.mjs';
 import { designWorkDir, sectionDir } from '../../src/core/design/paths.mjs';
 import { tapRunner } from './spawn-snapshot.mjs';
 import { fakeClaude } from './fake-claude.mjs';
@@ -51,9 +52,9 @@ export function defineDesignSnapshots(harnesses, { after, afterEach }) {
         const dir = caseDir(fakeDir, `${harness}-${name}`);
         const fake = h.make(dir);
         mkdirSync(r.sectionId ? sectionDir(DESIGN_ID, r.sectionId) : designWorkDir(DESIGN_ID), { recursive: true });
-        const opts = designSpawnOptions({ ...r, engine: harness, kind: 'web', agentId: 'agent-1', buildId: 'build-1', designId: DESIGN_ID, projectDir,
+        const request = designSpawnRequest({ ...r, engine: harness, kind: 'web', agentId: 'agent-1', buildId: 'build-1', designId: DESIGN_ID, projectDir,
           prompt: 'Design the landing page.', model: h.model, effort: 'medium', maxBudgetUsd: null, denyRules: ['Read(~/.ssh/**)'] });
-        const tap = await tapRunner(() => runClaude({ ...opts, bin: fake.bin }));
+        const tap = await tapRunner(() => runStep(withRequest(request, { bin: fake.bin })));
         const rec = h.read(fake);
         assert.ok(rec, `${harness} ${name}: the fake CLI was spawned (${tap.error?.message || 'no error'})`);
         assertCase({ harness, name, rec, tap, scrub: caseScrubber([[projectDir, '<PROJECT_DIR>'], [dir, '<FAKE_DIR>']]), leaks: scratch });
