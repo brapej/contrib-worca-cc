@@ -5,8 +5,8 @@
 // returns it without re-running unless force. Recorded in sub_agents for cost parity.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runClaude } from './claude-runner.mjs';
-import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -82,10 +82,10 @@ export function normalizeOverview(parsed) {
 /**
  * On-demand: read persisted artifacts, run a one-shot agent, persist + return
  * the overview. Idempotent — returns the cached overview.json unless force.
- * `runClaudeImpl` and `pickModel` (modelForJob) are injectable for tests. A job with no model throws a
+ * `runStepImpl` (the step runner) and `pickModel` (modelForJob) are injectable for tests. A job with no model throws a
  * JobModelRefusal (status 409).
  */
-export async function generateOverview(key, id, { model, signal, force = false, runClaudeImpl = runClaude, pickModel = modelForJob } = {}) {
+export async function generateOverview(key, id, { model, signal, force = false, runStepImpl = runStep, pickModel = modelForJob } = {}) {
   const row = lookupPipelineRow(key, id);
   if (!row) throw new Error('pipeline not found');
   const dir = await runDirForRow(row);
@@ -112,16 +112,16 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   const startedAt = new Date().toISOString();
   // Pure reasoning over the prompt: no tool of any kind and no MCP server, on every harness (harness/presets.mjs). Without
   // them a CLI's default tool set under acceptEdits could act on the prompt's text.
-  const { text } = await runClaudeImpl({
-    ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: OVERVIEW_SYSTEM_PROMPT, prompt, model: runModel, effort: pick.effort ?? AUX_EFFORT,
-      modelEnv: routed ? resolveModelEnv(runModel) : undefined }),
+  const { text } = await runStepImpl(textCallRequest({
+    harness: engine, cwd: dir, systemPrompt: OVERVIEW_SYSTEM_PROMPT, prompt, model: runModel, effort: pick.effort ?? AUX_EFFORT,
+    modelEnv: routed ? resolveModelEnv(runModel) : undefined,
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;
       costUsd = e.costUsd;
       usage = e.usage ?? null;
     }),
-  });
+  }));
 
   const overview = normalizeOverview(safeParseJson(text));
   await writeFile(join(dir, OVERVIEW_FILE), JSON.stringify(overview, null, 2));

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const whome = useTempHome(after);
 let srv, port, deps, saved, config;
@@ -21,7 +22,7 @@ before(async () => {
   config = await import('../src/core/config.mjs');
   saved = { ...deps };
   deps.mock = () => false;
-  deps.run = async (o) => { calls.push(o); return { text: 'ok' }; };
+  deps.run = asLegacyRunner(async (o) => { calls.push(o); return { text: 'ok' }; });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   port = srv.address().port;
 });

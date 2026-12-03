@@ -30,6 +30,7 @@ import { checkRows } from './helpers/rows.mjs';
 import { withEnv } from './helpers/with-env.mjs';
 import { setMockSourceResponses } from '../src/core/plugin-shim.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const NO_ADO = { WORCA_ADO_TOKEN: undefined, WORCA_ADO_READ_TOKEN: undefined, WORCA_ADO_WRITE_TOKEN: undefined, AZURE_DEVOPS_EXT_PAT: undefined };
 const WITH_ADO = { ...NO_ADO, WORCA_ADO_TOKEN: 'pat' };
@@ -921,7 +922,7 @@ test('POST /api/pr/describe drafts the description from the run — no gh needed
     cmd === 'gh' ? { ok: false, stdout: '', stderr: 'not found', code: 127 }
                  : { ok: true, stdout: '', stderr: '', code: 0 }));
   const seen = [];
-  prDesc.setRunClaude(async (o) => { seen.push(o); return { text: '```markdown\n## Summary\nDoes x.\n```' }; });
+  prDesc.setRunStep(asLegacyRunner(async (o) => { seen.push(o); return { text: '```markdown\n## Summary\nDoes x.\n```' }; }));
   const r = await postDescribe({ projectKey: betaKey, id: betaId, baseBranch: 'dev' });
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true, body: '## Summary\nDoes x.' });
@@ -938,7 +939,7 @@ test('POST /api/pr/describe drafts the description from the run — no gh needed
 
 test('POST /api/pr/describe: 400 without id or with a bad baseBranch, 404 for an unknown run — the model never runs', async () => {
   let calls = 0;
-  prDesc.setRunClaude(async () => { calls++; return { text: 'x' }; });
+  prDesc.setRunStep(asLegacyRunner(async () => { calls++; return { text: 'x' }; }));
   assert.equal((await postDescribe({ projectKey: betaKey })).status, 400);
   assert.equal((await postDescribe({ projectKey: betaKey, id: betaId, baseBranch: 'bad ref..' })).status, 400);
   assert.equal((await postDescribe({ projectKey: betaKey, id: 'deadbeef' })).status, 404);
@@ -947,12 +948,12 @@ test('POST /api/pr/describe: 400 without id or with a bad baseBranch, 404 for an
 });
 
 test('POST /api/pr/describe maps a signed-out CLI to 409 claude-signed-out, any other failure to 500', async () => {
-  prDesc.setRunClaude(async () => { throw new Error('claude exited with code 1: Not logged in · Please run /login'); });
+  prDesc.setRunStep(asLegacyRunner(async () => { throw new Error('claude exited with code 1: Not logged in · Please run /login'); }));
   let r = await postDescribe({ projectKey: betaKey, id: betaId });
   let j = await r.json();
   assert.equal(r.status, 409, JSON.stringify(j));
   assert.equal(j.code, 'claude-signed-out');
-  prDesc.setRunClaude(async () => ({ text: '   ' }));
+  prDesc.setRunStep(asLegacyRunner(async () => ({ text: '   ' })));
   r = await postDescribe({ projectKey: betaKey, id: betaId });
   j = await r.json();
   assert.equal(r.status, 500, JSON.stringify(j));
@@ -962,13 +963,13 @@ test('POST /api/pr/describe maps a signed-out CLI to 409 claude-signed-out, any 
 test('POST /api/pr/describe: a request the client abandons aborts the model call', async () => {
   let aborted = false;
   const started = new Promise((resolve) => {
-    prDesc.setRunClaude((o) => {
+    prDesc.setRunStep(asLegacyRunner((o) => {
       resolve();
       return new Promise((_, reject) => o.signal.addEventListener('abort', () => {
         aborted = true;
         const e = new Error('aborted'); e.name = 'AbortError'; reject(e);
       }));
-    });
+    }));
   });
   const ac = new AbortController();
   const pending = postDescribe({ projectKey: betaKey, id: betaId }, { signal: ac.signal }).catch(() => null);
@@ -1115,7 +1116,7 @@ test('POST /api/pr links the Azure Boards work item a run came from', () => with
 
 test('POST /api/pr/describe drafts for the PR host the modal names', async () => {
   const seen = [];
-  prDesc.setRunClaude(async (o) => { seen.push(o); return { text: 'Does x.' }; });
+  prDesc.setRunStep(asLegacyRunner(async (o) => { seen.push(o); return { text: 'Does x.' }; }));
   assert.equal((await postDescribe({ projectKey: betaKey, id: betaId, forge: 'azure' })).status, 200);
   assert.equal((await postDescribe({ projectKey: betaKey, id: betaId, forge: 'gitlab' })).status, 200);
   assert.equal((await postDescribe({ projectKey: betaKey, id: betaId })).status, 200);

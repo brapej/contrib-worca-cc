@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { gitDir } from './helpers/git-dir.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const whome = useTempHome(after);
 let srv, base, config, seedPipeline, proj;
@@ -55,7 +56,7 @@ test('generateOverview throws the job refusal before it reads or spawns anything
   const { JobModelRefusal } = await import('../src/core/model-roles.mjs');
   const { id, key } = await seedPipeline(proj, { title: 'overview direct', status: 'done' });
   let spawned = 0;
-  await assert.rejects(generateOverview(key, id, { runClaudeImpl: async () => { spawned += 1; return { text: '' }; } }),
+  await assert.rejects(generateOverview(key, id, { runStepImpl: asLegacyRunner(async () => { spawned += 1; return { text: '' }; }) }),
     (e) => e instanceof JobModelRefusal && e.status === 409 && e.code === 'model-role-unset');
   assert.equal(spawned, 0);
 });

@@ -9,6 +9,7 @@ import { seedPipeline } from './helpers/db-seed.mjs';
 import { persistResults, persistDiffPatch } from '../src/core/results.mjs';
 import { buildClaudeArgs } from '../src/core/claude-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 test('normalizeOverview coerces bad input to a safe shape', () => {
   assert.deepEqual(normalizeOverview(null), { narrative: '', diffFindings: [], diffCheckTruncated: false });
@@ -38,10 +39,10 @@ test('generateOverview runs agent once, caches result', async () => {
   let calls = 0;
   const fake = async () => { calls++; return { text: '{"narrative":"did x","diffFindings":[],"diffCheckTruncated":false}' }; };
 
-  const first = await generateOverview(key, id, { runClaudeImpl: fake });
+  const first = await generateOverview(key, id, { runStepImpl: asLegacyRunner(fake) });
   assert.equal(first.narrative, 'did x');
   assert.equal(calls, 1);
-  const second = await generateOverview(key, id, { runClaudeImpl: fake });
+  const second = await generateOverview(key, id, { runStepImpl: asLegacyRunner(fake) });
   assert.equal(calls, 1); // cached, agent not re-run
   assert.equal(second.narrative, 'did x');
 
@@ -68,7 +69,7 @@ test('generateOverview stays excluded from run context: no tools, no --mcp-confi
     seen = o;
     return { text: '{"narrative":"x","diffFindings":[],"diffCheckTruncated":false}' };
   };
-  await generateOverview(key, id, { runClaudeImpl: capture, force: true });
+  await generateOverview(key, id, { runStepImpl: asLegacyRunner(capture), force: true });
 
   assert.ok(seen, 'the agent ran');
   assert.deepEqual(seen.allowedTools, [], 'pure reasoning over the prompt: no tools granted');
@@ -101,13 +102,13 @@ test('the overview follows the Quick role with the project\'s team roles; a work
     const teamRoles = async (engine, d) => { teamDirs.push(d); return { roles: { claude: { quick: { model: 'claude-sonnet-4-6', effort: 'high' } } } }; };
     const fake = async (o) => { seen.push(o); return { text: '{"narrative":"x","diffFindings":[],"diffCheckTruncated":false}' }; };
     const pickModel = (job, ctx) => modelForJob(job, { ...ctx, teamRoles, claudeAuth: 'signed-in' });
-    await generateOverview(key, id, { force: true, runClaudeImpl: fake, pickModel });
+    await generateOverview(key, id, { force: true, runStepImpl: asLegacyRunner(fake), pickModel });
     assert.deepEqual([seen[0].model, seen[0].effort], ['claude-sonnet-4-6', 'high']);
     assert.equal(teamDirs.length, 1);
 
     const ws = await seedWorkspacePipeline(join(home, 'proj'), 'wk1');
     await mkdir(ws.dir, { recursive: true });
-    await generateOverview('workspaces/wk1', ws.id, { force: true, runClaudeImpl: fake, pickModel });
+    await generateOverview('workspaces/wk1', ws.id, { force: true, runStepImpl: asLegacyRunner(fake), pickModel });
     assert.equal(teamDirs.length, 1, 'a workspace row reads no team roles');
     assert.deepEqual([seen[1].model, seen[1].effort], ['claude-haiku-5-5', 'low'], 'Worca\'s Quick default at the table\'s low effort');
   } finally {

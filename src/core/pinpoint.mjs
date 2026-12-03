@@ -4,7 +4,8 @@
 // option cards as JSON. Nothing is stored; the "Go deeper in chat" path is an ordinary Ask turn.
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
-import { runClaude } from './claude-runner.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { makeRequest } from './harness/request.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv } from './config.mjs';
 import { safeParseJson } from './protocol.mjs';
@@ -113,34 +114,32 @@ export function parseAlternatives(text) {
  * @param {{action:string, quote:string, context?:string, surface?:string, source?:string}} input  validated
  * @param {{cwd:string, model?:string, effort?:string, signal?:AbortSignal, onDelta?:(t:string)=>void, run?:Function}} opts
  */
-export async function runPinpoint(input, { cwd, model, effort = AUX_EFFORT, signal, onDelta = () => {}, run = runClaude } = {}) {
+export async function runPinpoint(input, { cwd, model, effort = AUX_EFFORT, signal, onDelta = () => {}, run = runStep } = {}) {
   await mkdir(cwd, { recursive: true });
   const explain = input.action === 'explain';
   let streamed = '';
-  const { text } = await run({
-    cwd,
-    systemPrompt: explain ? EXPLAIN_SYSTEM_PROMPT : ALTERNATIVES_SYSTEM_PROMPT,
-    prompt: explain ? buildExplainPrompt(input) : buildAlternativesPrompt(input),
-    model: model || undefined,
-    modelEnv: resolveModelEnv(model || undefined),
-    effort: effort || AUX_EFFORT,
-    allowedTools: [],
-    tools: [],
-    strictMcpConfig: true,
-    settingSources: ['project'],
-    disableSlashCommands: true,
-    envScrub: true,
-    envAllowlist: [],
-    permissionMode: 'dontAsk',
-    includePartialMessages: explain,
-    spawnKind: 'aux',
-    signal,
-    onEvent: normalizingOnEvent((e) => {
-      if (!explain || e.type !== 'text' || !e.delta || e.from !== 'assistant' || typeof e.text !== 'string') return;
-      streamed += e.text;
-      onDelta(e.text);
-    }),
-  });
+  const { text } = await run(makeRequest({
+    task: {
+      instructions: explain ? EXPLAIN_SYSTEM_PROMPT : ALTERNATIVES_SYSTEM_PROMPT,
+      prompt: explain ? buildExplainPrompt(input) : buildAlternativesPrompt(input),
+    },
+    workspace: { cwd },
+    // No built-in tool of any kind and no MCP server.
+    access: { level: 'write', shell: false, search: false, web: false, subagents: false, skills: false, mcp: { only: true } },
+    model: { id: model || undefined, effort: effort || AUX_EFFORT, env: resolveModelEnv(model || undefined) },
+    isolation: { cleanEnv: true, envAllow: [] },
+    observe: {
+      partialText: explain,
+      onEvent: normalizingOnEvent((e) => {
+        if (!explain || e.type !== 'text' || !e.delta || e.from !== 'assistant' || typeof e.text !== 'string') return;
+        streamed += e.text;
+        onDelta(e.text);
+      }),
+    },
+    control: { signal },
+    billing: { kind: 'aux' },
+    extras: { claude: { permissionMode: 'dontAsk', toolLists: { allowed: [], offered: [] }, settingSources: ['project'], disableSlashCommands: true } },
+  }));
   const full = String(text ?? '').trim();
   if (explain) {
     // A run that streamed nothing (an engine without partial messages) still answers: the final text in one piece.

@@ -4,8 +4,8 @@
 // exceeded"), placeholders ("processing…") and summaries as PR-level comments; those start nothing.
 // Booked on the run that created the PR (sub_agents), like the PR description.
 import { randomUUID } from 'node:crypto';
-import { runClaude } from './claude-runner.mjs';
-import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost } from './config.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -28,10 +28,10 @@ export const TRIAGE_BODY_CAP = 6_000;
 /** A check that has not answered by then failed; the watcher tries again later. */
 export const TRIAGE_TIMEOUT_MS = 90_000;
 
-let _runClaude = runClaude;
+let _runStep = runStep;
 export const _testing = {
-  setRunClaude(fn) { _runClaude = typeof fn === 'function' ? fn : runClaude; },
-  reset() { _runClaude = runClaude; },
+  setRunStep(fn) { _runStep = typeof fn === 'function' ? fn : runStep; },
+  reset() { _runStep = runStep; },
 };
 
 export const TRIAGE_SYSTEM_PROMPT = [
@@ -93,7 +93,7 @@ const refusalWarned = new Set();
  * @returns {Promise<boolean>} whether the comment asks for code changes
  */
 export async function triagePrComment({ body, author, projectKey = null, engine = 'claude', pipelineId = null, cwd = scratchDir(), signal,
-  runClaudeImpl = _runClaude, pickModel = modelForJob } = {}) {
+  runStepImpl = _runStep, pickModel = modelForJob } = {}) {
   const helper = helperEngineFor(engine, helperHarness());
   const routed = takesRoutingEnv(helper);
   const pick = await pickModel('prTriage', { engine: helper, scope: projectKey ? { projectKey } : null });
@@ -115,17 +115,17 @@ export async function triagePrComment({ body, author, projectKey = null, engine 
   try {
     // The comment is untrusted: no tool of any kind and no MCP server (harness/presets.mjs); on Claude Code not the user's
     // ~/.claude hooks, plugins or output style either, which change how the model answers.
-    ({ text } = await runClaudeImpl({
-      ...textCallOptions({ harness: helper, cwd, systemPrompt: TRIAGE_SYSTEM_PROMPT, prompt: buildTriagePrompt({ body, author }),
-        model: model || undefined, modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
-        kind: 'aux', projectSettingsOnly: true }),
+    ({ text } = await runStepImpl(textCallRequest({
+      harness: helper, cwd, systemPrompt: TRIAGE_SYSTEM_PROMPT, prompt: buildTriagePrompt({ body, author }),
+      model: model || undefined, modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+      kind: 'aux', projectSettingsOnly: true,
       signal: ctrl.signal,
       onEvent: normalizingOnEvent((e) => {
         if (e.type !== 'result' || e.costUsd == null) return;
         costUsd = e.costUsd;
         usage = e.usage ?? null;
       }),
-    }));
+    })));
   } finally {
     clearTimeout(timer);
     if (signal) signal.removeEventListener('abort', onAbort);

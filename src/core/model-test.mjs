@@ -8,9 +8,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runClaude } from './claude-runner.mjs';
+import { runStep } from './harness/run-step.mjs';
 import { getEngine } from './engines/index.mjs';
-import { textCallOptions, readOnlyHolds, takesRoutingEnv } from './harness/presets.mjs';
+import { textCallRequest, readOnlyHolds, takesRoutingEnv } from './harness/presets.mjs';
 import { resolveModelEnv, engineOfModel, PREDEFINED_MODELS } from './config.mjs';
 import { listGlobalModels } from './settings.mjs';
 import { listPluginModels } from './plugin-models.mjs';
@@ -82,11 +82,11 @@ export function canTestModel(id) {
  * Live connectivity check for a catalog model id (global or plugin — the
  * resolution precedence is resolveModelEnv's). Explicit user action only.
  * @param {string} id catalog model id
- * @param {{signal?:AbortSignal, bin?:string, run?:typeof runClaude, signedOut?:typeof failedBecauseSignedOut}} [opts]
+ * @param {{signal?:AbortSignal, bin?:string, run?:typeof runStep, signedOut?:typeof failedBecauseSignedOut}} [opts]
  *   `run` / `signedOut` are injectable for unit tests.
  * @returns {Promise<{ok:true, text:string}|{ok:false, errorClass:(string|null), message:string, hint?:string}>}
  */
-export async function testModel(id, { signal, bin, run = runClaude, signedOut = failedBecauseSignedOut, engine = engineOfModel(id) || 'claude' } = {}) {
+export async function testModel(id, { signal, bin, run = runStep, signedOut = failedBecauseSignedOut, engine = engineOfModel(id) || 'claude' } = {}) {
   const routed = takesRoutingEnv(engine);   // Claude Code today: its routing env, its sign-in hints
   const ctrl = new AbortController();
   const onOuterAbort = () => ctrl.abort();
@@ -115,16 +115,16 @@ export async function testModel(id, { signal, bin, run = runClaude, signedOut = 
     if (OWN_SIGNIN_ENGINES.includes(engine) || engine === 'copilot') scratch = mkdtempSync(join(tmpdir(), 'worca-model-test-'));   // inside: a throw here still runs the finally
     // No tool of any kind (cwd is the server's own checkout), read-only where the harness has a read-only mode (its plan);
     // a harness with none runs it in a scratch folder: the prompt is worca's own text (harness/presets.mjs).
-    const { text } = await run({
-      ...textCallOptions({ harness: engine, cwd: scratch || process.cwd(), systemPrompt: SYSTEM, prompt: 'Reply with exactly OK.', model: id,
-        modelEnv: routed ? resolveModelEnv(id) : undefined, level: readOnlyHolds(engine, getEngine) ? 'read' : 'write',
-        // Copilot refuses --reasoning-effort on a model without reasoning (Claude Haiku 4.5: "does not support reasoning
-        // effort configuration"), and its built-in rows cannot tell which: the test names no effort there.
-        effort: engine === 'copilot' ? undefined : AUX_EFFORT,
-        permissionMode: 'acceptEdits', kind: 'test', bin }),   // kind: the credential broker's 10-minute token (broker-client.mjs)
+    const { text } = await run(textCallRequest({
+      harness: engine, cwd: scratch || process.cwd(), systemPrompt: SYSTEM, prompt: 'Reply with exactly OK.', model: id,
+      modelEnv: routed ? resolveModelEnv(id) : undefined, level: readOnlyHolds(engine, getEngine) ? 'read' : 'write',
+      // Copilot refuses --reasoning-effort on a model without reasoning (Claude Haiku 4.5: "does not support reasoning
+      // effort configuration"), and its built-in rows cannot tell which: the test names no effort there.
+      effort: engine === 'copilot' ? undefined : AUX_EFFORT,
+      permissionMode: 'acceptEdits', kind: 'test', bin,   // kind: the credential broker's 10-minute token (broker-client.mjs)
       signal: ctrl.signal,
       onEvent: () => {},
-    });
+    }));
     const reply = String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l) || '';
     if (!reply) {
       return { ok: false, errorClass: null, message: 'the model returned an empty reply' };

@@ -3,7 +3,6 @@
 // (its plan, engines/<name>-plan.mjs): Claude Code turns "no tool of any kind" into `--tools ""` and a strict MCP config,
 // Codex and Copilot into a read-only sandbox.
 import { makeRequest } from './request.mjs';
-import { legacyFromRequest } from './legacy.mjs';
 import { defaultHarness, factsOf } from '../../shared/harness/index.mjs';
 import { planFor, refusals } from './plan.mjs';
 
@@ -65,9 +64,3 @@ export function readsOwnFiles(harness) {
 export function readOnlyHolds(harness, adapterOf) {
   return !refusals(planFor(harness || defaultHarness(), { access: { level: 'read' } }, {}, { adapterOf })).length;
 }
-
-/**
- * The older options of a text call, for a caller whose runner is still runClaude-shaped (an injected test runner).
- * Every harness gets the same options; each reads its own (harness/legacy.mjs).
- */
-export const textCallOptions = (o) => legacyFromRequest(textCallRequest(o));

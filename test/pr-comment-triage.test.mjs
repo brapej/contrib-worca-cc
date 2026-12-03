@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const home = useTempHome(after, 'pr-triage-');
 const { triagePrComment, parseTriageVerdict, buildTriagePrompt, TRIAGE_BODY_CAP, TRIAGE_SYSTEM_PROMPT } = await import('../src/core/pr-comment-triage.mjs');
@@ -34,12 +35,12 @@ test('buildTriagePrompt fences the comment as data and caps it', () => {
 test('triagePrComment: one tool-less call on a Haiku-class model; the verdict comes back', async () => {
   const calls = [];
   const run = async (opts) => { calls.push(opts); return { text: 'FEEDBACK' }; };
-  assert.equal(await triagePrComment({ body: 'add a null check', author: 'bot', cwd: home, runClaudeImpl: run, models: MODELS }), true);
+  assert.equal(await triagePrComment({ body: 'add a null check', author: 'bot', cwd: home, runStepImpl: asLegacyRunner(run), models: MODELS }), true);
   assert.equal(calls.length, 1);
   assert.deepEqual([calls[0].model, calls[0].tools, calls[0].allowedTools, calls[0].strictMcpConfig], ['claude-haiku-5-5', [], [], true]);
   assert.deepEqual(calls[0].settingSources, ['project'], 'not the user\'s hooks or plugins');
   assert.match(calls[0].prompt, /add a null check/);
-  assert.equal(await triagePrComment({ body: 'Review skipped', cwd: '.', runClaudeImpl: async () => ({ text: 'OTHER' }), models: MODELS }), false);
+  assert.equal(await triagePrComment({ body: 'Review skipped', cwd: '.', runStepImpl: asLegacyRunner(async () => ({ text: 'OTHER' })), models: MODELS }), false);
 });
 
 test('triagePrComment runs on the Quick jobs role, not the Everyday one', async () => {
@@ -48,7 +49,7 @@ test('triagePrComment runs on the Quick jobs role, not the Everyday one', async 
   process.env.HOME = home; process.env.USERPROFILE = home; process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
   const file = join(home, '.worca-cc', 'settings.json');
   mkdirSync(dirname(file), { recursive: true });
-  const pick = async () => { let model; await triagePrComment({ body: 'x', cwd: home, runClaudeImpl: async (o) => { model = o.model; return { text: 'OTHER' }; }, models: MODELS }); return model; };
+  const pick = async () => { let model; await triagePrComment({ body: 'x', cwd: home, runStepImpl: asLegacyRunner(async (o) => { model = o.model; return { text: 'OTHER' }; }), models: MODELS }); return model; };
   try {
     writeFileSync(file, JSON.stringify({ modelRoles: { claude: { everyday: { model: 'claude-sonnet-5-5' } } } }));
     assert.equal(await pick(), 'claude-haiku-5-5', 'an Everyday pick does not move the check');
@@ -63,13 +64,13 @@ test('triagePrComment runs on the Quick jobs role, not the Everyday one', async 
 });
 
 test('triagePrComment throws on an unreadable reply or a failed call', async () => {
-  await assert.rejects(triagePrComment({ body: 'x', cwd: '.', runClaudeImpl: async () => ({ text: 'maybe' }), models: MODELS }), /unreadable reply/);
-  await assert.rejects(triagePrComment({ body: 'x', cwd: '.', runClaudeImpl: async () => { throw new Error('offline'); }, models: MODELS }), /offline/);
+  await assert.rejects(triagePrComment({ body: 'x', cwd: '.', runStepImpl: asLegacyRunner(async () => ({ text: 'maybe' })), models: MODELS }), /unreadable reply/);
+  await assert.rejects(triagePrComment({ body: 'x', cwd: '.', runStepImpl: asLegacyRunner(async () => { throw new Error('offline'); }), models: MODELS }), /offline/);
 });
 
 test('no Haiku regex: with an empty Quick role the check runs on Worca\'s Quick default, never a catalog Haiku', async () => {
   let model;
-  await triagePrComment({ body: 'x', cwd: home, runClaudeImpl: async (o) => { model = o.model; return { text: 'OTHER' }; },
+  await triagePrComment({ body: 'x', cwd: home, runStepImpl: asLegacyRunner(async (o) => { model = o.model; return { text: 'OTHER' }; }),
     pickModel: async (job, ctx) => { assert.equal(job, 'prTriage'); assert.equal(ctx.engine, 'claude'); return { model: 'claude-haiku-5-5', effort: 'low', refusal: null }; } });
   assert.equal(model, 'claude-haiku-5-5');
 });
@@ -80,7 +81,7 @@ test('a refusal throws without spawning, so the watcher leaves the comment unhan
   const warn = console.warn; console.warn = (...a) => warned.push(a.join(' '));
   try {
     for (let i = 0; i < 2; i += 1) {
-      await assert.rejects(triagePrComment({ body: 'x', cwd: home, projectKey: 'k-refused', runClaudeImpl: async (o) => { calls.push(o); return { text: 'OTHER' }; },
+      await assert.rejects(triagePrComment({ body: 'x', cwd: home, projectKey: 'k-refused', runStepImpl: asLegacyRunner(async (o) => { calls.push(o); return { text: 'OTHER' }; }),
         pickModel: async () => ({ model: null, refusal }) }), (err) => err instanceof JobModelRefusal && err.code === 'model-role-unset' && /Set the Quick jobs role/.test(err.message));
     }
   } finally { console.warn = warn; }

@@ -299,10 +299,10 @@ test('overview agent: its sub-agent row is priced by the override, like any pipe
 
   await generateOverview(key, id, {
     model: 'onprem',
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       opts.onEvent({ type: 'result', costUsd: 0.4625, raw: { type: 'result', total_cost_usd: 0.4625, usage: USAGE } });
       return { text: '{"narrative":"did x","diffFindings":[],"diffCheckTruncated":false}' };
-    },
+    }),
   });
   const row = listSubAgents(id).find((s) => s.id === `overview-${id}`);
   assert.ok(row, 'the overview run is recorded as a sub-agent');
@@ -317,10 +317,10 @@ test('overview agent: a runner that emits the normalized vocabulary is priced fr
   await persistDiffPatch(dir, 'diff --git a/x b/x\n+hi');
   await generateOverview(key, id, {
     model: 'per-norm',
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       opts.onEvent({ type: 'result', text: '', costUsd: 9, isError: false, usage: { input_tokens: 2_000_000 } });
       return { text: '{"narrative":"did x","diffFindings":[],"diffCheckTruncated":false}' };
-    },
+    }),
   });
   const row = listSubAgents(id).find((s) => s.id === `overview-${id}`);
   assert.equal(row.costUsd, 10, '2M input tokens at $5/Mtok, read from the normalized result');
@@ -334,10 +334,10 @@ test('pr description: a runner that emits the normalized vocabulary is priced fr
   await persistDiffPatch(dir, 'diff --git a/x b/x\n+hi');
   await generatePrDescription(key, id, {
     model: 'per-norm-pr', baseBranch: 'main',
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       opts.onEvent({ type: 'result', text: '', costUsd: 9, isError: false, usage: { input_tokens: 2_000_000 } });
       return { text: '## Summary\nDid x.' };
-    },
+    }),
   });
   const row = listSubAgents(id).find((s) => s.subagentType === 'pr-description');
   assert.ok(row, 'the generation is recorded as a sub-agent');

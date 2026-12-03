@@ -18,8 +18,7 @@
     "extras": {
       "claude": {
         "toolLists": {
-          "allowed": [],
-          "offered": []
+          "allowed": []
         }
       }
     },

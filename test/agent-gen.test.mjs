@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { createAgentGen, resolveAgentGenModel, _testing } from '../src/core/agent-gen.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -111,8 +112,8 @@ test('a generated meta that breaks a v2 rule fails with the rules named', async 
   const { mkdir, writeFile } = await import('node:fs/promises');
   // Replace the ONE seam that talks to claude, so the read-back sees exactly
   // this meta: the gate is the subject, not the LLM. `run()` calls
-  // `this._runClaude(...)`, so an OWN property shadows the prototype method.
-  gen._runClaude = async () => {
+  // `this._runStep(...)`, so an OWN property shadows the prototype method.
+  gen._runStep = async () => {
     await mkdir(gen.scratchDir, { recursive: true });
     await writeFile(gen.mdPath, '# Bad Agent\n\nbody\n', 'utf8');
     await writeFile(gen.metaPath, JSON.stringify({
@@ -131,7 +132,7 @@ test('a generated meta that breaks a v2 rule fails with the rules named', async 
 
 test('the one claude call carries the configured model + effort; with none it names no model', async () => {
   const seen = [];
-  _testing.setRunClaude(async (opts) => { seen.push(opts); throw new Error('captured'); });
+  _testing.setRunStep(asLegacyRunner(async (opts) => { seen.push(opts); throw new Error('captured'); }));
   try {
     await checkRows([
       { name: 'Settings › Agent generation: model and effort reach runClaude', run: async () => {
