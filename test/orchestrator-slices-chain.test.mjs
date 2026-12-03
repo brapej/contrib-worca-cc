@@ -29,6 +29,7 @@ import { _testing } from '../src/core/graph/executor.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { mergesFeatureBase, mergesLatestOnResume } from '../src/core/run-harness.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -42,7 +43,7 @@ before(async () => {
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
 });
 after(async () => {
-  _testing.runClaude = null;
+  _testing.runStep = null;
   for (const k of ['HOME', 'USERPROFILE', 'WORCA_TEST_ALLOW_HOME_FALLBACK']) {
     if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k];
   }
@@ -60,7 +61,7 @@ const isOutline = (q) => q.kind === 'plan' && q.plan?.outline;
 const prompts = [];
 function capturePrompts() {
   prompts.length = 0;
-  _testing.runClaude = (opts) => { prompts.push({ prompt: opts.prompt }); return runClaude(opts); };
+  _testing.runStep = asLegacyRunner((opts) => { prompts.push({ prompt: opts.prompt }); return runClaude(opts); });
 }
 
 /** A mock run whose plan asks (outline and plan) are all approved, except the ones `hold` keeps open. */

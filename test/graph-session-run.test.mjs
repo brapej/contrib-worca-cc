@@ -13,6 +13,7 @@ import { runAgentExecution, memberInfo, _testing as execT } from '../src/core/gr
 import { _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { skillSetFixture } from './helpers/skill-sets.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const SID = 's_aaaaaaaa';
@@ -72,7 +73,7 @@ test('M-4 — a managed --plugin-dir refusal inside a host drops the skills and 
 });
 
 test('the seam: with ctx.sessionHost the executor hands its step request to the host and never calls runClaude', async () => {
-  let called = null; execT.runClaude = () => { throw new Error('runClaude must not run'); };
+  let called = null; execT.runStep = asLegacyRunner(() => { throw new Error('runClaude must not run'); });
   try {
     // The step writes its outputs, as a real member does: the executor refuses a step that publishes nothing (#1058 E8).
     let cur = null;
@@ -92,7 +93,7 @@ test('the seam: with ctx.sessionHost the executor hands its step request to the 
     await runAgentExecution(pinned);
     assert.deepEqual([called.member.ordinal, called.member.label, called.member.model, called.member.effort, called.member.fanOut], [2, 'Implementation · cycle 2', 'claude-sonnet-4-6', 'high', false]);
     assert.equal(called.opts.model.id, 'claude-sonnet-4-6', 'the step reaches the host unchanged');
-  } finally { execT.runClaude = null; }
+  } finally { execT.runStep = null; }
 });
 
 test('v2 — C27: with the Labs flag off a session still has a host object and a short trace; its members run plain', { timeout: 120000 }, async () => {
@@ -155,7 +156,7 @@ test('v2 — C30: a session degraded by repeated no-dispatch turns runs its retr
   mockT.behave = ({ agentType }) => (agentType.startsWith('worca-x-n_impl-1-') ? 'no-dispatch' : null);
   const plain = [];
   const execs = [];
-  execT.runClaude = async (opts) => { plain.push(opts); return runClaude(opts); };
+  execT.runStep = asLegacyRunner(async (opts) => { plain.push(opts); return runClaude(opts); });
   try {
     const orch = createOrchestrator({ projectDir: gitDir('sessdeg'), workflowId: 'wf_sess_run', prompt: 'demo', auto: true, claude: { mock: true } });
     orch.on('exec', (e) => execs.push(e));
@@ -164,13 +165,13 @@ test('v2 — C30: a session degraded by repeated no-dispatch turns runs its retr
     const { records } = await readTrace(tracePath(st.pipelineDir, SID));
     const deg = records.filter((r) => r.kind === 'degrade');
     assert.deepEqual(deg.map((r) => [r.from, r.to, r.reason]), [['subagents', 'separate', 'the main agent did not dispatch']]);
-    assert.ok(plain.some((o) => /MOCK_ROLE: implementer/.test(o.prompt)), 'the retry ran plain, through executor._testing.runClaude');
+    assert.ok(plain.some((o) => /MOCK_ROLE: implementer/.test(o.prompt)), 'the retry ran plain, through executor._testing.runStep');
     assert.equal(st.sessionHosts[SID].mode, 'separate');
     // v3 — the exec events name the LIVE mode (modeOf): Implementation started in the session, Review ran after the degrade.
     assert.equal(execs.find((e) => e.nodeId === 'n_impl').sessionMode, 'subagents');
     const rev = execs.filter((e) => e.nodeId === 'n_review');
     assert.ok(rev.length && rev.every((e) => e.sid === SID && e.sessionMode === 'separate'), JSON.stringify(rev.map((e) => e.sessionMode)));
-  } finally { execT.runClaude = null; }
+  } finally { execT.runStep = null; }
 });
 
 test('v3 — memberInfo\'s fallbacks: the node key, then the node id, then "Agent"; cycle 1; ids from the node', () => {

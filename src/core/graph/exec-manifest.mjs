@@ -12,6 +12,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 
 import { isWithin } from '../fs-scope.mjs';
 import { worcaHome } from '../projects.mjs';
+import { claudeRulesFrom } from '../harness/rules.mjs';
 
 /** One line per spawn attempt, in the pipeline directory. */
 export const EXEC_MANIFEST_FILE = 'executions.ndjson';
@@ -260,29 +261,41 @@ export function outsideWarning(ctx, paths) {
 }
 
 /**
+ * What worca itself passed a step, hashed (secrets stay out): the tools offered (else allowed), the permission rules in
+ * Claude Code's form, the extra settings, the withheld tools and the setting sources. The keys and their order are the
+ * ones the hash had when steps still spoke the runner's older options, so one setup hashes the same across the upgrade.
+ * @param {object} request  harness/request.mjs
+ */
+export function worcaSettingsHash(request = {}) {
+  const c = request.extras?.claude || {};
+  const tl = c.toolLists || {};
+  return sha(JSON.stringify({ tools: tl.offered ?? tl.allowed ?? null, permissionRules: claudeRulesFrom(request.rules, c.permissionRules) ?? null,
+    extraSettings: c.extraSettings ?? null, disallowedTools: tl.withheld ?? null, settingSources: c.settingSources ?? null }));
+}
+
+/**
  * Append one manifest line for a spawn attempt: prompt hashes, CLI version, model and effort,
  * the settings in force, the memory files loaded, and the outside paths: `outside` the notable ones,
  * `outsideExpected` the expected ones (each with its `why`), so nothing is lost.
  */
-export async function writeExecManifest(ctx, { opts = {}, prompt, systemPrompt, sessionId = null, initModel = null,
+export async function writeExecManifest(ctx, { request = {}, prompt, systemPrompt, sessionId = null, initModel = null,
   startedAt, outcome = 'ok', error = null, outside = [], outsideExpected = [] } = {}) {
   const dir = ctx?.runCtx?.pipelineDir || ctx?.pipelineDir;
   if (!dir) return;
-  const cwd = opts.cwd || ctx?.runRoot || ctx?.projectDir || null;
+  const cwd = request.workspace?.cwd || ctx?.runRoot || ctx?.projectDir || null;
   const settingsFile = (base, name) => (base ? fileSha(join(base, '.claude', name)) : null);
   const line = {
     v: 1, ts: new Date().toISOString(), startedAt: startedAt ?? null,
     executionId: ctx?.executionId ?? null, nodeId: ctx?.nodeId ?? ctx?.node?.id ?? null, key: ctx?.node?.key ?? null,
     ordinal: ctx?.ordinal ?? null, resumeSessionId: ctx?.resumeSessionId ?? null, sessionId,
-    engine: opts.engine || ctx?.node?.engine || 'claude', cliVersion: ctx?.cliVersion ?? null,
-    model: { requested: opts.model ?? null, init: initModel }, effort: opts.effort ?? null,
+    engine: request.harness || ctx?.node?.engine || 'claude', cliVersion: ctx?.cliVersion ?? null,
+    model: { requested: request.model?.id ?? null, init: initModel }, effort: request.model?.effort ?? null,
     prompts: { system: sha(systemPrompt), prompt: sha(prompt) },
     settings: {
       user: fileSha(join(homedir(), '.claude', 'settings.json')),
       project: settingsFile(cwd, 'settings.json'), local: settingsFile(cwd, 'settings.local.json'),
       // What worca itself passed: tools, permission rules, extra settings (hashed: secrets stay out).
-      worca: sha(JSON.stringify({ tools: opts.tools ?? opts.allowedTools ?? null, permissionRules: opts.permissionRules ?? null,
-        extraSettings: opts.extraSettings ?? null, disallowedTools: opts.disallowedTools ?? null, settingSources: opts.settingSources ?? null })),
+      worca: worcaSettingsHash(request),
     },
     memory: memoryRecord(ctx),
     outside, outsideExpected,

@@ -12,9 +12,10 @@ import { readPipeline } from '../src/core/artifacts.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
 import { skillLayerText } from '../src/core/skills-registry/texts.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
-afterEach(() => { _testing.runClaude = null; });
+afterEach(() => { _testing.runStep = null; });
 
 const REFUSAL = "claude exited with code 1: --plugin-dir is disabled by your organization's managed settings (disableSideloadFlags)";
 const LINE = "skills from sets not loaded: this machine's Claude Code refuses --plugin-dir";
@@ -23,11 +24,11 @@ const AUDIT = "Set skills dropped: this machine's Claude Code refuses --plugin-d
 test('a refused --plugin-dir drops the set skills for the rest of the run: one re-dispatch, one warning, the record says blocked', async () => {
   const { dir } = await skillSetFixture();
   const calls = [];
-  _testing.runClaude = async (opts) => {
+  _testing.runStep = asLegacyRunner(async (opts) => {
     calls.push(opts.pluginDirs);
     if (opts.pluginDirs?.length) throw new Error(REFUSAL);
     return runClaude(opts);                       // the offline mock runner
-  };
+  });
   const orch = createOrchestrator({ projectDir: dir, prompt: 'x', auto: true, claude: { mock: true } });
   assert.equal((await orch.run()).status, 'done', 'the run goes on');
   assert.ok(calls.length >= 3, 'several agents spawned');

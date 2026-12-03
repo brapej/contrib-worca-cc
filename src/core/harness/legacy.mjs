@@ -4,9 +4,8 @@
 // runner converts in (`requestFromLegacy`) and out (`adapterOptions`), so what each adapter gets stays exactly what it
 // got before (test/fixtures/option-snapshots/adapter). `legacyFromRequest` is the exact inverse of the way in, for
 // test runners injected in place of the runner.
-import { readFileSync } from 'node:fs';
 import { makeRequest } from './request.mjs';
-import { accessFromLegacy, legacyFromAccess } from './access.mjs';
+import { accessFromLegacy, legacyFromAccess, mcpServersOf } from './access.mjs';
 import { rulesFromClaude, claudeRulesFrom } from './rules.mjs';
 
 /** Every option runClaude reads: the 61 it destructures, `mock` (read off the options by mockEnabled), and
@@ -46,19 +45,11 @@ export function checkOptionKeys(o) {
 /** The keys the adapter's `run` gets, in the order runClaude handed them (every key, set or not). */
 export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch'].includes(k)));
 
+export { mcpServersOf };
+
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 /** An object of the given entries without the undefined ones, or undefined when none is left. */
 const some = (o) => { const out = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined) out[k] = v; return Object.keys(out).length ? out : undefined; };
-
-/** The servers of an MCP config file, read once; undefined when there is none or it cannot be read (the adapter says why). */
-export function mcpServersOf(path) {
-  if (typeof path !== 'string' || !path) return undefined;
-  try {
-    const doc = JSON.parse(readFileSync(path, 'utf8'));
-    const servers = doc && isPlain(doc.mcpServers) ? doc.mcpServers : null;
-    return servers ? Object.entries(servers).map(([name, def]) => ({ name, def })) : undefined;
-  } catch { return undefined; }
-}
 
 /**
  * A step request from runClaude's options. Lossless: legacyFromRequest gives the same options back (keys whose value is

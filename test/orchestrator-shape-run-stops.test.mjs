@@ -24,6 +24,7 @@ import { _testing } from '../src/core/graph/executor.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { STOP_REASONS } from '../src/shared/shape/run-stops.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -37,7 +38,7 @@ before(async () => {
   process.env.USERPROFILE = sandboxHome;
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
 });
-afterEach(() => { delete process.env.WORCA_MOCK_PLAN_CONCERN; _testing.runClaude = null; });
+afterEach(() => { delete process.env.WORCA_MOCK_PLAN_CONCERN; _testing.runStep = null; });
 after(async () => {
   for (const k of ENV_KEYS) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
   await rm(sandboxHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -62,12 +63,12 @@ function start({ on = {}, afterSpawn = null, setup = null, ...opts } = {}) {
   if (setup) setup(orch);
   const asked = [];
   const execs = [];
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     if (afterSpawn) { const r = await afterSpawn(o, orch, 'before'); if (r !== undefined) return r; }
     const r = await runClaude(o);
     if (afterSpawn) await afterSpawn(o, orch, 'after');
     return r;
-  };
+  });
   orch.on('exec', (e) => execs.push(e));
   orch.on('question', (q) => {
     asked.push(q);

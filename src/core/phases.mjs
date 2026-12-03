@@ -14,8 +14,10 @@
 // prompt so the system prompt is never empty. Interface is locked by docs/ARCHITECTURE.md §3.5.
 
 import { runClaude } from './claude-runner.mjs';
-import { withRequest } from './harness/request.mjs';
-import { requestFromLegacy } from './harness/legacy.mjs';
+import { makeRequest } from './harness/request.mjs';
+import { legacyFromRequest } from './harness/legacy.mjs';
+import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';
+import { rulesFromClaude } from './harness/rules.mjs';
 import { resolveModelEnv, bridgedModelInfo } from './config.mjs';
 import { SUBAGENT_AUTO, SUBAGENT_INHERIT, SUBAGENT_MODELS, EFFORTS, effectiveSubagentModel } from './model-env.mjs';
 import { readClarify, readReview } from './protocol.mjs';
@@ -927,7 +929,6 @@ export function workspaceWriteTargetsFor(ctx) {
   return (ctx.workspace?.projects || []).map((p) => p.worktreeDir).filter(Boolean);
 }
 
-/** Map the orchestrator's claudeOpts into runClaude options shared by every role. */
 /**
  * The unique directories a node writes to (or reads its bound inputs from), in first-seen
  * order; [] when none: the dirs of its allocated outputs (a review handle has mdPath + jsonPath)
@@ -974,7 +975,12 @@ function pluginsOffSources(ctx) {
 const runLoadsUserSettings = (ctx) => ctx.claudeSettingSources === null
   || (Array.isArray(ctx.claudeSettingSources) && ctx.claudeSettingSources.includes('user'));
 
-export function runOpts(ctx, { role, prompt, systemPrompt, allowedTools }) {
+/**
+ * A pipeline step's request (the harness contract, harness/request.mjs), shared by every role and node. The executor
+ * hands it to the step runner (test/fixtures/option-snapshots/request pins it per harness).
+ * @returns {Readonly<object>}
+ */
+export function stepRequest(ctx, { role, prompt, systemPrompt, allowedTools }) {
   const c = ctx.claudeOpts || {};
   // MCP registry (design §6.1): the copies' secret env joins the fan-out env, and the tools
   // withheld for the run's tool-name limit join the bridge's. Both stay undefined without a
@@ -990,138 +996,147 @@ export function runOpts(ctx, { role, prompt, systemPrompt, allowedTools }) {
   const scratchEnv = scratch ? { TMPDIR: scratch, CLAUDE_CODE_TMPDIR: scratch, PWTEST_SOCKETS_DIR: playwrightSocketsDir() } : null;
   const addDirs = [ctx.memoryMount, scratch].filter((d) => typeof d === 'string' && d);
   const excluded = bridgedModelInfo(c.model)?.excludeTools;
+  // Grant the role's baseline tools PLUS whatever the agent declared in its
+  // frontmatter (e.g. the Playwright MCP browser_* tools). ctx.node is present
+  // for every dispatched node (orchestrator._nodeCtx); the clarify pre-step has
+  // no node, so this falls back to the base list. Fixes "Browser permission not
+  // granted" for the Manual Web UI Testing agent and makes future MCP agents work.
   const allowed = effectiveAllowedTools(allowedTools, ctx.node?.tools, ctxFanOut(ctx));
-  return {
-    cwd: ctx.projectDir,
-    systemPrompt,
-    prompt: promptHeaderFor(ctx) + prompt
-      + questionsPromptBlock(ctx) + formRepairBlock(ctx) + directionsPromptBlock(ctx),
-    resumeSessionId: ctx.resumeSessionId,
-    // Grant the role's baseline tools PLUS whatever the agent declared in its
-    // frontmatter (e.g. the Playwright MCP browser_* tools). ctx.node is present
-    // for every dispatched node (orchestrator._nodeCtx); the clarify pre-step has
-    // no node, so this falls back to the base list. Fixes "Browser permission not
-    // granted" for the Manual Web UI Testing agent and makes future MCP agents work.
-    allowedTools: allowed,
-    // Fixed context (#943): every call of an agent and its sub-agents carries the tool schemas it is offered. Only
-    // the built-ins it is allowed, and on a detached run only the run's own MCP servers (strictMcpFor), are offered.
-    tools: builtinToolsFor(allowed),
-    ...(strictMcpFor(ctx) ? { strictMcpConfig: true } : {}),
+  // Fixed context (#943): every call of an agent and its sub-agents carries the tool schemas it is offered. Only
+  // the built-ins it is allowed, and on a detached run only the run's own MCP servers (strictMcpFor), are offered.
+  const offered = builtinToolsFor(allowed);
+  // Model bridge (model-bridge-design.md §5.3): a translated model has no server-side web tools, so the runner
+  // withholds them. undefined for every non-bridged model ⇒ nothing emitted ⇒ argv byte-identical.
+  const withheld = ctx.mcpStrict === true ? [...(excluded || []), ...(ctx.mcpDisallowed || []), CLAUDE_AI_TOOLS]
+    : ctx.mcpDisallowed?.length ? [...(excluded || []), ...ctx.mcpDisallowed] : excluded;
+  // §5.5/§5.3 detached-run context: the generated merged MCP config and one `mcp__<server>` grant per merged server.
+  // Both are undefined/[] on legacy runs, so the argv is byte-identical there. The grants are unioned inside the
+  // adapter rather than here, which keeps effectiveAllowedTools' frontmatter semantics intact (a grant is not a
+  // declared tool). Workflow tests (D35): a pretend try loads ONLY its mcp.json (the stand-ins): no claude.ai
+  // connector, no ~/.claude.json server, no plugin server.
+  const mcpOnly = strictMcpFor(ctx) || ctx.mcpStrict === true ? true : undefined;
+  // Guardrails: worca policy + lifted repo deny rules (worca's rules) and Claude Code's own rest of them. Undefined
+  // when the project has no guardrails, so the argv and env stay byte-identical.
+  const r = rulesFromClaude(c.permissionRules);
+  // #943 C3: no ~/.claude settings, hooks, plugins or skills — read fresh at every spawn, recorded nowhere — unless the
+  // run opted in (ctx.claudeSettingSources null). A ctx that says nothing (tests, a direct unit) gets project-only too.
+  // Workflow tests 3b (D70, D71): a Pretend try loads no user settings, and the runner carries over only the sign-in
+  // kept there. Task 5 (M11): `runLoadsUserSettings` tells the carry whether the person's sandbox applies to a normal
+  // run of it.
+  const pluginsOff = ctx.pluginsOff === true;
+  const settingSources = pluginsOff ? pluginsOffSources(ctx)
+    : ctx.claudeSettingSources === null ? undefined : Array.isArray(ctx.claudeSettingSources) ? ctx.claudeSettingSources : ['project'];
+  const claude = {
+    permissionMode: c.permissionMode || 'acceptEdits',
+    toolLists: { allowed, offered, ...(withheld !== undefined ? { withheld } : {}) },
     // Claude Code's auto-memory is the user's own notes for the project the checkout belongs to (a run checkout is a
     // worktree of it); a pipeline agent works from the run's memory mount instead, so it is neither read nor written.
     extraSettings: { autoMemoryEnabled: false },
-    // #943 C3: no ~/.claude settings, hooks, plugins or skills — read fresh at every spawn, recorded nowhere — unless the
-    // run opted in (ctx.claudeSettingSources null). A ctx that says nothing (tests, a direct unit) gets project-only too.
-    ...(ctx.claudeSettingSources === null ? {} : { settingSources: Array.isArray(ctx.claudeSettingSources) ? ctx.claudeSettingSources : ['project'] }),
-    // §5.5/§5.3 detached-run context: the generated merged MCP config and one
-    // `mcp__<server>` grant per merged server. Both are undefined/[] on legacy runs,
-    // so the argv is byte-identical there. The grants are unioned inside the runner
-    // rather than here, which keeps effectiveAllowedTools' frontmatter semantics
-    // intact (a grant is not a declared tool).
-    mcpConfigPath: ctx.mcpConfigPath,
-    mcpServerGrants: ctx.mcpServerGrants,
-    // Workflow tests (D35): a pretend try loads ONLY its mcp.json (the stand-ins): no claude.ai connector, no
-    // ~/.claude.json server, no plugin server. Absent on every other spawn, so its argv stays byte-identical.
-    ...(ctx.mcpStrict === true ? { strictMcpConfig: true } : {}),
-    // Workflow tests 3a (D56): a try's outward guard. Absent on every other spawn, so its argv and env stay byte-identical.
-    ...(ctx.tryGuard ? { tryGuard: ctx.tryGuard } : {}),
-    // Workflow tests 3b (D70, D71): a Pretend try loads no user settings, and the runner carries over only the sign-in kept
-    // there. Absent on every other spawn, so its argv and env stay byte-identical.
-    // Task 5 (M11): `runLoadsUserSettings` tells the carry whether the person's sandbox applies to a normal run of it.
-    ...(ctx.pluginsOff === true ? { settingSources: pluginsOffSources(ctx), pluginsOff: true, ...(runLoadsUserSettings(ctx) ? { runLoadsUserSettings: true } : {}) } : {}),
-    // Whose approvals decide the checkout's committed `.mcp.json` servers on Claude (claude-runner.mjs).
+    // Whose approvals decide the checkout's committed `.mcp.json` servers on Claude (engines/claude.mjs).
     mcpjsonProjectDir: ctx.mcpjsonProjectDir,
-    // P1 (S31): a non-git run's spawn asks no git (approvals, Cursor's info/exclude). Absent on git runs.
-    ...(ctx.workMode && ctx.workMode !== 'git' ? { noGit: true } : {}),
+    settingSources,
+    permissionRules: r.claude,
+  };
+  for (const k of Object.keys(claude)) if (claude[k] === undefined) delete claude[k];
+  return makeRequest({
+    harness: c.engine,
+    bin: c.bin,
+    task: {
+      instructions: systemPrompt,
+      prompt: promptHeaderFor(ctx) + prompt + questionsPromptBlock(ctx) + formRepairBlock(ctx) + directionsPromptBlock(ctx),
+    },
+    workspace: {
+      cwd: ctx.projectDir,
+      // P1 (S31): a non-git run's spawn asks no git (approvals, Cursor's info/exclude). Absent on git runs.
+      git: ctx.workMode && ctx.workMode !== 'git' ? false : undefined,
+      // Agent memory (memory-write-split design D4): the writable copy lives OUTSIDE the cwd, so it
+      // rides --add-dir — acceptEdits auto-approves edits "inside your working directory or
+      // additionalDirectories" (documented), nothing else about the spawn changes, and the CLI loads
+      // nothing from that dir (CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD is never set here).
+      // The run's scratch folder rides it too, so the file tools can write there as Bash can.
+      dirs: addDirs.length ? addDirs : undefined,
+      // The directories this node writes to outside the cwd (its outputs, verdict, questions
+      // file and clarify.json live in the store and the pipeline dir). Claude ignores it: acceptEdits
+      // already allows those writes. codex's workspace-write sandbox allows only the cwd, so its
+      // adapter adds each one as a writable root.
+      writeDirs: nodeWritableDirs(ctx),
+    },
+    access: accessFromLegacy({ allowedTools: allowed, tools: offered, mcpConfigPath: ctx.mcpConfigPath, mcpServerGrants: ctx.mcpServerGrants,
+      strictMcpConfig: mcpOnly, mcpServers: mcpServersOf(ctx.mcpConfigPath) }),
+    rules: r.rules,
+    model: {
+      id: c.model,
+      // #1450: "Let Codex decide" — the codex adapter then names no model of its own (_nodeModelPair).
+      harnessDefault: c.cliDefault === true ? true : undefined,
+      effort: c.effort,          // per-role effort from the orchestrator
+      // Per-model routing env (design §4.4), resolved HERE — the one funnel every
+      // dispatched node/role passes through — so every caller inherits it
+      // without per-caller edits. undefined
+      // when the model carries no env (or no model is set), keeping the spawn
+      // env byte-identical. The sub-agent model policy deliberately does NOT
+      // touch this env: its wires are the prompt block (subagentModelDirective) and, for a pinned effort, the --agents definition (investigatorAgents),
+      // and CLAUDE_CODE_SUBAGENT_MODEL is a reserved model-env key.
+      env: resolveDispatchModelEnv(c, ctx),
+    },
+    // F20: a cold re-dispatch (the conversation was lost) rides the request, where the session host reads it.
+    session: { resume: ctx.resumeSessionId, cold: ctx.coldRedispatch === true ? true : undefined },
+    delegation: {
+      // Pinned investigators (D19): the run-scoped definition a pinned fan-out node's children run
+      // as. undefined for every other node ⇒ nothing emitted ⇒ argv byte-identical.
+      agents: investigatorAgents(ctx),
+      // Agent memory (§4.3): Task-tool sub-agents inherit the rules natively but not
+      // --append-system-prompt, so the pointer block rides the sub-agent flag. undefined when the
+      // run has no mount ⇒ nothing emitted and legacy argv stays byte-identical.
+      sharedInstructions: typeof ctx.memoryBlock === 'string' && ctx.memoryBlock.trim() ? ctx.memoryBlock : undefined,
+    },
+    context: {
+      // Skills registry (design §4.3): one `--plugin-dir` per set plugin of this run (the generated
+      // plugins under <pipeline.dir>/skills; Agent-tool children see them too). undefined without set
+      // skills or with a blocked layer ⇒ nothing emitted ⇒ argv byte-identical.
+      skills: ctx.skillPluginDirs?.length ? ctx.skillPluginDirs : undefined,
+      // Memory usage (memory-usage.mjs, U3): the execution's InstructionsLoaded hook file — null unless the run's rules
+      // copy holds a note with `paths:` ⇒ nothing in --settings and the argv stays byte-identical.
+      memoryLoads: typeof ctx.memoryLoadLog === 'string' && ctx.memoryLoadLog ? ctx.memoryLoadLog : undefined,
+    },
+    isolation: {
+      cleanEnv: c.envScrub,
+      envAllow: c.envAllowlist,
+      // D9 (wsmap): the fan-out concurrency cap (8, or the parent env's lower value), plus background
+      // tasks off on the scan's two fan-out nodes (so the cap holds there), merged OVER the guardrail env
+      // and UNDER the model env. undefined for every non-fan-out node ⇒ nothing merged ⇒ that spawn env is
+      // byte-identical.
+      env: fanEnv || mcpEnv || ceilEnv || scratchEnv ? { ...ceilEnv, ...fanEnv, ...mcpEnv, ...scratchEnv } : undefined,
+      // Every role and node is a pipeline agent: under WORCA_AGENT_USER when the container has one.
+      runAs: 'agent',
+      // The run's E2B execution environment (src/core/exec-env/); undefined on local runs.
+      where: c.execEnv,
+      // Workflow tests 3a (D56): a try's outward guard. Absent on every other spawn.
+      outwardGuard: ctx.tryGuard || undefined,
+      userConfig: pluginsOff ? 'signInOnly' : undefined,
+      runLoadsUserSettings: pluginsOff && runLoadsUserSettings(ctx) ? true : undefined,
+    },
+    observe: {
+      onEvent: (e) => {
+        if (typeof ctx.onEvent === 'function') ctx.onEvent({ ...e, role });
+      },
+      // MCP registry (§5.5.3): every registry secret value is redacted from what the run records.
+      redact: ctx.mcpRedact?.length ? ctx.mcpRedact : undefined,
+    },
+    control: { signal: ctx.signal },
+    extras: { claude },
     // §8.10: offline-mock write targets. [] on legacy runs and on every single-project
     // run, where the mock keeps writing at its cwd exactly as today. Ignored entirely
     // by the real runner (it is never a spawn flag).
-    workspaceWriteTargets: workspaceWriteTargetsFor(ctx),
-    permissionMode: c.permissionMode || 'acceptEdits',
-    // Agent memory (memory-write-split design D4): the writable copy lives OUTSIDE the cwd, so it
-    // rides --add-dir — acceptEdits auto-approves edits "inside your working directory or
-    // additionalDirectories" (documented), nothing else about the spawn changes, and the CLI loads
-    // nothing from that dir (CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD is never set here).
-    // undefined when the run has no mount ⇒ buildClaudeArgs emits nothing and the argv is byte-identical.
-    // The run's scratch folder rides it too, so the file tools can write there as Bash can.
-    addDirs: addDirs.length ? addDirs : undefined,
-    // The directories this node writes to outside the cwd (its outputs, verdict, questions
-    // file and clarify.json live in the store and the pipeline dir). Claude ignores it: acceptEdits
-    // already allows those writes. codex's workspace-write sandbox allows only the cwd, so its
-    // adapter adds each one as a writable root.
-    writableDirs: nodeWritableDirs(ctx),
-    model: c.model,
-    // #1450: "Let Codex decide" — the codex adapter then names no model of its own (_nodeModelPair).
-    ...(c.cliDefault === true ? { cliDefault: true } : {}),
-    effort: c.effort,          // per-role effort from the orchestrator
-    // Per-model routing env (design §4.4), resolved HERE — the one funnel every
-    // dispatched node/role passes through — so every caller inherits it
-    // without per-caller edits. undefined
-    // when the model carries no env (or no model is set), keeping the spawn
-    // env byte-identical. The sub-agent model policy deliberately does NOT
-    // touch this env: its wires are the prompt block (subagentModelDirective) and, for a pinned effort, the --agents definition (investigatorAgents),
-    // and CLAUDE_CODE_SUBAGENT_MODEL is a reserved model-env key.
-    modelEnv: resolveDispatchModelEnv(c, ctx),
-    // D9 (wsmap): the fan-out concurrency cap (8, or the parent env's lower value), plus background
-    // tasks off on the scan's two fan-out nodes (so the cap holds there), merged OVER the guardrail env
-    // and UNDER modelEnv. undefined for every non-fan-out node ⇒ nothing merged ⇒ that spawn env is
-    // byte-identical.
-    spawnEnv: fanEnv || mcpEnv || ceilEnv || scratchEnv ? { ...ceilEnv, ...fanEnv, ...mcpEnv, ...scratchEnv } : undefined,
-    // MCP registry (§5.5.3): every registry secret value is redacted from what the run records.
-    redactValues: ctx.mcpRedact?.length ? ctx.mcpRedact : undefined,
-    // Model bridge (model-bridge-design.md §5.3): a translated model has no
-    // server-side web tools, so the runner withholds them. undefined for every
-    // non-bridged model ⇒ nothing emitted ⇒ argv byte-identical.
-    disallowedTools: ctx.mcpStrict === true ? [...(excluded || []), ...(ctx.mcpDisallowed || []), CLAUDE_AI_TOOLS]
-      : ctx.mcpDisallowed?.length ? [...(excluded || []), ...ctx.mcpDisallowed] : excluded,
-    // Agent memory (§4.3): Task-tool sub-agents inherit the rules natively but not
-    // --append-system-prompt, so the pointer block rides the sub-agent flag. undefined when the
-    // run has no mount ⇒ buildClaudeArgs emits nothing and legacy argv stays byte-identical.
-    appendSubagentSystemPrompt: typeof ctx.memoryBlock === 'string' && ctx.memoryBlock.trim() ? ctx.memoryBlock : undefined,
-    // Pinned investigators (D19): the run-scoped definition a pinned fan-out node's children run
-    // as. undefined for every other node ⇒ nothing emitted ⇒ argv byte-identical.
-    agents: investigatorAgents(ctx),
-    // Skills registry (design §4.3): one `--plugin-dir` per set plugin of this run (the generated
-    // plugins under <pipeline.dir>/skills; Agent-tool children see them too). undefined without set
-    // skills or with a blocked layer ⇒ nothing emitted ⇒ argv byte-identical.
-    pluginDirs: ctx.skillPluginDirs?.length ? ctx.skillPluginDirs : undefined,
-    // Memory usage (memory-usage.mjs, U3): the execution's InstructionsLoaded hook file — null unless the run's rules
-    // copy holds a note with `paths:` ⇒ nothing in --settings and the argv stays byte-identical.
-    memoryLoadLog: typeof ctx.memoryLoadLog === 'string' && ctx.memoryLoadLog ? ctx.memoryLoadLog : undefined,
-    // Guardrails: worca policy + lifted repo deny rules as {deny,...} rules ->
-    // ONE --settings payload; envScrub/envAllowlist -> spawn env. All undefined
-    // when the project has no guardrails, so the argv and env stay byte-identical
-    // (the runner treats undefined as "absent").
-    permissionRules: c.permissionRules,
-    envScrub: c.envScrub,
-    envAllowlist: c.envAllowlist,
-    // Every role and node is a pipeline agent: under WORCA_AGENT_USER when the container has one.
-    asAgent: true,
-    bin: c.bin,
-    engine: c.engine,
-    // The run's E2B execution environment (src/core/exec-env/); undefined on local runs.
-    execEnv: c.execEnv,
-    mock: c.mock,
-    signal: ctx.signal,
-    onEvent: (e) => {
-      if (typeof ctx.onEvent === 'function') ctx.onEvent({ ...e, role });
-    },
-  };
+    test: { mock: c.mock, mockWriteTargets: workspaceWriteTargetsFor(ctx) },
+  });
+}
+
+/** A pipeline step's options in the runner's older shape (tests read it): the step request, read back. */
+export function runOpts(ctx, args) {
+  return legacyFromRequest(stepRequest(ctx, args));
 }
 
 export const _runOptsForTests = runOpts;
-
-/**
- * A pipeline step's request (the harness contract, harness/request.mjs): what runOpts says, in the request's sections.
- * The executor hands it to the step runner, so what each harness gets is unchanged (test/fixtures/option-snapshots/request).
- * @returns {Readonly<object>}
- */
-export function stepRequest(ctx, args) {
-  // Every field runOpts sets reaches the request: the shim maps them all, and names one it does not know (F17).
-  const request = requestFromLegacy(runOpts(ctx, args));
-  // F20: a cold re-dispatch (the conversation was lost) rides the request, where the session host reads it.
-  return ctx.coldRedispatch === true ? withRequest(request, { session: { cold: true } }) : request;
-}
 
 /** P1 (S9): a Folder run's task-prompt note — the copy has no git, even where the role instructions say "run git".
  *  '' unless ctx.workMode === 'folder' (P3 adds its 'none' note beside it). Exported for testing. */

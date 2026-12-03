@@ -16,6 +16,7 @@ import { runClaude } from '../src/core/claude-runner.mjs';
 import { pauseMidTurn, crashMidTurn, spec, decisions, fakePort, member, mockMember } from './helpers/session-host-fakes.mjs';
 import { reduceTrace, readTraceSync } from '../src/core/session-trace.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const SID = 's_aaaaaaaa';
@@ -25,7 +26,7 @@ before(async () => {
   for (const id of ['n_plan', 'n_impl', 'n_review']) t.nodes.find((n) => n.id === id).config.session = SID;
   await writeGraphWorkflow({ ...t, id: 'wf_sess_resume', name: 'Sess resume' });
 });
-beforeEach(() => { mockT.resetSessions(); mockT.behave = null; mockT.seen = []; delete process.env.WORCA_SESSIONS_DISABLE; execT.runClaude = null; });
+beforeEach(() => { mockT.resetSessions(); mockT.behave = null; mockT.seen = []; delete process.env.WORCA_SESSIONS_DISABLE; execT.runStep = null; });
 const kinds = async (st) => (await readTrace(tracePath(st.pipelineDir, SID))).records.map((r) => r.kind);
 const resumeOf = (orch, id, claude = { mock: true }) => createOrchestrator({ projectDir: orch.projectDir, workflowId: 'wf_sess_resume', auto: true, claude, resume: readPipelineForResume(id) });
 
@@ -123,7 +124,7 @@ test('C42 / critique M-13 — pause, set the kill switch, resume: the member spa
   process.env.WORCA_SESSIONS_DISABLE = '1';
   const hostTurnsBefore = mockT.seen.length;
   const plain = [];
-  execT.runClaude = async (opts) => { plain.push(opts); return runClaude(opts); };
+  execT.runStep = asLegacyRunner(async (opts) => { plain.push(opts); return runClaude(opts); });
   const o2 = resumeOf(orch, id);
   assert.equal((await o2.resume()).status, 'done');
   const impl = plain.find((o) => /MOCK_ROLE: implementer|Implementation/.test(o.systemPrompt + o.prompt));
@@ -465,9 +466,9 @@ test('v4 — C36 + C9: a kill-switch resume that pauses keeps the held cut in it
   const book = o2._bookSessionTurn.bind(o2);
   o2._bookSessionTurn = (b) => { booked.push(b); return book(b); };
   let paused = false;
-  execT.runClaude = async (opts) => { if (!paused) { paused = true; queueMicrotask(() => o2.pause()); } return runClaude(opts); };
+  execT.runStep = asLegacyRunner(async (opts) => { if (!paused) { paused = true; queueMicrotask(() => o2.pause()); } return runClaude(opts); });
   assert.equal((await o2.resume()).status, 'paused');
-  execT.runClaude = null;
+  execT.runStep = null;
   assert.deepEqual(booked, [], 'a paused run books nothing: a later run with sessions resumes the host whose cumulative holds the cut');
   assert.deepEqual(readPipelineForResume(id).resumePoint.sessionHosts[SID], S, 'the snapshot rides on with the held cut');
   delete process.env.WORCA_SESSIONS_DISABLE;

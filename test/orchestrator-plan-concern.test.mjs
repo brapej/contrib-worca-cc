@@ -21,6 +21,7 @@ import { runClaude } from '../src/core/claude-runner.mjs';
 import { MOCK_OUTLINE } from '../src/core/engines/mock.mjs';
 import { resolveShapeRequest } from '../src/core/shape/run.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -35,7 +36,7 @@ before(async () => {
   process.env.USERPROFILE = sandboxHome;
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
 });
-afterEach(() => { delete process.env.WORCA_MOCK_PLAN_CONCERN; _testing.runClaude = null; });
+afterEach(() => { delete process.env.WORCA_MOCK_PLAN_CONCERN; _testing.runStep = null; });
 after(async () => {
   for (const k of ENV) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
   await rm(sandboxHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -56,12 +57,12 @@ function start(opts = {}, onPlan = approve) {
   const orch = createOrchestrator({ projectDir: dir, workflowId: 'wf_shape', prompt: 'demo', claude: { mock: true },
     shape: { perspectives: ['product', 'qa'] }, ...rest });
   const plans = []; const execs = []; const prompts = []; const questions = [];
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     prompts.push(o.prompt);
     const r = await runClaude(o);
     if (afterImpl && IMPL.test(o.prompt)) await afterImpl(orch, o.prompt);
     return r;
-  };
+  });
   orch.on('exec', (e) => execs.push(e));
   orch.on('question', (q) => {
     questions.push(q);
