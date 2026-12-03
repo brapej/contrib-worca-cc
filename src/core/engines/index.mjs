@@ -56,15 +56,17 @@ function runClaudeEngine(opts) {
 }
 
 /** A gateway connection (engines/gateway-connect.mjs) onto an adapter's own options: its endpoint hook (`probe`), the env
- *  it adds (`connectEnv`), the model id its CLI is handed and the secrets it redacts. Codex reads `connected` itself. */
+ *  it adds (`connectEnv`), the model id its CLI is handed and the secrets it redacts. Codex reads `connected` itself.
+ *  Every other option is handed on as it came; `wraps` is the adapter's own process function. */
 function withConnected(run) {
-  return (opts) => {
+  const connectedRun = (opts) => {
     const { connected, ...rest } = opts;
     if (!connected || !Object.keys(connected).length) return run(rest);
     return run({ ...rest, ...(connected.probe ? { probe: connected.probe } : {}), ...(connected.env ? { connectEnv: connected.env } : {}),
       ...(connected.model ? { model: connected.model } : {}),
       redactValues: [...(rest.redactValues || []), ...(connected.secrets || [])] });
   };
+  return Object.assign(connectedRun, { wraps: run });
 }
 
 // `reads`: the options of a step request this adapter reads (harness/legacy.mjs adapterOptions); nothing else reaches

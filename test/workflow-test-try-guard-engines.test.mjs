@@ -103,13 +103,16 @@ test('every engine adapter\'s run is its process function, which takes tryGuard 
   const cursor = await import('../src/core/engines/cursor.mjs');
   const gemini = await import('../src/core/engines/gemini.mjs');
   const qwen = await import('../src/core/engines/qwen.mjs');
-  assert.equal(getEngine('copilot').run, copilot.runCopilotProcess);
-  assert.equal(getEngine('cursor').run, cursor.runCursorProcess);
-  assert.equal(getEngine('gemini').run, gemini.runGeminiProcess);
-  assert.equal(getEngine('qwen').run, qwen.runQwenProcess);
-  assert.equal(getEngine('codex').run, runCodexProcess);
-  assert.equal(getEngine('goose').run, runGooseProcess);
-  assert.equal(getEngine('opencode').run, runOpencodeProcess);
+  // An adapter that can connect a gateway model has its run wrapped (engines/index.mjs withConnected): the wrapper
+  // hands every other option on, and `wraps` is the process function.
+  const processOf = (name) => getEngine(name).run.wraps || getEngine(name).run;
+  assert.equal(processOf('copilot'), copilot.runCopilotProcess);
+  assert.equal(processOf('cursor'), cursor.runCursorProcess);
+  assert.equal(processOf('gemini'), gemini.runGeminiProcess);
+  assert.equal(processOf('qwen'), qwen.runQwenProcess);
+  assert.equal(processOf('codex'), runCodexProcess);
+  assert.equal(processOf('goose'), runGooseProcess);
+  assert.equal(processOf('opencode'), runOpencodeProcess);
   for (const f of ['copilot.mjs', 'cursor.mjs', 'gemini-family.mjs', 'codex.mjs', 'goose.mjs', 'opencode.mjs']) {
     assert.match(src(f), /composeSpawnEnv\(\{[^;]*\.\.\.\(tryGuard \? \{ tryGuard \} : \{\}\)/, `${f} hands tryGuard to composeSpawnEnv`);
   }
