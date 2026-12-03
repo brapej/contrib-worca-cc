@@ -5,7 +5,12 @@
 // back to the product owner. Spend is checked before every call and booked after it (D9).
 import { mkdirSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy } from '../harness/access.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
 import { helperCall } from '../helper-call/index.mjs';
 import { capabilities, stepNotices } from '../helper-call/profiles.mjs';
 import { addCost } from '../helper-call/cost.mjs';
@@ -36,7 +41,7 @@ import { isStarting, STARTING_MESSAGE } from './starting.mjs';
 
 export const ROUND_TIMEOUT_MS = 180_000;
 const DEFAULTS = Object.freeze({
-  runClaudeImpl: runClaude, listModels, listProjects, workspaceTarget,
+  runStepImpl: runStep, listModels, listProjects, workspaceTarget,
   openLook: openRepoLook, openWorkspaceLook: openWorkspaceRepoLook, budget: () => budgetStatus(), onChange: () => {},
   userSignIn: () => userSignInLogged(),
 });
@@ -213,19 +218,21 @@ const CALL_KINDS = Object.freeze({
 const CALL_KEYS = new Set(['cwd', 'prompt', 'model', 'systemPrompt', 'tools', 'allowedTools', 'maxTurns', 'effort', 'permissionRules', 'readGuard', 'noSessionPersistence']);
 
 /**
- * The runClaude options of one interview call, without `signal` / `onEvent` (design §9, the lane contract).
+ * The step request of one interview call, without `signal` / `onEvent` (design §9, the lane contract).
  * `kind` is 'look' or 'round'; systemPrompt, tools, allowedTools, maxTurns and effort override that kind's defaults.
- * Two overrides of their own, emitted only when given (A8, plans/requirements-a8-design.md D3): `permissionRules`
- * (a file read's and the brief look's deny rules) and `readGuard` (the one file a read may open, file-read-guard.mjs),
- * which when present at all must be an absolute path: an empty or relative value throws instead of meaning "no guard".
+ * Two overrides of their own, set only when given (A8, plans/requirements-a8-design.md D3): `permissionRules`
+ * (a file read's and the brief look's deny rules) and `readGuard` (the one file a read may open, file-read-guard.mjs;
+ * the request's `workspace.fileLimits.readOnly`), which when present at all must be an absolute path: an empty or
+ * relative value throws instead of meaning "no guard".
  * A third, `noSessionPersistence: true` (D15: file reads, asks and the brief look), asks Claude Code to keep no session
- * transcript of the call; any other value emits nothing, so the other calls' options stay as they were.
+ * transcript of the call; any other value sets nothing, so the other calls' requests stay as they were.
  * Every call, whatever the overrides, replaces Claude Code's system prompt with Worca's and turns slash
  * commands off; it also loads only the project's setting sources (no user plugins, hooks or skills,
  * A1.1 D6) unless `keepUserSettings` (the user settings carry sign-in: `userClaudeSignIn`).
  * The measurement tool builds its calls through this too, so what it measures is what the interview sends.
+ * @returns {Readonly<object>}
  */
-export function interviewCallOptions(kind, args = {}, { keepUserSettings = false } = {}) {
+export function interviewCallRequest(kind, args = {}, { keepUserSettings = false } = {}) {
   if (!Object.hasOwn(CALL_KINDS, kind)) throw new TypeError(`interviewCallOptions: unknown kind ${JSON.stringify(kind)}`);
   for (const k of Object.keys(args)) if (!CALL_KEYS.has(k)) throw new TypeError(`interviewCallOptions: unknown option "${k}"`);
   const guarded = Object.hasOwn(args, 'readGuard');
@@ -241,17 +248,30 @@ export function interviewCallOptions(kind, args = {}, { keepUserSettings = false
   const allowed = args.allowedTools !== undefined ? args.allowedTools : tools;
   if (!Array.isArray(allowed)) throw new TypeError('interviewCallOptions: allowedTools must be an array');
   const maxTurns = pick('maxTurns');
-  return {
-    cwd, systemPrompt: pick('systemPrompt'), systemPromptMode: 'replace', prompt, model, modelEnv: resolveModelEnv(model),
-    allowedTools: [...allowed], tools: [...tools], strictMcpConfig: true,
-    ...(keepUserSettings ? {} : { settingSources: ['project'] }), disableSlashCommands: true,
-    ...(maxTurns ? { maxTurns } : {}),
-    ...(args.effort ? { effort: args.effort } : {}),
-    ...(args.permissionRules ? { permissionRules: args.permissionRules } : {}), ...(guarded ? { readGuard: args.readGuard } : {}),
-    ...(args.noSessionPersistence === true ? { noSessionPersistence: true } : {}),
-    permissionMode: 'acceptEdits',
-    spawnKind: 'aux',   // credential broker: a short-lived token, as pr-description.mjs
-  };
+  const rules = args.permissionRules ? rulesFromClaude(args.permissionRules) : null;
+  return makeRequest({
+    task: { instructions: pick('systemPrompt'), instructionsMode: 'replace', prompt },
+    workspace: { cwd, ...(guarded ? { fileLimits: { readOnly: [args.readGuard] } } : {}) },
+    access: accessFromLegacy({ allowedTools: [...allowed], tools: [...tools], strictMcpConfig: true }),
+    ...(rules ? { rules: rules.rules } : {}),
+    model: { id: model, env: resolveModelEnv(model), ...(args.effort ? { effort: args.effort } : {}) },
+    ...(maxTurns ? { limits: { turns: maxTurns } } : {}),
+    ...(args.noSessionPersistence === true ? { session: { persist: false } } : {}),
+    billing: { kind: 'aux' },   // credential broker: a short-lived token, as pr-description.mjs
+    extras: {
+      claude: {
+        permissionMode: 'acceptEdits',
+        toolLists: { allowed: [...allowed], offered: [...tools] },
+        ...(keepUserSettings ? {} : { settingSources: ['project'] }), disableSlashCommands: true,
+        ...(rules && rules.claude !== undefined ? { permissionRules: rules.claude } : {}),
+      },
+    },
+  });
+}
+
+/** interviewCallRequest as the runner's older options (keys whose value is undefined left out): what tests and the replay tool read. */
+export function interviewCallOptions(kind, args = {}, opts = {}) {
+  return legacyFromRequest(interviewCallRequest(kind, args, opts));
 }
 
 /**
@@ -264,7 +284,7 @@ export function interviewCallOptions(kind, args = {}, { keepUserSettings = false
 export async function callModel(d, { kind, cwd, prompt, model, timeoutMs, signal = null, engine = 'claude', profile = null, files = [], roots = null, ...overrides }) {
   const common = { engine, model, cwd, prompt, timeoutMs, signal };
   const deps = {
-    run: d.runClaudeImpl,
+    run: d.runStepImpl,
     ...(d.gate ? { gate: d.gate } : {}), ...(d.engines ? { engines: d.engines() } : {}),
     ...(d.writeFilesMcpConfig ? { writeFilesMcpConfig: d.writeFilesMcpConfig } : {}), ...(d.removeCodexThread ? { removeCodexThread: d.removeCodexThread } : {}),
     ...(d.scratch ? { scratch: d.scratch } : {}), ...(d.ratesFor ? { ratesFor: d.ratesFor } : {}), ...(d.helperMock ? { mock: d.helperMock } : {}),
@@ -273,8 +293,8 @@ export async function callModel(d, { kind, cwd, prompt, model, timeoutMs, signal
   if (!engine || engine === 'claude') {
     // Read per call, so a changed user settings file applies without a restart (D6).
     const keepUserSettings = !!(d.userSignIn || DEFAULTS.userSignIn)();
-    const claudeOptions = interviewCallOptions(kind, { cwd, prompt, model, ...overrides }, { keepUserSettings });
-    res = await helperCall({ ...common, engine: 'claude', claudeOptions, files }, deps);
+    const claudeRequest = interviewCallRequest(kind, { cwd, prompt, model, ...overrides }, { keepUserSettings });
+    res = await helperCall({ ...common, engine: 'claude', claudeRequest, files }, deps);
   } else {
     const def = CALL_KINDS[kind]();
     const prof = profile ?? (kind === 'look' ? 'repo' : 'none');

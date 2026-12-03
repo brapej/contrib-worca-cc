@@ -14,6 +14,7 @@ import { makeBrief, briefSettled } from '../src/core/requirements/brief-job.mjs'
 import { BRIEF_SYSTEM_PROMPT, briefSystemPrompt } from '../src/core/requirements/brief.mjs';
 import { startOrientation, settled } from '../src/core/requirements/interview.mjs';
 import { ORIENTATION_SYSTEM_PROMPT, orientationSystemPrompt } from '../src/core/requirements/round.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 beforeEach(() => {
@@ -42,7 +43,7 @@ const repoDir = tmpDir('req-9c-steps-');
 const configs = [];
 function deps(runner, extra = {}) {
   return {
-    runClaudeImpl: runner.runClaudeImpl,
+    runStepImpl: asLegacyRunner(runner.runClaudeImpl),
     listModels: async () => [{ id: 'claude-opus-5-5' }],
     listProjects: async () => [{ key: 'shop-1234abcd', name: 'shop', path: repoDir, exists: true }],
     workspaceTarget: async () => null,

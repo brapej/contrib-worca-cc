@@ -16,6 +16,7 @@ import { addAttachments, readsSettled } from '../src/core/requirements/attachmen
 import { markStarting, unmarkStarting } from '../src/core/requirements/starting.mjs';
 import { registerRequirementsRoutes, REQUIREMENTS_ROUTES } from '../src/core/requirements/routes.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-9c-api-');
 const prev = { flags: process.env.WORCA_FLAGS, mock: process.env.WORCA_MOCK };
@@ -37,14 +38,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const png = { name: 'screen.png', kind: 'image', mime: 'image/png', data: PNG, bytes: PNG.length, sha256: sha(PNG) };
 
 const deps = {
-  runClaudeImpl: async (opts) => {
+  runStepImpl: asLegacyRunner(async (opts) => {
     calls.push(opts);
     if (state.hold) await state.hold;
     const reading = /summar/i.test(String(opts.systemPrompt || '')) && !/question/i.test(String(opts.prompt || ''));
     const text = JSON.stringify(reading ? { summary: 'A screen.' } : ROUND1);
     opts.onEvent?.({ type: 'result', raw: { type: 'result', total_cost_usd: 0.1, result: text }, costUsd: 0.1 });
     return { text };
-  },
+  }),
   listModels: async () => RAW,
   interviewModel: async () => ({ model: 'claude-opus-x', effort: 'medium' }),
   interviewSlot: () => ({}),

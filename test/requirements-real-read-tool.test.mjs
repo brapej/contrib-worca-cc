@@ -11,6 +11,7 @@ import { _resetForTests } from '../src/core/db.mjs';
 import { sniffMime } from '../src/core/ask/attachment-kind.mjs';
 import { main, fixtures, pdfBytes, pngBytes, probeVerdict, routingKeys, userSettingsRoutingKeys, settingsFileRoutingKeys, managedSettingsPaths } from '../tools/requirements-real-read.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-a8-realread-test-');
 const sandboxNames = () => readdirSync(tmpdir()).filter((n) => n.startsWith('worca-a8-real-'));
@@ -64,12 +65,12 @@ test('the fixtures: a small inline text, a real PDF and PNG, a text over 24 KB, 
 
 test('the hard cap: every call gets the budget left as maxBudgetUsd; the tool stops once nothing is left', async () => {
   const seen = [];
-  const runner = async (opts) => {
+  const runner = asLegacyRunner(async (opts) => {
     seen.push(opts.maxBudgetUsd);
     const text = '{"summary":"S"}';
     opts.onEvent?.({ type: 'result', raw: { type: 'result', total_cost_usd: 0.3, result: text }, costUsd: 0.3 });
     return { text };
-  };
+  });
   const out = [];
   const code = await main(['--yes', '--max-usd', '0.5'], { log: (l) => out.push(l), env: {}, home: noClaude, managedPaths: noManaged, runner });
   assert.deepEqual(seen, [0.5, 0.2], 'the probe gets the whole cap, the first read (small.md) what is left; no call starts at zero');
@@ -127,7 +128,7 @@ test('routing in Claude Code\'s user settings env (CLAUDE_CONFIG_DIR, else ~/.cl
     assert.deepEqual(userSettingsRoutingKeys({ env: {}, home: noClaude }), [], 'no settings file: nothing routes');
     // --allow-routed lets it through to the next check (here the fake runner, capped)
     const seen = [];
-    const runner = async (opts) => { seen.push(opts.maxBudgetUsd); return { text: '{"summary":"S"}' }; };
+    const runner = asLegacyRunner(async (opts) => { seen.push(opts.maxBudgetUsd); return { text: '{"summary":"S"}' }; });
     await main(['--yes', '--allow-routed', '--probe-only', '--max-usd', '0.1'], { log: () => {}, env: { CLAUDE_CODE_USE_VERTEX: '1' }, home, managedPaths: noManaged, runner, modelEnvOf: () => ({}) });
     assert.deepEqual(seen, [0.1], 'allowed: the probe ran');
   } finally {

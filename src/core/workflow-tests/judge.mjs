@@ -1,11 +1,11 @@
 // src/core/workflow-tests/judge.mjs — Part 4 (plans/workflow-tests-part4-plan.md D88–D91): one no-tools model call with Worca's own
-// system prompt, through the Requirements helper call (the interview's callModel path: interviewCallOptions 'round'), and the question
+// system prompt, through the Requirements helper call (the interview's callModel path: interviewCallRequest 'round'), and the question
 // asked with it: is a criterion met. It uses Worca's normal model routing (the model's env, the credential broker), so the account
 // that pays is the one that pays for that model in a run. A failure of the call comes back as an `error` code (NOT_CHECKED); it throws only if reading the spending limit or booking fails.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { helperCall as realHelperCall } from '../helper-call/index.mjs';
-import { interviewCallOptions } from '../requirements/interview.mjs';
+import { interviewCallRequest } from '../requirements/interview.mjs';
 import { userClaudeSignIn } from '../claude-user-settings.mjs';
 import { mockEnabled } from '../claude-runner.mjs';
 import { budgetStatus } from '../cost-budget.mjs';
@@ -40,9 +40,9 @@ export const JUDGE_DEFAULTS = Object.freeze({
 export async function modelCall({ model, system, prompt, signal = null }, d = {}) {
   const x = { ...JUDGE_DEFAULTS, ...d };
   const cwd = x.scratch();
-  const claudeOptions = interviewCallOptions('round', { cwd, prompt, model, systemPrompt: system, noSessionPersistence: true },
+  const claudeRequest = interviewCallRequest('round', { cwd, prompt, model, systemPrompt: system, noSessionPersistence: true },
     { keepUserSettings: !!x.userSignIn() });
-  const r = await x.helperCall({ engine: 'claude', model, cwd, prompt, timeoutMs: x.timeoutMs, signal, claudeOptions });
+  const r = await x.helperCall({ engine: 'claude', model, cwd, prompt, timeoutMs: x.timeoutMs, signal, claudeRequest });
   return { text: r.text || '', costUsd: Number(r.costUsd) || 0, costKind: r.costKind || 'billed' };
 }
 

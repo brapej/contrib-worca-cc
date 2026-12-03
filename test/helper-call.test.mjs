@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { removeCodexThread } from '../src/core/engines/codex.mjs';
 import { helperCall, HelperCallError } from '../src/core/helper-call/index.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyRequest } from './helpers/legacy-runner.mjs';
 
 const RETRY = { WORCA_RECOVERY_BACKOFF_MS: '0' };
 const ok = async () => null;
@@ -13,21 +14,21 @@ const base = { model: 'm', cwd: '/w', systemPrompt: 's', prompt: 'p', timeoutMs:
 const result = (extra = {}) => ({ type: 'result', ...extra });
 const runner = (events = [], text = 'hi') => {
   const calls = [];
-  const run = async (o) => { calls.push(o); for (const e of events) o.onEvent(e); return { text }; };
+  const run = asLegacyRunner(async (o) => { calls.push(o); for (const e of events) o.onEvent(e); return { text }; });
   return { run, calls };
 };
 const spy = (fn) => { const f = (...a) => { f.calls.push(a); return fn(...a); }; f.calls = []; return f; };
 
-test('claude: options pass through unchanged plus signal and onEvent, no gate', async () => {
+test('claude: the request passes through unchanged plus signal and onEvent, no gate', async () => {
   const { run, calls } = runner([result({ costUsd: 0.03 })]);
   const gate = spy(ok);
   const claudeOptions = { cwd: '/w', prompt: 'p', model: 'sonnet', tools: ['Read'], spawnKind: 'aux' };
-  const copy = structuredClone(claudeOptions);
-  const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeOptions }, { run, gate, retryEnv: RETRY });
+  const claudeRequest = legacyRequest(claudeOptions);
+  const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeRequest }, { run, gate, retryEnv: RETRY });
   assert.equal(gate.calls.length, 0);
-  assert.deepEqual(claudeOptions, copy);
+  assert.ok(Object.isFrozen(claudeRequest), 'a request cannot be changed by the call');
   const { signal, onEvent, ...rest } = calls[0];
-  assert.deepEqual(rest, copy);
+  assert.deepEqual(rest, claudeOptions);
   assert.ok(signal instanceof AbortSignal);
   assert.equal(typeof onEvent, 'function');
   assert.equal(r.text, 'hi');
@@ -88,10 +89,10 @@ test('a rate-limit error then success spawns twice', async () => {
 });
 
 test('a timeout throws TIMEOUT carrying the cost so far', async () => {
-  const run = (o) => new Promise((_, rej) => {
+  const run = asLegacyRunner((o) => new Promise((_, rej) => {
     o.onEvent(result({ costUsd: 0.02 }));
     o.signal.addEventListener('abort', () => rej(new Error('aborted')), { once: true });
-  });
+  }));
   await assert.rejects(helperCall({ ...base, engine: 'goose', profile: 'none', timeoutMs: 30 }, { run, gate: ok }), (e) => {
     assert.equal(e.code, 'TIMEOUT');
     assert.equal(e.message, 'Worca got no reply within 0 seconds. Try again.');
@@ -102,7 +103,7 @@ test('a timeout throws TIMEOUT carrying the cost so far', async () => {
 });
 
 test('a failed call still reports the money spent', async () => {
-  const run = async (o) => { o.onEvent(result({ costUsd: 0.05 })); throw new Error('boom'); };
+  const run = asLegacyRunner(async (o) => { o.onEvent(result({ costUsd: 0.05 })); throw new Error('boom'); });
   await assert.rejects(helperCall({ ...base, engine: 'goose', profile: 'none' }, { run, gate: ok }), (e) => e.message === 'boom' && e.costUsd === 0.05 && e.costKind === 'billed');
 });
 
@@ -128,7 +129,7 @@ test('a codex call removes its session file and has no keeps-copy notice', async
   try {
     const mine = rollout(dir, 'thr-1'); const other = rollout(dir, 'thr-2');
     writeFileSync(mine, '{}'); writeFileSync(other, '{}');
-    const run = async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-1' }); return { text: 'x' }; };
+    const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-1' }); return { text: 'x' }; });
     const r = await helperCall({ ...base, engine: 'codex', profile: 'none' }, { run, gate: ok, removeCodexThread: remove });
     assert.equal(existsSync(mine), false);
     assert.equal(existsSync(other), true);
@@ -138,12 +139,12 @@ test('a codex call removes its session file and has no keeps-copy notice', async
 
 function retriedCodex() {
   let n = 0;
-  return async (o) => {
+  return asLegacyRunner(async (o) => {
     n += 1;
     if (n === 1) { o.onEvent({ type: 'session', sessionId: 'codex:thr-A' }); throw new Error('429 rate limit exceeded'); }
     o.onEvent({ type: 'session', sessionId: 'codex:thr-B' });
     return { text: 'ok' };
-  };
+  });
 }
 
 test('a retried codex call removes the session of every attempt', async () => {
@@ -170,7 +171,7 @@ test('a retried codex call with one rollout missing keeps the notice', async () 
 });
 
 test('a failed codex call carries the notices on the error', async () => {
-  const run = async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-F' }); throw new Error('boom'); };
+  const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-F' }); throw new Error('boom'); });
   await assert.rejects(helperCall({ ...base, engine: 'codex', profile: 'none' }, { run, gate: ok, removeCodexThread: () => false }),
     (e) => e.notices.includes('OpenAI Codex keeps its own copy of this step in its history on this computer.'));
 });
@@ -209,21 +210,21 @@ test('no result event at all is an unknown cost', async () => {
 });
 
 test('a codex call that finds no file keeps the keeps-copy notice', async () => {
-  const run = async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-9' }); return { text: 'x' }; };
+  const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-9' }); return { text: 'x' }; });
   const r = await helperCall({ ...base, engine: 'codex', profile: 'none' }, { run, gate: ok, removeCodexThread: () => false });
   assert.ok(r.notices.includes('OpenAI Codex keeps its own copy of this step in its history on this computer.'));
 });
 
 test('the session is removed on failure too', async () => {
   const removed = [];
-  const run = async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-5' }); throw new Error('boom'); };
+  const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:thr-5' }); throw new Error('boom'); });
   await assert.rejects(helperCall({ ...base, engine: 'codex', profile: 'none' }, { run, gate: ok, removeCodexThread: (t) => { removed.push(t); return true; } }));
   assert.deepEqual(removed, ['thr-5']);
 });
 
 test('aborting via signal stops the call', async () => {
   const ac = new AbortController();
-  const run = (o) => new Promise((_, rej) => { o.signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }); });
+  const run = asLegacyRunner((o) => new Promise((_, rej) => { o.signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }); }));
   const p = helperCall({ ...base, engine: 'goose', profile: 'none', signal: ac.signal }, { run, gate: ok });
   setTimeout(() => ac.abort(), 10);
   await assert.rejects(p, (e) => e.message === 'stopped' && e.code !== 'TIMEOUT');
@@ -231,15 +232,15 @@ test('aborting via signal stops the call', async () => {
 
 test('a retried call returns only the last attempt events and books both attempts cost', async () => {
   let n = 0;
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     n += 1;
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { content: [{ type: 'text', text: `attempt ${n}` }] } } });
     o.onEvent(result({ costUsd: 0.1 }));
     if (n === 1) throw new Error('429 rate limit exceeded');
     return { text: 'ok' };
-  };
+  });
   const claudeOptions = { cwd: '/w', prompt: 'p', model: 'sonnet', tools: [], spawnKind: 'aux' };
-  const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeOptions }, { run, gate: ok, retryEnv: RETRY });
+  const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeRequest: legacyRequest(claudeOptions) }, { run, gate: ok, retryEnv: RETRY });
   assert.equal(n, 2);
   assert.equal(r.events.filter((e) => e.type === 'result').length, 1, 'only the second attempt result event');
   assert.equal(JSON.stringify(r.events).includes('attempt 1'), false);
@@ -273,7 +274,7 @@ test('broker lock: with the credential broker on, a non-Claude call is NOT_READY
     // Claude still runs through the broker, unchanged.
     const { run, calls } = runner([result({ costUsd: 0.03 })]);
     const claudeOptions = { cwd: '/w', prompt: 'p', model: 'sonnet', tools: [], spawnKind: 'aux' };
-    const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeOptions }, { run, gate: ok, retryEnv: RETRY });
+    const r = await helperCall({ ...base, engine: 'claude', profile: 'none', claudeRequest: legacyRequest(claudeOptions) }, { run, gate: ok, retryEnv: RETRY });
     assert.equal(calls.length, 1);
     assert.equal(r.engine, 'claude');
   } finally {

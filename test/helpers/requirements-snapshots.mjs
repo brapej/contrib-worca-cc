@@ -12,7 +12,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { useTempHome } from './temp-home.mjs';
-import { runClaude } from '../../src/core/claude-runner.mjs';
+import { runStep } from '../../src/core/harness/run-step.mjs';
+import { withRequest } from '../../src/core/harness/request.mjs';
 import { callModel } from '../../src/core/requirements/interview.mjs';
 import { capabilities } from '../../src/core/helper-call/profiles.mjs';
 import { tapRunner } from './spawn-snapshot.mjs';
@@ -44,7 +45,7 @@ export function defineRequirementsSnapshots(harnesses, { after, afterEach }) {
 
   /** The test's deps for callModel: the fake's bin, every harness ready, worca's files server under the case's scratch. */
   const depsFor = (bin, scratchDir) => ({
-    runClaudeImpl: (o) => runClaude({ ...o, bin }),
+    runStepImpl: (r) => runStep(withRequest(r, { bin })),
     gate: async () => null,
     engines: () => ['claude', ...REQ_HARNESSES],
     scratch: () => scratchDir,

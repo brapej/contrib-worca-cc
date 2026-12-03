@@ -13,6 +13,7 @@ import { emptySpec, nextIdNumber } from '../src/core/requirements/spec.mjs';
 import { buildRoundPrompt } from '../src/core/requirements/round.mjs';
 import { renderSpecMarkdown } from '../src/core/requirements/markdown.mjs';
 import { startOrientation, settled, isBusy } from '../src/core/requirements/interview.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const make = () => {
@@ -103,7 +104,7 @@ test('BUSY: edits and archiving are refused while a job runs', async () => {
   setContext('project', 'k', { lookAtCode: false });
   let release;
   const gate = new Promise((res) => { release = res; });
-  const d = { runClaudeImpl: async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; },
+  const d = { runStepImpl: asLegacyRunner(async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; }),
     listModels: async () => [], listProjects: async () => [], workspaceTarget: async () => null,
     openLook: async () => null, openWorkspaceLook: async () => null, onChange: () => {} };
   const p = startOrientation(f.seq, {}, d);
@@ -301,7 +302,7 @@ test('addToBrief refusals write nothing', async () => {
   setContext('project', busy.scopeKey, { lookAtCode: false });
   let release;
   const gate = new Promise((res) => { release = res; });
-  const d = { runClaudeImpl: async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; },
+  const d = { runStepImpl: asLegacyRunner(async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; }),
     listModels: async () => [], listProjects: async () => [], workspaceTarget: async () => null,
     openLook: async () => null, openWorkspaceLook: async () => null, onChange: () => {} };
   const p = startOrientation(busy.f.seq, {}, d);

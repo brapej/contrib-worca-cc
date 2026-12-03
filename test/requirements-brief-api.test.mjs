@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { WebSocket } from 'ws';
 import express from 'express';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 let home; let srv; let base; let prev; let shop; let cart; let bare; let mall; let hold;
 let briefJob; let store;
@@ -380,7 +381,7 @@ async function bareApp(deps, fn) {
   const app = express();
   app.use(express.json());
   // A test may switch mock mode off for its brief jobs (deps.mockEnabled): a model call then fails loudly, it never spawns.
-  registerRequirementsRoutes(app, { broadcast: () => {}, deps: { runClaudeImpl: () => { throw new Error('no model call in tests'); }, ...deps } });
+  registerRequirementsRoutes(app, { broadcast: () => {}, deps: { runStepImpl: asLegacyRunner(() => { throw new Error('no model call in tests'); }), ...deps } });
   const s = app.listen(0, '127.0.0.1');
   await new Promise((r) => s.once('listening', r));
   try { return await fn(request(() => `http://127.0.0.1:${s.address().port}`)); }

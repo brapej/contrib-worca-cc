@@ -10,6 +10,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { _resetForTests } from '../src/core/db.mjs';
 import { main, MESSAGES } from '../tools/requirements-real-helper.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-a3-realhelper-test-');
 const sandboxNames = () => readdirSync(tmpdir()).filter((n) => n.startsWith('worca-a3-real-'));
@@ -49,12 +50,12 @@ test("routing in this shell's environment is refused before any call and before 
 test('the hard cap: every call gets the budget left as maxBudgetUsd; the tool stops once nothing is left and reports cache use', async () => {
   const budgets = [];
   const usage = { input_tokens: 10, cache_read_input_tokens: 900, cache_creation_input_tokens: 100 };
-  const runner = async (opts) => {
+  const runner = asLegacyRunner(async (opts) => {
     budgets.push(opts.maxBudgetUsd);
     const text = JSON.stringify({ text: 'I suggest a criterion for partly shipped orders.', drafts: [], proposals: [] });
     opts.onEvent?.({ type: 'result', raw: { type: 'result', total_cost_usd: 0.4, result: text, usage }, costUsd: 0.4 });
     return { text };
-  };
+  });
   const out = [];
   assert.equal(await main(['--yes', '--max-usd', '1.00'], { log: (l) => out.push(l), env: {}, runner, ...quiet }), 1, 'the cap stopped it');
   assert.deepEqual(budgets, [1, 0.6, 0.2]);
@@ -66,10 +67,10 @@ test('the hard cap: every call gets the budget left as maxBudgetUsd; the tool st
 
 test('a call that fails without a result event still counts: its booked cost shrinks the next budget and the run stops at the cap', async () => {
   const budgets = [];
-  const runner = async (opts) => {
+  const runner = asLegacyRunner(async (opts) => {
     budgets.push(opts.maxBudgetUsd);
     throw Object.assign(new Error('killed'), { costUsd: 0.5 });
-  };
+  });
   const out = [];
   assert.equal(await main(['--yes', '--max-usd', '1.00'], { log: (l) => out.push(l), env: {}, runner, ...quiet }), 1);
   assert.deepEqual(budgets.slice(0, 2), [1, 0.5]);

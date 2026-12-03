@@ -5,6 +5,7 @@
 //   asLegacyRunner(fake) wraps a fake runner that reads old options into one that takes a step request (a test seam
 //                        such as _testing.runStep hands its runner a request)
 //   legacyOptionsOf(r)   a step request as old options, for a test that records what its runner was handed
+//   legacyRequest(o)     old options as a step request, for a test that hands a caller a request it wrote in the old shape
 import { runStep, _spawnTap } from '../../src/core/harness/run-step.mjs';
 import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/legacy.mjs';
 
@@ -37,4 +38,13 @@ export function legacyOptionsOf(request) {
  */
 export function asLegacyRunner(fake) {
   return (request) => fake(legacyFromRequest(request));
+}
+
+/**
+ * The runner's old options as a step request (the MCP config's servers read onto it, as runClaude did).
+ * @param {object} [o]
+ * @returns {Readonly<object>}
+ */
+export function legacyRequest(o = {}) {
+  return requestFromLegacy(o);
 }

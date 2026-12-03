@@ -2,7 +2,8 @@
 // Feature chat beside the feature spec (plans/requirements-a3-design.md). The pure part: the system prompt, the limits, the
 // prompt (a round's stable part verbatim, then the chat's own changing part), the strict reply check (nothing in a reply is
 // trusted for ids, old values or state), the snapshots that tell a stale proposal, and the mock reply.
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
 import { budgetStatus } from '../cost-budget.mjs';
 import { safeParseJson } from '../protocol.mjs';
 import { RequirementsError, SECTIONS, LIST_SECTIONS, LIMITS, MAX_QUESTIONS, clip, clipItem, normalizeSection } from './spec.mjs';
@@ -251,7 +252,7 @@ export function mockHelperReply(pending, message) {
 
 // ---------------------------------------------------------------- the call (D3, D11–D13, D19, D20)
 
-const DEFAULTS = Object.freeze({ runClaudeImpl: runClaude, budget: () => budgetStatus(), onChange: () => {} });
+const DEFAULTS = Object.freeze({ runStepImpl: runStep, budget: () => budgetStatus(), onChange: () => {} });
 const ANSWERING = 'Worca is still answering. Try again in a moment.';
 const COULD_NOT = 'Worca could not answer. Try again.';
 const STOPPED = Object.freeze({ code: 'STOPPED', message: 'You stopped this reply.' });

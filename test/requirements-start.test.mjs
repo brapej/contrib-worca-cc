@@ -19,6 +19,7 @@ import { markExporting, unmarkExporting } from '../src/core/requirements/startin
 import { registerRequirementsRoutes } from '../src/core/requirements/routes.mjs';
 import { buildRoundPrompt } from '../src/core/requirements/round.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-start-');
 const prevFlags = process.env.WORCA_FLAGS;
@@ -279,7 +280,7 @@ test('busy, archived and a missing target are refused even with a reason', async
   setContext('project', projKey, { lookAtCode: false });
   let release;
   const gate = new Promise((res) => { release = res; });
-  const d = { runClaudeImpl: async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; },
+  const d = { runStepImpl: asLegacyRunner(async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; }),
     listModels: async () => [], listProjects: async () => [], workspaceTarget: async () => null,
     openLook: async () => null, openWorkspaceLook: async () => null, onChange: () => {} };
   const p = startOrientation(b.seq, {}, d);

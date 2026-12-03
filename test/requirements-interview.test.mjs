@@ -24,6 +24,7 @@ import { startFeature, isStarting } from '../src/core/requirements/start.mjs';
 import { removeCriterion, setAssumption } from '../src/core/requirements/edits.mjs';
 import { _setRoleAuthForTests, _resetRoleAuthForTests } from '../src/core/config.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 beforeEach(() => {
@@ -60,7 +61,7 @@ function deps(runner, extra = {}) {
   const closed = [];
   return {
     closed,
-    runClaudeImpl: runner.runClaudeImpl,
+    runStepImpl: asLegacyRunner(runner.runClaudeImpl),
     listModels: async () => [{ id: 'claude-sonnet-5' }, { id: 'claude-opus-5-5[1m]' }, { id: 'claude-opus-5-5' }],
     listProjects: async () => [{ key: 'shop-1234abcd', name: 'shop', path: repoDir, exists: true }],
     workspaceTarget: async () => null,
@@ -898,7 +899,7 @@ test('a look without a brief never stores an area, even when the reply names one
 // Task 3: A2's options plus Worca's own system prompt (replace mode) and the hermetic flags.
 test('interviewCallOptions: a look is A2\'s options, replace mode and the hermetic flags', () => {
   assert.deepEqual(interviewCallOptions('look', { cwd: '/c', prompt: 'P', model: 'm1', effort: 'medium' }), {
-    cwd: '/c', systemPrompt: ORIENTATION_SYSTEM_PROMPT, systemPromptMode: 'replace', prompt: 'P', model: 'm1', modelEnv: undefined,
+    cwd: '/c', systemPrompt: ORIENTATION_SYSTEM_PROMPT, systemPromptMode: 'replace', prompt: 'P', model: 'm1',
     allowedTools: [...REPO_LOOK_TOOLS], tools: [...REPO_LOOK_TOOLS], strictMcpConfig: true,
     settingSources: ['project'], disableSlashCommands: true,
     maxTurns: REPO_LOOK_MAX_TURNS, effort: 'medium', permissionMode: 'acceptEdits', spawnKind: 'aux',
@@ -922,7 +923,7 @@ test('interviewCallOptions: no effort key unless one is given', () => {
 test('interviewCallOptions: a round is A2\'s options (no tools, no maxTurns), replace mode and the hermetic flags', () => {
   const o = interviewCallOptions('round', { cwd: '/c', prompt: 'P', model: 'm1', effort: 'medium' });
   assert.deepEqual(o, {
-    cwd: '/c', systemPrompt: ROUND_SYSTEM_PROMPT, systemPromptMode: 'replace', prompt: 'P', model: 'm1', modelEnv: undefined,
+    cwd: '/c', systemPrompt: ROUND_SYSTEM_PROMPT, systemPromptMode: 'replace', prompt: 'P', model: 'm1',
     allowedTools: [], tools: [], strictMcpConfig: true,
     settingSources: ['project'], disableSlashCommands: true,
     effort: 'medium', permissionMode: 'acceptEdits', spawnKind: 'aux',
@@ -973,7 +974,7 @@ test("A8 §9: allowedTools overrides the allow list only; its default is the cal
 test("A8: callModel aborts its call when the caller's signal aborts", async () => {
   const ctrl = new AbortController();
   let seen = null;
-  const d = { runClaudeImpl: (o) => new Promise((_, rej) => { seen = o.signal; o.signal.addEventListener('abort', () => rej(new Error('stopped'))); }), userSignIn: () => false };
+  const d = { runStepImpl: asLegacyRunner((o) => new Promise((_, rej) => { seen = o.signal; o.signal.addEventListener('abort', () => rej(new Error('stopped'))); })), userSignIn: () => false };
   const p = callModel(d, { kind: 'round', cwd: '/c', prompt: 'P', model: 'm1', timeoutMs: 60_000, signal: ctrl.signal });
   ctrl.abort();
   await assert.rejects(p, /stopped/);
@@ -983,17 +984,17 @@ test("A8: callModel aborts its call when the caller's signal aborts", async () =
 test('A8: callModel returns the normalized events it saw (one shape) and the guard decisions the runner returned', async () => {
   const toolUse = { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu_1', name: 'Read', input: { file_path: '/c/a.pdf' } }] } };
   const decisions = [{ tool: 'Read', path: '/c/a.pdf', decision: 'allow', id: 'tu_1' }];
-  const d = { userSignIn: () => false, runClaudeImpl: async (opts) => {
+  const d = { userSignIn: () => false, runStepImpl: asLegacyRunner(async (opts) => {
     opts.onEvent({ type: 'assistant', raw: toolUse });
     opts.onEvent({ type: 'result', raw: { type: 'result', total_cost_usd: 0.25, result: 'x', num_turns: 2 }, costUsd: 0.25 });
     return { text: 'x', readGuardDecisions: decisions };
-  } };
+  }) };
   const out = await callModel(d, { kind: 'look', cwd: '/c', prompt: 'P', model: 'm1', timeoutMs: 5000, tools: ['Read'], readGuard: '/c/a.pdf' });
   assert.deepEqual(out.events.map((e) => e.type), ['tool', 'result'], 'normalized only: no raw envelope beside its normalized event');
   assert.deepEqual(out.events[0].calls, [{ name: 'Read', input: { file_path: '/c/a.pdf' }, toolUseId: 'tu_1' }]);
   assert.equal(out.events[1].numTurns, 2);
   assert.deepEqual(out.readGuardDecisions, decisions);
-  const plain = await callModel({ userSignIn: () => false, runClaudeImpl: async () => ({ text: 'y' }) }, { kind: 'round', cwd: '/c', prompt: 'P', model: 'm1', timeoutMs: 5000 });
+  const plain = await callModel({ userSignIn: () => false, runStepImpl: asLegacyRunner(async () => ({ text: 'y' })) }, { kind: 'round', cwd: '/c', prompt: 'P', model: 'm1', timeoutMs: 5000 });
   assert.deepEqual({ text: plain.text, costUsd: plain.costUsd, events: plain.events }, { text: 'y', costUsd: 0, events: [] });
   assert.ok(!('readGuardDecisions' in plain), 'no decisions key when the runner returned none');
   assert.deepEqual([plain.engine, plain.costKind, plain.notices], ['claude', 'unknown', []], '9c: the harness, the cost kind and the notices ride along');
@@ -1001,11 +1002,11 @@ test('A8: callModel returns the normalized events it saw (one shape) and the gua
 
 test('callModel: sends the built options plus signal and onEvent, and books the cost', async () => {
   const seen = [];
-  const d = { userSignIn: () => false, runClaudeImpl: async (opts) => {
+  const d = { userSignIn: () => false, runStepImpl: asLegacyRunner(async (opts) => {
     seen.push(opts);
     opts.onEvent({ type: 'result', raw: { type: 'result', total_cost_usd: 0.25, result: 'x' }, costUsd: 0.25 });
     return { text: 'x' };
-  } };
+  }) };
   const out = await callModel(d, { kind: 'round', cwd: '/c', prompt: 'P', model: 'm1', timeoutMs: 5000 });
   assert.deepEqual([out.text, out.costUsd, out.events.map((e) => e.type), 'readGuardDecisions' in out], ['x', 0.25, ['result'], false]);
   const { signal, onEvent, ...rest } = seen[0];

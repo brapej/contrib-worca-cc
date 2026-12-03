@@ -9,6 +9,7 @@ import {
   NOTE_MAX, NOTE_CHECK_TIMEOUT_MS, NOTE_CHECK_SYSTEM_PROMPT, checkNote, buildNoteCheckPrompt, normalizeNoteCheckReply,
 } from '../src/core/requirements/note-check.mjs';
 import { prepare } from '../src/core/db.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-note-check-');
 beforeEach(() => { delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; });
@@ -35,7 +36,7 @@ function fakeRunner(replies, cost = 0.05) {
   return { calls, runClaudeImpl };
 }
 const deps = (runner, extra = {}) => ({
-  runClaudeImpl: runner.runClaudeImpl, budget: () => ({ blocked: false }), userSignIn: () => false, interviewSlot: () => ({}),
+  runStepImpl: asLegacyRunner(runner.runClaudeImpl), budget: () => ({ blocked: false }), userSignIn: () => false, interviewSlot: () => ({}),
   listModels: async () => [{ id: 'claude-opus-5-5' }], ...extra,
 });
 const ledger = (seq) => prepare("SELECT feature_seq, amount_usd, step, engine FROM req_cost_ledger WHERE step = 'note-check' AND feature_seq = ?").all(seq);
