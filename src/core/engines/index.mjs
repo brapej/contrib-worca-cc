@@ -20,7 +20,7 @@ import { runClaudeAdapter, claudeCapabilities, claudePrepare } from './claude.mj
 import { runMock } from './mock.mjs';
 import { normalizingOnEvent } from './claude-events.mjs';
 import { classifyError } from '../recoverable-error.mjs';
-import { runCodexProcess, codexCapabilities, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
+import { runCodexProcess, codexInput, codexCapabilities, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
 import * as copilot from './copilot.mjs';
 import { runCursorProcess, cursorInput, cursorCapabilities, classifyCursorError, cursorPreflight,
   unenforcedRules as cursorUnenforced, partialRules as cursorPartial, CURSOR_RULE_TERMS, cursorChat } from './cursor.mjs';
@@ -95,10 +95,10 @@ const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, capabili
 // capabilities.mjs describeUnattachableMcp); the run gate refuses a registry copy among them and warns about the rest.
 // An engine without it attaches what Claude Code does.
 // `chat`: the adapter's chat descriptor (engines/chat-descriptor.mjs) — Chat runs on it, locked down (engines/chat.mjs).
-const codexAdapter = Object.freeze({ name: 'codex', connect: codexConnect, plan: codexPlan, reads: CODEX_READS, capabilities: codexCapabilities, run: runCodexProcess, classifyError: classifyCodexError, preflight: codexPreflight,
+const codexAdapter = Object.freeze({ name: 'codex', connect: codexConnect, plan: codexPlan, reads: CODEX_READS, input: codexInput, capabilities: codexCapabilities, run: runCodexProcess, classifyError: classifyCodexError, preflight: codexPreflight,
   unenforcedRules, partialRules, ruleReach: CODEX_COMMAND_RULE_REACH, ruleKind: 'command rules', unattachableMcp: codexMcpProblems, chat: codexChat });
 // The GitHub Copilot CLI (engines/copilot.mjs): emits the normalized vocabulary itself, like codex.
-const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectFor('copilot'), plan: copilotPlan, reads: COPILOT_READS, capabilities: copilot.copilotCapabilities, run: withConnected(copilot.runCopilotProcess),
+const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectFor('copilot'), plan: copilotPlan, reads: COPILOT_READS, input: copilot.copilotInput, capabilities: copilot.copilotCapabilities, run: withConnected(copilot.runCopilotProcess),
   classifyError: copilot.classifyCopilotError, preflight: copilot.copilotPreflight, unenforcedRules: copilot.unenforcedRules,
   partialRules: copilot.partialRules, ruleReach: copilot.COPILOT_COMMAND_RULE_REACH, ruleKind: 'command and write rules',
   unattachableMcp: copilot.copilotMcpProblems, chat: copilot.copilotChat });

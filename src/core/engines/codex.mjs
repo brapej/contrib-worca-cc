@@ -16,7 +16,8 @@
 // - A failed turn ends with `error` + `turn.failed`, and codex may still exit 0. A
 //   top-level `error` alone is not a failure: codex also reports its stream retries
 //   that way ("Reconnecting... 1/5 (…)") and may go on to complete the turn.
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput } from '../harness/adapter-input.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync, renameSync, readdirSync, linkSync, copyFileSync, lstatSync, readlinkSync, statSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -809,6 +810,22 @@ function storeUsage(dir, thread, usage) {
 }
 
 /**
+ * Codex's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, the extra
+ * and writable folders, the attached images' paths, worca's deny rules as they are, the approved tools, the
+ * sub-agents and their shared instructions, the CLI's own default model, where it runs, and the endpoint the run
+ * connected (`hooks.connected`) when there is one. runStep hands it to runCodexProcess.
+ * @param {Readonly<object>} request
+ * @param {{connected?: object}} [hooks]
+ */
+export function codexInput(request, { connected } = {}) {
+  const att = request.task?.attachments;
+  return { ...commonInput(request), effort: request.model?.effort, addDirs: request.workspace?.dirs, writableDirs: request.workspace?.writeDirs,
+    images: Array.isArray(att) ? att.map((a) => a.path) : att, rules: request.rules, allowedTools: request.extras?.claude?.toolLists?.allowed,
+    agents: request.delegation?.agents, appendSubagentSystemPrompt: request.delegation?.sharedInstructions,
+    cliDefault: request.model?.harnessDefault, execEnv: request.isolation?.where, ...(connected !== undefined ? { connected } : {}) };
+}
+
+/**
  * Run one codex turn. Same resolved value and rejection contract as the Claude
  * adapter: {text, exitCode}; an Error with `errorClass` on failure.
  * Options a codex spawn has no lever for (allowedTools, permissionRules,
@@ -825,7 +842,7 @@ export async function runCodexProcess({
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   // A remote run (exec-env, e2b): the sandbox template's pinned codex, its model calls through worca's model relay
   // (no key in the sandbox); no host guard (no worca server runs there), no host MCP server, no host CODEX_HOME.
   const remote = execEnv?.remote ? execEnv : null;
