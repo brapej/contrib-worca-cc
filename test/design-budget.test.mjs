@@ -11,6 +11,7 @@ import { prepare } from '../src/core/db.mjs';
 import { bridgeCostFor, recordBridgeCost } from '../src/core/bridge/telemetry.mjs';
 import { addProject } from '../src/core/projects.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const home = useDesignEnv(after);
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ? `${msg}: ` : ''}${a} vs ${b}`);
@@ -165,11 +166,11 @@ test("the team gate is asked for the design's project with the discovery worca's
 });
 
 test('the CLI stopping on its own flag is the same total-limit pause', async () => {
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { readCaps: async () => ({ perRunCapUsd: 1, totalCapUsd: null }), runClaude: async (o) => {
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { readCaps: async () => ({ perRunCapUsd: 1, totalCapUsd: null }), runStep: asLegacyRunner(async (o) => {
     o.onEvent({ type: 'session', sessionId: 's', model: 'mock', init: true });
     o.onEvent({ type: 'result', subtype: 'error_max_budget_usd', isError: true, costUsd: 0.1, cumulativeCost: true, sessionId: 's' });
     throw Object.assign(new Error('claude exited with code 1: no stderr'), { errorClass: null });
-  } } });
+  }) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'total-limit' });
 });
 
@@ -188,21 +189,21 @@ const bridged = (o) => {
 };
 
 test('a bridged model books what its upstream reported, as runs do', async () => {
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: bridged } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(bridged) } });
   await build.run();
   const hero = listAgents(build.id).find((x) => x.sectionId === 'hero');
   assert.ok(Math.abs(prepare('SELECT SUM(amount_usd) s FROM design_cost_ledger WHERE agent_id = ?').get(hero.id).s - 0.4) < 1e-9);
   assert.equal(bridgeCostFor(hero.id), null, 'the tag is forgotten');
   near(hero.costUsd, 0.4, 'the agent shows it too');
 
-  const capped = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runClaude: bridged, maxBuildersFor: () => 1, readCaps: async () => ({ perRunCapUsd: 0.3, totalCapUsd: null }) } });
+  const capped = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(bridged), maxBuildersFor: () => 1, readCaps: async () => ({ perRunCapUsd: 0.3, totalCapUsd: null }) } });
   assert.deepEqual(await capped.build.run(), { status: 'paused', reason: 'total-limit' }, 'the bridged 0.4 trips the cap');
   assert.deepEqual(cwdNames(capped.calls), ['work', 'hero'], 'features never spawns');
   assert.deepEqual(sectionStatuses(capped.build), ['done', 'planned']);
   near(framesOf(capped.frames, 'design-build').at(-1).stats.costUsd, 0.4);
   near(framesOf(capped.frames, 'design-agent').filter((f) => f.sectionId === 'hero').at(-1).costUsd, 0.4, "the hero's frame");
 
-  const priced = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_COST=0.1', deps: { runClaude: bridged } });
+  const priced = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_COST=0.1', deps: { runStep: asLegacyRunner(bridged) } });
   await priced.build.run();
   const h = listAgents(priced.build.id).find((x) => x.sectionId === 'hero');
   near(prepare('SELECT SUM(amount_usd) s FROM design_cost_ledger WHERE agent_id = ?').get(h.id).s, 0.4, 'the CLI booked 0.1, the upstream 0.4: only the 0.3 beyond it is added');
@@ -212,7 +213,7 @@ test('a bridged model books what its upstream reported, as runs do', async () =>
 test('the bridged figure is on the agent row at the exit, and stays there while the agent waits', async () => {
   const atExit = [];
   const heroRow = () => listAgents(made.build.id).find((x) => x.sectionId === 'hero');
-  const made = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: bridged, onLiveChange: () => {
+  const made = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner(bridged), onLiveChange: () => {
     const hero = heroRow();
     if (hero && made.build.runningCount === 0) atExit.push(hero.costUsd);
   } } });

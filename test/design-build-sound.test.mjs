@@ -20,6 +20,10 @@ import { continuePrompt, leadSystemPrompt } from '../src/core/design/prompts.mjs
 import { getBuild, getDesign, listAgents, updateAgent, updateDesign } from '../src/core/design/store.mjs';
 import { restoreVersion, snapshotVersion } from '../src/core/design/versions.mjs';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
+import { asLegacyRunner, legacyRequest } from './helpers/legacy-runner.mjs';
+
+/** A step runner seen as the older options runner, so a test can wrap it with an options fake. */
+const stepAsLegacy = (step) => (o) => step(legacyRequest(o));
 
 useDesignEnv(after);
 
@@ -69,7 +73,7 @@ beforeEach(reset);
 /** The stubs, ElevenLabs ready, and a test's own deps over them. */
 const soundDeps = (deps = {}) => ({ speak, compose, soundReady: () => true, ...deps });
 
-/** The prompts the fixture's `runClaude` was given: the lead's first process (its plan or change stage), and a builder's
+/** The prompts the fixture's `runStep` was given: the lead's first process (its plan or change stage), and a builder's
  *  last, found by its folder (a builder's cwd is its section's). Read when asked, so a Continue's calls count. */
 function promptsOf(calls) {
   const role = (c, r) => String(c.systemPrompt ?? '').startsWith(`MOCK_ROLE: design-${r}\n`);
@@ -269,8 +273,8 @@ test('a builder that never started is told its scene\'s new length and its new w
 test('a rehydrated round tells a builder that never started its words, with ElevenLabs not set up', async () => {
   const first = await round({ sound: ON_CALM, brief: 'A film MOCK_SECTIONS=1 MOCK_SAY', onFrame: pauseAtFirstBuilder() });
   const calls = [];
-  const inner = first.build._deps.runClaude;
-  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, soundReady: () => false, runClaude: (o) => { calls.push(o); return inner(o); } }) });
+  const inner = stepAsLegacy(first.build._deps.runStep);
+  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, soundReady: () => false, runStep: asLegacyRunner((o) => { calls.push(o); return inner(o); }) }) });
   const frames = [];
   again.on('frame', (f) => frames.push(f));
   await again.continue();
@@ -285,8 +289,8 @@ test('a built scene that grew is rebuilt from its first prompt when its builder 
   updateDesign(first.design.id, { sound: { ...ON_CALM, voice: { id: 'mock-voice-2', name: 'Ben' } } });
   reset(); speak.secondsFor = (text) => (text.includes('one') ? 12 : 2);
   const calls = [];
-  const inner = first.build._deps.runClaude;
-  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return inner(o); } }) });
+  const inner = stepAsLegacy(first.build._deps.runStep);
+  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return inner(o); }) }) });
   await again.continue();                                                                // the selection is { features }
   assert.match(promptsOf(calls).builder('hero'), /^Section: hero\n[\s\S]*S\.dur is 12\.8\.\nThe voice speaks in this scene from 0\.35s to 12\.35s\./);
   assert.equal(getBuild(first.build.id).sections.find((s) => s.id === 'hero').status, 'done');
@@ -365,13 +369,13 @@ test('a grown scene whose rework the halt cut while it waited for the machine sl
   reset();
   // The row marks the stretch received as hero's process receives it, before the section is judged: a crash then sends
   // it no more, yet the scene still owes it until it is built.
-  const inner = first.build._deps.runClaude;
+  const inner = stepAsLegacy(first.build._deps.runStep);
   let kept = null;
-  first.build._deps.runClaude = async (o) => {
+  first.build._deps.runStep = asLegacyRunner(async (o) => {
     const out = await inner(o);
     if (basename(o.cwd) === 'hero' && o.prompt.includes(GROWN)) kept ??= heroOf(first.build).regrow;
     return out;
-  };
+  });
   assert.deepEqual(await first.build.continue(), { status: 'done', reason: null });
   assert.deepEqual(kept, { from: 4, to: 12.8, rework: true, received: true });
   assert.equal(speak.calls.length, 0);                                                   // plan.json is grown: nothing grows again
@@ -402,8 +406,8 @@ test('a restart after the stage keeps a cut-off scene\'s brief: the rehydrated r
   assert.deepEqual(await first.build.continue(), { status: 'paused', reason: 'drain' });
   reset();
   const calls = [];
-  const inner = first.build._deps.runClaude;
-  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return inner(o); } }) });
+  const inner = stepAsLegacy(first.build._deps.runStep);
+  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return inner(o); }) }) });
   assert.deepEqual(await again.continue(), { status: 'done', reason: null });
   assert.equal(promptsOf(calls).builder('hero'), `${continuePrompt({ role: 'builder' })}\n${GROWN}`);
 });
@@ -567,14 +571,14 @@ test('a builder in a session whose clip was made again is restarted, should its 
 // Review cycle 3: a stretch lasts until its scene is built at the new length. A builder that received it and was cut
 // (a Stop, its agent stopped, a drain) still owes it, and the next round tells it again; once the scene is built the
 // stretch is gone, so neither a later round nor a fresh restart of a later rework is told it again.
-/** Wraps `build`'s runClaude (read at every spawn) so the first hero process whose prompt starts with `start` runs
+/** Wraps `build`'s runStep (read at every spawn) so the first hero process whose prompt starts with `start` runs
  *  `act(build)` right after its session event reached the build: the receipt (`_spawnOnce`'s `onReceive`) has run. The
  *  mock checks its abort after every frame, so a halt there ends the process before its next. A listener's throw is
  *  swallowed, so `at.regrow` keeps the row's mark at that moment for the test to assert afterwards. */
 const atHeroReceipt = (build, start, act) => {
-  const inner = build._deps.runClaude;
+  const inner = stepAsLegacy(build._deps.runStep);
   const at = { done: false, regrow: undefined };
-  build._deps.runClaude = (o) => {
+  build._deps.runStep = asLegacyRunner((o) => {
     if (at.done || basename(o.cwd) !== 'hero' || !o.prompt.startsWith(start)) return inner(o);
     return inner({ ...o, onEvent: (evt) => {
       o.onEvent(evt);
@@ -583,15 +587,15 @@ const atHeroReceipt = (build, start, act) => {
       at.regrow = heroOf(build).regrow;
       act(build);
     } });
-  };
+  });
   return at;
 };
 /** A change round with a lead ('Warmer': the mock lead touches hero) whose integrate pass sends hero back ('Rework: Mock
  *  rework'). The integrate prompt carries no brief, so the token the mock reads there first is added to it. */
 function warmerWithRework(first) {
   const second = newBuild(getDesign(first.design.id), { kind: 'change', instruction: 'Warmer', needsLead: true, deps: soundDeps() });
-  const inner = second.build._deps.runClaude;
-  second.build._deps.runClaude = (o) => inner(o.prompt.startsWith('The builders are done') ? { ...o, prompt: `${o.prompt}\nMOCK_REWORK=hero` } : o);
+  const inner = stepAsLegacy(second.build._deps.runStep);
+  second.build._deps.runStep = asLegacyRunner((o) => inner(o.prompt.startsWith('The builders are done') ? { ...o, prompt: `${o.prompt}\nMOCK_REWORK=hero` } : o));
   return second;
 }
 test('a grown scene whose builder received its stretch, then was stopped (the round, or its agent), is told it again in the next round', async () => {
@@ -637,15 +641,15 @@ test('a scene built at its new length owes nothing: a Stop in its later rework s
 test('a scene built at its new length whose later rework loses its session starts again without the stretch', async () => {
   const first = await grownThenStopped();
   const second = warmerWithRework(first);
-  const inner = second.build._deps.runClaude;
+  const inner = stepAsLegacy(second.build._deps.runStep);
   let lost = null;
-  second.build._deps.runClaude = (o) => {
+  second.build._deps.runStep = asLegacyRunner((o) => {
     if (!lost && o.prompt.startsWith('The builders are done')) {
       lost = listAgents(second.build.id).find((a) => a.sectionId === 'hero').sessionId;
       mockDesignTesting.lost.add(lost);
     }
     return inner(o);
-  };
+  });
   try {
     assert.deepEqual(await second.build.run(), { status: 'done', reason: 'partial' });  // features stays stopped
   } finally {
@@ -698,7 +702,7 @@ test('a scene whose builder received its stretch, then lost its session, grown a
   updateAgent(first.build.snapshot().agents.find((a) => a.sectionId === 'hero').agentId, { sessionId: null });   // as after a lost session
   updateDesign(first.design.id, { sound: { ...ON_CALM, voice: { id: 'mock-voice-3', name: 'Cy' } } });
   reset(); speak.secondsFor = (text) => (text.includes('one') ? 15 : 2);                 // and now 15.8 s
-  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runClaude: first.build._deps.runClaude }) });
+  const again = DesignBuild.rehydrate({ buildId: first.build.id, deps: soundDeps({ staggerMs: 0, retryDelayMs: 0, runStep: first.build._deps.runStep }) });
   const at = atHeroReceipt(again, 'Section: hero', (b) => { void b.stop(); });          // its fresh first build, at 15.8 s
   assert.deepEqual(await again.continue(), { status: 'stopped', reason: 'user' });
   assert.deepEqual(at.regrow, { from: 4, to: 15.8, rework: true, received: true });
@@ -825,7 +829,7 @@ test('a halt inside the stage settles only once the picture desk closed', async 
   for (const [halt, end] of [[(b) => b.stop(), ['stopped', 'user']], [(b) => b.pauseForDrain(), ['paused', 'drain']]]) {
     const h = hanging(300);
     const seen = [];
-    const t = await round({ sound: ON_CALM, brief: 'A film MOCK_SECTIONS=1 MOCK_SAY', deps: { ...h.deps, runClaude: askingLong(h, seen) }, until: () => true, then: halt });
+    const t = await round({ sound: ON_CALM, brief: 'A film MOCK_SECTIONS=1 MOCK_SAY', deps: { ...h.deps, runStep: asLegacyRunner(askingLong(h, seen)) }, until: () => true, then: halt });
     assert.equal(seen[0].code, 3);                                                       // the picture was still in the making
     assert.deepEqual(framesOf(t.frames, 'design-sound').map((f) => f.state), ['making']);   // the halt landed in the stage
     assert.ok(existsSync(join(picturesDir(t.design.id), 'a.done.json')));

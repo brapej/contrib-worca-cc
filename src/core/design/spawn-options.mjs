@@ -1,5 +1,5 @@
 // src/core/design/spawn-options.mjs
-// How a Design agent is spawned (SPEC C-3): the runClaude options for one lead or builder process, its model and
+// How a Design agent is spawned (SPEC C-3): the step request for one lead or builder process, its model and
 // effort, and its deny rules (the builder caps are limits.mjs's, P8). Design has no spending limit of its own (M13): `maxBudgetUsd` is
 // whatever the caller computed from worca's limits, or null. P8: the design's engine, by its `DESIGN_ENGINES` row. Off
 // the hook row there is no write guard, extra folder, budget flag, tool list or partial stream (C-3, L8.26): the cwd
@@ -12,6 +12,10 @@
 import { join } from 'node:path';
 import { ASK_DENY_RULES } from '../ask/deny-rules.mjs';
 import { mockEnabled } from '../claude-runner.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy } from '../harness/access.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
 import { resolveModelEnv, claudeAuthForRoles } from '../config.mjs';
 import { defaultGuardrailSetId, readGuardrailSet } from '../guardrail-store.mjs';
 import { designModelsSetting } from '../settings.mjs';
@@ -41,15 +45,16 @@ function mockRole(role, stage) {
 }
 
 /**
- * The runClaude options for one Design process; `ctx.kind` is the design's kind (default `web`), `ctx.row` the
+ * The step request for one Design process; `ctx.kind` is the design's kind (default `web`), `ctx.row` the
  * engine's `DESIGN_ENGINES` row (default `designEngineRow(ctx.engine)`), `ctx.bridgedInfo` a bridged model's
- * `bridgedModelInfo`, whose `excludeTools` become `disallowedTools`, `ctx.pictures` (a lead only) whether its round can
+ * `bridgedModelInfo`, whose `excludeTools` are withheld, `ctx.pictures` (a lead only) whether its round can
  * have pictures made: it changes the lead's system prompt and nothing else (no env, no setting); `ctx.sound` (a lead
  * only, `true` for a video whose film has sound) likewise changes only the lead's system prompt. Throws for an engine
  * Design refuses, for an unknown role and stage, for a bad design or section id, and (through `resolveModelEnv`,
  * `errorClass:'auth'`) for a bridged model whose provider is not ready.
+ * @returns {Readonly<object>}
  */
-export function designSpawnOptions(ctx) {
+export function designSpawnRequest(ctx) {
   const { role, stage, engine = 'claude', kind, agentId, buildId, designId, sectionId, projectDir, prompt, model, effort,
     resumeSessionId, maxBudgetUsd, denyRules, signal, onEvent, mock } = ctx;
   const row = ctx.row ?? designEngineRow(engine);
@@ -67,47 +72,48 @@ export function designSpawnOptions(ctx) {
   const system = builder
     ? builderSystemPrompt({ kind, readRoot: hooked ? undefined : join(cwd, '.ctx') })
     : leadSystemPrompt({ kind, pictures: Boolean(ctx.pictures), sound: ctx.sound === true });
-  const tools = [...DESIGN_TOOLS];
   const excluded = ctx.bridgedInfo?.excludeTools;
-  return {
-    engine,
-    cwd,
-    prompt,
+  const withheld = Array.isArray(excluded) && excluded.length ? [...excluded] : undefined;
+  const deny = rulesFromClaude({ deny: [...new Set(denyRules || [])] });
+  return makeRequest({
+    harness: engine,
     // parseMarkers keeps the first MOCK_ROLE it sees, so the marker leads and no later line can override it.
-    systemPrompt: mockEnabled({ mock }) ? `MOCK_ROLE: ${mockRole(role, stage)}\n${system}` : system,
-    model,
-    effort,
-    modelEnv: resolveModelEnv(model, { tag: agentId }),
-    permissionMode: 'acceptEdits',
-    ...(hooked ? { tools: [...tools] } : {}),
-    allowedTools: [...tools],
-    ...(Array.isArray(excluded) && excluded.length ? { disallowedTools: [...excluded] } : {}),
-    strictMcpConfig: true,
-    settingSources: ['project'],
-    disableSlashCommands: true,
-    // C1: no CLAUDE.md under the design library loads as instructions, whoever put it there (the write guard refuses
-    // agents one; a kit or an attachment could still carry it). Absolute globs with forward slashes, as the CLI matches.
-    extraSettings: { autoMemoryEnabled: false, claudeMdExcludes: [`${designRoot().replaceAll('\\', '/')}/**`] },
-    maxTurns,
-    // Claude only: its partial stream, its budget flag, its write hook and extra folders. Off the hook row the cwd
-    // holds the writes, and git never runs in the design's folders (Gemini and Cursor would, L8.26).
-    ...(hooked ? {
-      includePartialMessages: true,
-      maxBudgetUsd: maxBudgetUsd ?? null,
-      writeGuard: { allowedDirs: builder ? builderWriteDirs(designId, sectionId) : leadWriteDirs(designId) },
-    } : { noGit: true }),
-    permissionRules: { deny: [...new Set(denyRules || [])] },
-    envScrub: true,
-    envAllowlist: [],
-    ...(hooked ? { addDirs: projectDir ? [work, projectDir] : [work] } : {}),
-    asAgent: true,
-    spawnKind: 'phase',
-    runId: buildId,
-    ...(resumeSessionId ? { resumeSessionId } : {}),
-    signal,
-    onEvent,
-    ...(mock ? { mock: true } : {}),
-  };
+    task: { instructions: mockEnabled({ mock }) ? `MOCK_ROLE: ${mockRole(role, stage)}\n${system}` : system, prompt },
+    // Claude only: its write hook (the write guard) and extra folders. Off the hook row the cwd holds the writes, and
+    // git never runs in the design's folders (Gemini and Cursor would, L8.26).
+    workspace: hooked
+      ? { cwd, dirs: projectDir ? [work, projectDir] : [work], fileLimits: { writeOnly: builder ? builderWriteDirs(designId, sectionId) : leadWriteDirs(designId) } }
+      : { cwd, git: false },
+    access: accessFromLegacy({ allowedTools: [...DESIGN_TOOLS], tools: hooked ? [...DESIGN_TOOLS] : undefined, strictMcpConfig: true }),
+    rules: deny.rules,
+    model: { id: model, effort, env: resolveModelEnv(model, { tag: agentId }) },
+    ...(resumeSessionId ? { session: { resume: resumeSessionId } } : {}),
+    // Claude only: its budget flag. Design has no spending limit of its own (M13): whatever the caller computed, or null.
+    limits: { turns: maxTurns, ...(hooked ? { spendUsd: maxBudgetUsd ?? null } : {}) },
+    isolation: { cleanEnv: true, envAllow: [], runAs: 'agent' },
+    // Claude only: its partial stream.
+    observe: { onEvent, ...(hooked ? { partialText: true } : {}) },
+    control: { signal },
+    billing: { kind: 'phase', runId: buildId },
+    extras: {
+      claude: {
+        permissionMode: 'acceptEdits',
+        toolLists: { allowed: [...DESIGN_TOOLS], ...(hooked ? { offered: [...DESIGN_TOOLS] } : {}), ...(withheld ? { withheld } : {}) },
+        settingSources: ['project'],
+        disableSlashCommands: true,
+        // C1: no CLAUDE.md under the design library loads as instructions, whoever put it there (the write guard refuses
+        // agents one; a kit or an attachment could still carry it). Absolute globs with forward slashes, as the CLI matches.
+        extraSettings: { autoMemoryEnabled: false, claudeMdExcludes: [`${designRoot().replaceAll('\\', '/')}/**`] },
+        ...(deny.claude !== undefined ? { permissionRules: deny.claude } : {}),
+      },
+    },
+    ...(mock ? { test: { mock: true } } : {}),
+  });
+}
+
+/** designSpawnRequest as the runner's older options (keys whose value is undefined left out): what tests read. */
+export function designSpawnOptions(ctx) {
+  return legacyFromRequest(designSpawnRequest(ctx));
 }
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

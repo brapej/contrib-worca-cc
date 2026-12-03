@@ -1,5 +1,5 @@
 // src/core/design/build.mjs
-// One Design round (P2): `DesignBuild` spawns every agent of the round through `runClaude`, one AbortController per
+// One Design round (P2): `DesignBuild` spawns every agent of the round through `runStep`, one AbortController per
 // process, and turns what they do into C-5 frames (`'frame'` events) and P1 rows. The lead writes the shared files and
 // plan.json; a valid plan becomes the round's section records, `.crew.json` and a `design-plan` frame. Then exactly one
 // builder per section (M5), in plan order under the build cap (M6), never beside the lead; then the lead's integrate
@@ -24,7 +24,6 @@ import { join } from 'node:path';
 import { musicLabel, musicPrompt } from '../../shared/sound-services.mjs';
 import { bridgeCostFor, forgetBridgeTag } from '../bridge/telemetry.mjs';
 import { runStep } from '../harness/run-step.mjs';
-import { requestFromLegacy } from '../harness/legacy.mjs';
 import { bridgedModelInfo } from '../config.mjs';
 import { budgetStatus, recordDesignCostDelta } from '../cost-budget.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
@@ -59,7 +58,7 @@ import { removeReadBundle, stageReadBundle } from './read-bundle.mjs';
 import { closeBuildRow } from './recover.mjs';
 import { createSemaphore } from './semaphore.mjs';
 import { makeSound, readSoundManifest, removeSound } from './sound.mjs';
-import { DESIGN_MAX_TURNS, designDenyRules, designSpawnOptions, resolveDesignModel } from './spawn-options.mjs';
+import { DESIGN_MAX_TURNS, designDenyRules, designSpawnRequest, resolveDesignModel } from './spawn-options.mjs';
 import {
   CONTINUABLE_BUILD_STATUSES, OPEN_BUILD_STATUSES, addPicture, createAgent, createBuild, getBuild, getDesign, latestBuild, listAgents, listPictures,
   requireDesign, updateAgent, updateBuild,
@@ -335,7 +334,7 @@ function clearUnbuiltAdds(designId, records) {
 
 /**
  * The engine a build of `design` spawns on (P8): its stored engine, else the resolved one. A stored `mock` builds as
- * Claude did before P8 (its table row is the hook row, and `runClaude` refuses a write guard off `claude`; the runner
+ * Claude did before P8 (its table row is the hook row, and `runStep` refuses a write guard off `claude`; the runner
  * runs the mock under `WORCA_MOCK` anyway). A resolve that throws falls back to Claude, so a rehydrate for Stop or a
  * paused build's restore never fails on it; the registry's engine gate still refuses a Continue properly.
  */
@@ -375,8 +374,8 @@ function replaceWorkFile(workDir, name, text) {
 /** The injectable dependencies; a key given as `undefined` keeps its default, and unknown keys pass through. */
 function withDefaults(deps = {}) {
   const out = {
-    // A test's runner gets the older options (spawn-options.mjs); otherwise each process runs as a step request.
-    runClaude: null,
+    // A test's runner of each process's step request (spawn-options.mjs designSpawnRequest); else runStep.
+    runStep: null,
     now: Date.now,
     staggerMs: 250,
     retryDelayMs: 5000,
@@ -2087,7 +2086,7 @@ export class DesignBuild extends EventEmitter {
    * A halt or a stop that landed after the slot's last check, while the caller resumed, starts no process (M7): this
    * runs in the same tick as `_running.add`, and from there `_abortAll` reaches the process's own controller.
    * `onReceive` runs once, when the process shows it received `prompt`: its main thread's first `session` or
-   * `message_start`, before the abort (the question it answers, M1). Calling `runClaude` is no receipt: the CLI can
+   * `message_start`, before the abort (the question it answers, M1). Calling `runStep` is no receipt: the CLI can
    * be killed while it starts, and the broker path awaits the network first. A throw from `onReceive` stops the
    * process and is thrown here once the exit is booked: a store that cannot take the question ends the round.
    * A builder off the hook row gets its read bundle staged right before the process (so `crew.json` is current) and
@@ -2149,8 +2148,8 @@ export class DesignBuild extends EventEmitter {
           staged = true;
           stageReadBundle({ designId: this.designId, sectionId: agent.sectionId });
         }
-        const options = this._processOptions(agent, prompt, stage, controller.signal, stream, receive, onFresh);
-        await (this._deps.runClaude ? this._deps.runClaude(options) : runStep(requestFromLegacy(options)));
+        const request = this._processRequest(agent, prompt, stage, controller.signal, stream, receive, onFresh);
+        await (this._deps.runStep || runStep)(request);
       }
     } catch (e) {
       err = e;
@@ -2190,17 +2189,17 @@ export class DesignBuild extends EventEmitter {
     return { aborted: false, subtype, err, session, restarted };
   }
 
-  /** The runClaude options of one process of `agent` (C-3), its `--max-budget-usd` read now (L2.2, M13), on the
+  /** The step request of one process of `agent` (C-3), its `--max-budget-usd` read now (L2.2, M13), on the
    *  round's engine and row with the model's bridge info. `receive` hears every main-thread `session` and
    *  `message_start` (`usage` phase `start`), before the stream does; `onFresh` the adapter's `FRESH_START_RE` line
    *  (the stream has no `stderr` case). */
-  _processOptions(agent, prompt, stage, signal, stream, receive = null, onFresh = null) {
+  _processRequest(agent, prompt, stage, signal, stream, receive = null, onFresh = null) {
     const maxBudgetUsd = processBudgetUsd({
       remainingUsd: this._cap == null ? null : this._cap - this._spent(),
       sessionTotalUsd: agent.meter.sessionTotalUsd(),
       listPriced: this._deps.isListPriced(agent.model),
     });
-    const opts = designSpawnOptions({
+    return designSpawnRequest({
       role: agent.role,
       stage,
       engine: this._engine,
@@ -2233,7 +2232,6 @@ export class DesignBuild extends EventEmitter {
       },
       mock: this._deps.mock,
     });
-    return opts;
   }
 
   /** Books what the meter booked for one result or one cut, or (`upstream`) what a bridge's upstream reported beyond

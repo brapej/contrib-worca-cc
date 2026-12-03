@@ -23,6 +23,7 @@ import { codexResumeNotFound } from '../src/core/engines/codex.mjs';
 import { stopBridge } from '../src/core/bridge/server.mjs';
 import { addGlobalModel, updateProvider } from '../src/core/settings.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const D = newDesign();
@@ -43,7 +44,7 @@ const isHero = (o) => o.cwd.endsWith(`${sep}hero`);
 /** A rehydrated build of `buildId` on a recording runner over the mock. */
 const again = (buildId, runner = mockRun) => {
   const calls = []; const frames = [];
-  const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return runner(o); } } });
+  const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return runner(o); }) } });
   b.on('frame', (f) => frames.push(f));
   return { b, calls, frames };
 };
@@ -115,7 +116,7 @@ test('the build spawns on the design engine: options, agent rows and frames, bef
     }
     return mockRun(o);
   };
-  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=2 MOCK_COST=0.25', deps: { runClaude: record } });
+  const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=2 MOCK_COST=0.25', deps: { runStep: asLegacyRunner(record) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(calls.length >= 4, 'lead, two builders and the integrate pass');
   for (const o of calls) assert.equal(o.engine, 'copilot');
@@ -175,13 +176,13 @@ test('the build resolves its models on the design engine', async (t) => {
   await addGlobalModel({ id: 'gw-bridged', upstream: { provider: 'openai', api: 'openai-chat', model: 'gpt-x', apiKey: '${WORCA_DESIGN_TEST_UNSET_KEY}' } });
   const { build } = newBuild(newDesign());
   const agent = build._newAgent({ role: 'builder', sectionId: 'hero', job: 'Hero', model: 'gw-bridged', effort: 'medium', cwd: sectionDir(build.designId, 'hero') });
-  assert.deepEqual(build._processOptions(agent, 'P', 'first', new AbortController().signal, { onEvent() {} }).disallowedTools, ['WebSearch', 'WebFetch']);
+  assert.deepEqual(legacyOptionsOf(build._processRequest(agent, 'P', 'first', new AbortController().signal, { onEvent() {} })).disallowedTools, ['WebSearch', 'WebFetch']);
 });
 
 test('a Claude build stages no read bundle, and its question files stay in work/.asks', async () => {
   const d = newDesign();
   const seen = [];
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runClaude: (o) => { if (isHero(o)) seen.push(existsSync(join(o.cwd, '.ctx'))); return mockRun(o); } } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_ASK_SECTION=hero', deps: { runStep: asLegacyRunner((o) => { if (isHero(o)) seen.push(existsSync(join(o.cwd, '.ctx'))); return mockRun(o); }) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   assert.ok(existsSync(join(asksDir(d.id), `${q.agentId}.json`)));
@@ -259,10 +260,10 @@ test('a gemini session the adapter restarted fresh counts as lost: the agent run
   assert.match(heroCalls[1].prompt, /^Section: hero$/m);
 
   // The same line on a spawn that resumed nothing is no loss, and on a resumed one any other stderr line is none.
-  const fresh = newBuild(newDesign({ engine: 'gemini' }), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: (o) => {
+  const fresh = newBuild(newDesign({ engine: 'gemini' }), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner((o) => {
     if (isHero(o)) o.onEvent({ type: 'stderr', stream: 'err', text: goneLine('gemini', 'x'.repeat(20)) });
     return mockRun(o);
-  } } });
+  }) } });
   assert.deepEqual(await fresh.build.run(), { status: 'done', reason: null });
   assert.equal(fresh.calls.filter(isHero).length, 1, 'nothing was resumed, so nothing was lost');
   const quiet = await pausedHero('gemini');
@@ -282,7 +283,7 @@ test('a gemini session lost again after its fresh start fails the agent', async 
   };
   // hero asks on every process: answered, its resume restarts fresh (lost once), its first prompt asks again, and
   // the "no more questions" resume restarts fresh again.
-  const { build, frames, calls } = newBuild(newDesign({ engine: 'gemini' }), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_ALWAYS_SECTION=hero', deps: { runClaude: runner } });
+  const { build, frames, calls } = newBuild(newDesign({ engine: 'gemini' }), { brief: 'MOCK_SECTIONS=1 MOCK_ASK_ALWAYS_SECTION=hero', deps: { runStep: asLegacyRunner(runner) } });
   const p = build.run();
   const q = await waitForFrame(frames, (f) => f.type === 'design-question');
   build.answer(q.askId, [{ id: 'q1', value: 'a' }]);
@@ -362,7 +363,7 @@ test('M4: a read bundle that cannot be removed is logged, and the slot and runni
   let build;
   try {
     ({ build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...deps,
-      runClaude: async (o) => { const r = await mockRun(o); if (isHero(o)) chmodSync(o.cwd, 0o555); return r; },
+      runStep: asLegacyRunner(async (o) => { const r = await mockRun(o); if (isHero(o)) chmodSync(o.cwd, 0o555); return r; }),
     } }));
     assert.deepEqual(await build.run(), { status: 'done', reason: null });
   } finally {
@@ -519,7 +520,7 @@ test('off the hook row, a deck stages its kit again before assembly, so a lead e
       }
       return r;
     };
-    const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { stageKit, runClaude: lead } });
+    const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { stageKit, runStep: asLegacyRunner(lead) } });
     assert.deepEqual(await build.run(), { status: 'done', reason: null });
     return { staged, html: readFileSync(join(distDir(d.id), 'index.html'), 'utf8') };
   };

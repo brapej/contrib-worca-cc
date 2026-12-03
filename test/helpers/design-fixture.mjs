@@ -2,7 +2,9 @@
 // Shared setup for the Design engine tests (P2); P4 reuses it to record frames. A temp home with the mock and the
 // `design` flag on, a design row, and a DesignBuild whose every spawn is recorded.
 
-import { runClaude } from '../../src/core/claude-runner.mjs';
+import { runStep } from '../../src/core/harness/run-step.mjs';
+import { withRequest } from '../../src/core/harness/request.mjs';
+import { legacyOptionsOf } from './legacy-runner.mjs';
 import { DesignBuild } from '../../src/core/design/build.mjs';
 import { createDesign } from '../../src/core/design/store.mjs';
 import { useTempHome } from './temp-home.mjs';
@@ -41,15 +43,18 @@ export function newDesign({ createdBy = 'local', ...fields } = {}) {
   return createDesign({ kind: 'web', title: 'T', engine: 'claude', fast: false, ...fields }, { by: createdBy });
 }
 
+/** The step runner on the offline mock, whatever WORCA_MOCK says. */
+export const mockStep = (request) => runStep(withRequest(request, { test: { mock: true } }));
+
 /**
  * A DesignBuild of `design`, not started. The brief is `brief || instruction || 'MOCK_SECTIONS=1'`, because
  * `createBuild` refuses an empty one. Every other field (`kind`, `sections`, `needsLead`, `pins`, `by`) goes to
- * `DesignBuild.create`. `calls` holds the options of every spawn, whichever `deps.runClaude` the test gives (default:
- * the mock); `frames` every frame in emit order.
+ * `DesignBuild.create`. `calls` holds every spawn's request as the runner's older options, whichever `deps.runStep` the
+ * test gives (default: the mock); `frames` every frame in emit order.
  */
 export function newBuild(design, { brief, instruction, deps = {}, ...startFields } = {}) {
   const calls = [];
-  const inner = deps.runClaude ?? ((o) => runClaude({ ...o, mock: true }));
+  const inner = deps.runStep ?? mockStep;
   const build = DesignBuild.create({
     design,
     brief: brief || instruction || 'MOCK_SECTIONS=1',
@@ -58,7 +63,7 @@ export function newBuild(design, { brief, instruction, deps = {}, ...startFields
       staggerMs: 0,
       retryDelayMs: 0,
       ...deps,
-      runClaude: async (o) => { calls.push(o); return inner(o); },
+      runStep: async (r) => { calls.push(legacyOptionsOf(r)); return inner(r); },
     },
   });
   const frames = [];
@@ -94,7 +99,7 @@ export async function waitUntil(pred, ms = 5000) {
 
 /**
  * A finished mock build's frames, every one in emit order (P4 records its stage fixtures with it). It makes its own
- * design and build, with `deps.mock: true` and a `runClaude` that forces the mock, so it needs neither `WORCA_MOCK`
+ * design and build, with `deps.mock: true` and a `runStep` that forces the mock, so it needs neither `WORCA_MOCK`
  * nor the `design` flag; only a temp `WORCA_HOME` (`tools/test.mjs` gives one).
  * @param {{ brief?: string, kind?: string, fast?: boolean }} [opts]
  * @returns {Promise<object[]>}
@@ -105,7 +110,7 @@ export async function recordMockBuild({ brief = 'MOCK_SECTIONS=3', kind = 'web',
   const build = DesignBuild.create({
     design,
     brief,
-    deps: { mock: true, staggerMs: 0, retryDelayMs: 0, runClaude: (o) => runClaude({ ...o, mock: true }) },
+    deps: { mock: true, staggerMs: 0, retryDelayMs: 0, runStep: mockStep },
   });
   const frames = [];
   build.on('frame', (f) => frames.push(f));

@@ -38,6 +38,7 @@ import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { getBuild, getDesign } from '../src/core/design/store.mjs';
 import { restoreVersion, snapshotVersion } from '../src/core/design/versions.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const POSIX = { skip: process.platform === 'win32' ? 'POSIX: folder links and FIFOs' : false };
@@ -90,11 +91,11 @@ test('C1: a sections link planted during the change stage: the removed section\'
   const d = await firstBuild();
   const out = outside('features', 'faq');
   const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero MOCK_ROUND_REMOVE=features', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       const r = await mockRun(o);
       if (o.maxTurns === 100) linkSections(d.id, out);
       return r;
-    },
+    }),
   } });
   await build.run();
   assert.deepEqual(untouched(out, ['features', 'faq']), ['keep features', 'keep faq'], 'neither folder of the link target is removed');
@@ -105,11 +106,11 @@ test('C1: a sections link planted during an add-only change stage: the add\'s cl
   const d = await firstBuild();
   const out = outside('faq');
   const { build } = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       const r = await mockRun(o);
       if (o.maxTurns === 100) linkSections(d.id, out);
       return r;
-    },
+    }),
   } });
   await build.run();
   assert.deepEqual(untouched(out, ['faq']), ['keep faq']);
@@ -120,15 +121,15 @@ test('C1: a sections link at a round\'s start: clearing an add that never built 
   const d = await firstBuild();
   let drain = () => {};
   const add = newBuild(d, { kind: 'change', brief: 'MOCK_ROUND_ADD=faq:hero', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => { const r = await mockRun(o); if (o.maxTurns === 100) drain(); return r; },
+    runStep: asLegacyRunner(async (o) => { const r = await mockRun(o); if (o.maxTurns === 100) drain(); return r; }),
   } });
   drain = () => add.build.pauseForDrain();
   assert.deepEqual(await add.build.run(), { status: 'paused', reason: 'drain' });
-  await DesignBuild.rehydrate({ buildId: add.build.id, deps: { runClaude: mockRun } }).stop('user');
+  await DesignBuild.rehydrate({ buildId: add.build.id, deps: { runStep: asLegacyRunner(mockRun) } }).stop('user');
   assert.equal(getBuild(add.build.id).sections.find((s) => s.id === 'faq').unbuiltAdd, true, 'the add never built');
   const out = outside('faq');
   linkSections(d.id, out);
-  newBuild(getDesign(d.id), { kind: 'change', brief: 'Bolder', sections: ['hero'], needsLead: false, deps: { runClaude: () => new Promise(() => {}) } });
+  newBuild(getDesign(d.id), { kind: 'change', brief: 'Bolder', sections: ['hero'], needsLead: false, deps: { runStep: asLegacyRunner(() => new Promise(() => {})) } });
   assert.deepEqual(untouched(out, ['faq']), ['keep faq']);
   assert.equal(isLink(join(designWorkDir(d.id), 'sections')), false);
 });
@@ -248,7 +249,7 @@ test('C-1: a section link planted during the lead stage: the builder starts in a
   const hero = sectionDir(d.id, 'hero');
   const cwds = [];
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (inSection(o, 'hero')) cwds.push(realpathSync(o.cwd));
       const r = await mockRun(o);
       if (o.maxTurns === 150) {
@@ -256,7 +257,7 @@ test('C-1: a section link planted during the lead stage: the builder starts in a
         symlinkSync(out, hero, 'dir');
       }
       return r;
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(cwds.length > 0, 'the builder ran');
@@ -272,11 +273,11 @@ test('C2: a plan.json linked to another design\'s valid plan is not this design\
   const d = newDesign();
   const plan = join(designWorkDir(d.id), 'plan.json');
   const { build, frames, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 150) return mockRun(o);
       if (!isLink(plan)) symlinkSync(otherPlan, plan);
       return { text: 'Planned.', exitCode: 0 };
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'plan-invalid' });
   assert.equal(calls.length, 2, 'one fix resume, no builder');
@@ -300,11 +301,11 @@ test('C2: a round.json or integration.json linked out of work/ is never applied'
   writeFileSync(stray, JSON.stringify({ v: 1, summary: 's', touch: [], add: [], remove: ['features'] }));
   const round = join(designWorkDir(d.id), 'round.json');
   const r = newBuild(d, { kind: 'change', brief: 'Warmer', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 100) return mockRun(o);
       if (!isLink(round)) symlinkSync(stray, round);
       return { text: 'Planned.', exitCode: 0 };
-    },
+    }),
   } });
   assert.deepEqual(await r.build.run(), { status: 'error', reason: 'plan-invalid' });
   assert.deepEqual(JSON.parse(readFileSync(join(designWorkDir(d.id), 'plan.json'), 'utf8')).sections.map((s) => s.id), ['hero', 'features']);
@@ -314,11 +315,11 @@ test('C2: a round.json or integration.json linked out of work/ is never applied'
   writeFileSync(work, '{"v":1,"rework":[{"id":"hero","why":"x"}]}');
   const integration = join(designWorkDir(e.id), 'integration.json');
   const i = newBuild(e, { brief: 'MOCK_SECTIONS=2', deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 120) return mockRun(o);
       if (!isLink(integration)) symlinkSync(work, integration);
       return { text: 'Integrated.', exitCode: 0 };
-    },
+    }),
   } });
   assert.deepEqual(await i.build.run(), { status: 'done', reason: null });
   assert.equal(i.calls.filter((o) => inSection(o, 'hero')).length, 1, 'no rework from a linked file');
@@ -346,7 +347,7 @@ test('m4: a file planted as a done section\'s .asks does not reopen it on Contin
   rmSync(asks, { recursive: true, force: true });
   writeFileSync(asks, 'not a folder');
   const calls = [];
-  const b = DesignBuild.rehydrate({ buildId: first.build.id, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return mockRun(o); } } });
+  const b = DesignBuild.rehydrate({ buildId: first.build.id, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return mockRun(o); }) } });
   await b.continue({ sections: ['hero'] });
   assert.equal(calls.some((o) => inSection(o, 'features')), false, 'the done section is not rebuilt');
   assert.ok(calls.some((o) => inSection(o, 'hero')));
@@ -1324,11 +1325,11 @@ test('C2: a FIFO as plan.json or round.json reads as not written, never blocking
 
   const round = join(designWorkDir(d.id), 'round.json');
   const { build, calls } = newBuild(getDesign(d.id), { kind: 'change', brief: 'Warmer', sections: [], needsLead: true, deps: {
-    runClaude: async (o) => {
+    runStep: asLegacyRunner(async (o) => {
       if (o.maxTurns !== 100) return mockRun(o);
       if (!existsSync(round)) execFileSync('mkfifo', [round]);
       return { text: 'Planned.', exitCode: 0 };
-    },
+    }),
   } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'plan-invalid' });
   assert.equal(calls.length, 2, 'not written: one fix resume, then the round fails');

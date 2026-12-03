@@ -19,6 +19,7 @@ import { PICTURE_KIT, designWorkDir, distDir, madeDir, picturesDir } from '../sr
 import { createPictureDesk, readKeptPicture } from '../src/core/design/pictures.mjs';
 import { getBuild, getDesign, listAgents, listPictures, updateDesign } from '../src/core/design/store.mjs';
 import { ImagesError } from '../src/core/images.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const png = (w, h) => Buffer.from(encodePNG(w, h, new Uint8Array(w * h * 3).fill(90)));
@@ -36,7 +37,7 @@ const pictureLedger = (bid) => prepare("SELECT COUNT(*) AS n FROM design_cost_le
 
 test('1 pictures on: the lead is told, one picture is made, booked once to the round, framed, and travels to dist', async () => {
   const d = newDesign(); const seen = [];
-  const { build, calls, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, mock: true, runClaude: asking([['hero-studio', 'wide']], seen) } });
+  const { build, calls, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, mock: true, runStep: asLegacyRunner(asking([['hero-studio', 'wide']], seen)) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual(seen, [{ code: 0, out: 'assets/made/hero-studio.png  384×256\n' }]);
   assert.ok(calls[0].prompt.split('\n').includes('Picture kit: .kit/picture.mjs'));
@@ -57,7 +58,7 @@ test('1 pictures on: the lead is told, one picture is made, booked once to the r
 test('2 pictures off, or the service not ready: no desk, no kit line, no rules, no command, no .pictures', async () => {
   for (const [d, deps] of [[newDesign({ pictures: false }), on], [newDesign(), { ...on, imagesReady: () => false }]]) {
     stagePictureKit({ workDir: designWorkDir(d.id) });   // what an earlier round left
-    const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...deps, runClaude: asking([['hero', 'wide']]) } });
+    const { build, calls } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...deps, runStep: asLegacyRunner(asking([['hero', 'wide']])) } });
     assert.deepEqual(await build.run(), { status: 'done', reason: null });
     assert.doesNotMatch(calls[0].prompt, /^Picture kit:/m); assert.ok(!calls[0].systemPrompt.includes('Made pictures'));
     assert.equal(existsSync(join(designWorkDir(d.id), '.kit/picture.mjs')), false);
@@ -75,20 +76,20 @@ test('3 a hand-written ask with a bad shape gets its done file only, and the rou
     }
     return runClaude({ ...o, mock: true });
   };
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runClaude: runClaudeX } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(runClaudeX) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual([done.ok, done.reason], [false, 'the shape must be wide, tall or square']);
   assert.deepEqual([listPictures(d.id), framesOf(frames, 'design-picture'), gen.calls.length], [[], [], 0]);
 });
 test('4 a reached limit pauses the round after the booking', async () => {
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, runClaude: asking([['a', 'wide']]), readCaps: async () => ({ perRunCapUsd: 0.03, totalCapUsd: null }) } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(asking([['a', 'wide']])), readCaps: async () => ({ perRunCapUsd: 0.03, totalCapUsd: null }) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'total-limit' });
   assert.equal(pictureLedger(build.id), 1);
 });
 test('5 Stop while a picture is in the making: aborted, nothing booked, no file, a failed row; the round answers after the desk is done', async () => {
   const hang = { imagesReady: () => true, generatePicture: ({ signal }) => new Promise((_, rej) => signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))) };
   const d = newDesign(); const seen = [];
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...hang, runClaude: asking([['a', 'wide']], seen) } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...hang, runStep: asLegacyRunner(asking([['a', 'wide']], seen)) } });
   const ran = build.run();
   await waitForFrame(frames, (f) => f.type === 'design-picture' && f.state === 'making');
   const t = join(picturesDir(d.id), '.late.tmp');
@@ -102,7 +103,7 @@ test('5 Stop while a picture is in the making: aborted, nothing booked, no file,
   assert.equal(pictureLedger(build.id), 0);
 });
 test('6 a Continue never makes or books a picture again', async () => {
-  const d = newDesign(); const deps = { ...on, runClaude: asking([['a', 'wide']]) };
+  const d = newDesign(); const deps = { ...on, runStep: asLegacyRunner(asking([['a', 'wide']])) };
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_FAIL_SECTION=hero', deps });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
   assert.equal(gen.calls.length, 1);
@@ -115,7 +116,7 @@ test('6b madeBefore counts this build\'s made pictures only: 1 on its Continue (
   const before = []; const spy = (o) => { before.push(o.madeBefore); return createPictureDesk(o); };
   const failing = async (o) => { if (o.prompt.includes('of b,')) throw new ImagesError('the image service answered 500'); return gen(o); };
   const d = newDesign();
-  const deps = { imagesReady: () => true, generatePicture: failing, createPictureDesk: spy, runClaude: asking([['a', 'wide'], ['b', 'wide']]) };
+  const deps = { imagesReady: () => true, generatePicture: failing, createPictureDesk: spy, runStep: asLegacyRunner(asking([['a', 'wide'], ['b', 'wide']])) };
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1 MOCK_FAIL_SECTION=hero', deps });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'failed' });
   assert.deepEqual(listPictures(d.id).map((r) => [r.name, r.state]), [['a', 'made'], ['b', 'failed']]);
@@ -166,7 +167,7 @@ test('4b a booking writes the round\'s cost at once, and a limit it reaches halt
     }
     return runClaude({ ...o, mock: true });
   };
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, runClaude: asks, readCaps: async () => ({ perRunCapUsd: 0.03, totalCapUsd: null }) } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(asks), readCaps: async () => ({ perRunCapUsd: 0.03, totalCapUsd: null }) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'total-limit' });
   assert.equal(rowCost, 0.04);
   assert.equal(abortedAtAnswer, true, 'the booking itself paused the round, not the lead\'s next usage');
@@ -176,7 +177,7 @@ test('4c a limit reached before the call: no call, nothing booked, the ask ends 
   let asked = 0; const seen = [];
   // The lead's spawn passes the gate; the picture's call meets the limit.
   const budgetStatus = () => ({ blocked: (asked += 1) > 1 });
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, budgetStatus, runClaude: asking([['a', 'wide']], seen) } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, budgetStatus, runStep: asLegacyRunner(asking([['a', 'wide']], seen)) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'total-limit' });
   assert.deepEqual(seen, [{ code: 1, out: 'picture: the round stopped\n' }]);
   assert.deepEqual([gen.calls.length, pictureLedger(build.id)], [0, 0]);
@@ -195,7 +196,7 @@ test('5b a Stop while the call waits on the spend gate: the service is never han
     }
     return runClaude({ ...o, mock: true });
   };
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...h.deps, teamTotalGate, runClaude: lead } });
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...h.deps, teamTotalGate, runStep: asLegacyRunner(lead) } });
   let timer;
   const hung = new Promise((r) => { timer = setTimeout(() => r('hung'), 5000); });
   const end = await Promise.race([build.run(), hung]);
@@ -212,7 +213,7 @@ test('7 a picture in the making when the round settles (no halt, done, a Stop): 
   ]) {
     // The call ends 300 ms after its abort: only a settle that waits for the desk sends the failed frame first.
     const h = hanging(300); const d = newDesign(); const seen = [];
-    const { build, frames } = newBuild(d, { brief, deps: { ...h.deps, runClaude: askingLong(h, seen, () => { if (stop) void build.stop(); }) } });
+    const { build, frames } = newBuild(d, { brief, deps: { ...h.deps, runStep: asLegacyRunner(askingLong(h, seen, () => { if (stop) void build.stop(); })) } });
     assert.deepEqual(await build.run(), end);
     assert.equal(seen[0].code, 3);
     assert.equal(h.signal.aborted, true);
@@ -226,7 +227,7 @@ test('7 a picture in the making when the round settles (no halt, done, a Stop): 
 });
 test('7b a Stop while the drive waits for its own close of the desk ends the round stopped, not paused', async () => {
   const h = hanging(300);
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_FAIL_SECTION=hero', deps: { ...h.deps, runClaude: askingLong(h) } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1 MOCK_FAIL_SECTION=hero', deps: { ...h.deps, runStep: asLegacyRunner(askingLong(h)) } });
   const ran = build.run();
   await waitUntil(() => h.aborted);
   void build.stop();
@@ -249,7 +250,7 @@ test('7c every other settle path waits for the desk: the lead failed; a Stop aft
       if (at === 'rework-fails' && o.prompt.startsWith('Rework: ')) throw new Error('rework crashed');
       return lead(o);
     };
-    const { build, frames } = newBuild(d, { brief, deps: { ...h.deps, runClaude: run } });
+    const { build, frames } = newBuild(d, { brief, deps: { ...h.deps, runStep: asLegacyRunner(run) } });
     assert.deepEqual(await build.run(), end, at);
     assert.equal(seen[0].code, 3, at);
     assert.ok(existsSync(join(picturesDir(d.id), 'a.done.json')), `${at}: run() answers after the desk wrote the done file`);
@@ -264,7 +265,7 @@ test('8 a thrown drive with a picture in the making: the desk is done before run
   // The lead's plan spawn and the builder's pass; the lead's integrate spawn throws, outside the builder stage (which
   // aborts and awaits its own loops before it rethrows), so only _guarded waits for the desk.
   const acquireGlobal = async () => { slots += 1; if (slots > 2) throw new Error('slot table gone'); };
-  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...h.deps, acquireGlobal, runClaude: askingLong(h) } });
+  const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...h.deps, acquireGlobal, runStep: asLegacyRunner(askingLong(h)) } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'engine-error' });
   assert.equal(slots, 3);
   assert.equal(h.signal.aborted, true);
@@ -290,7 +291,7 @@ test('10 the switch turned off mid-round takes effect at the next ask: refused, 
     }
     return runClaude({ ...o, mock: true });
   };
-  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runClaude: lead } });
+  const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(lead) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.deepEqual(seen, [{ code: 1, out: 'picture: pictures are off for this design\n' }]);
   assert.deepEqual([gen.calls.length, listPictures(d.id).map((r) => [r.state, r.reason])], [0, [['failed', 'pictures are off for this design']]]);

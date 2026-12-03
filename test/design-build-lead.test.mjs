@@ -15,6 +15,7 @@ import { ASK_DENY_RULES } from '../src/core/ask/deny-rules.mjs';
 import { defaultGuardrailSetId, readGuardrailSet } from '../src/core/guardrail-store.mjs';
 import { guardrailsToPermissionRules } from '../src/core/guardrails.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
@@ -90,7 +91,7 @@ test('a plan that stays bad fails the round with plan-invalid', async () => {
 test('a lead that crashes fails the round, run() does not reject', async () => {
   const { build } = newBuild(newDesign(), { brief: 'MOCK_FAIL_LEAD' });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'lead-failed' });
-  const long = newBuild(newDesign(), { deps: { runClaude: () => Promise.reject(new Error('x'.repeat(1000))) } });
+  const long = newBuild(newDesign(), { deps: { runStep: asLegacyRunner(() => Promise.reject(new Error('x'.repeat(1000)))) } });
   assert.deepEqual(await long.build.run(), { status: 'error', reason: 'lead-failed' });
   assert.equal(framesOf(long.frames, 'design-agent').at(-1).error.length, 300, 'the error is capped at 300 characters');
   assert.equal(listAgents(long.build.id)[0].status, 'error');
@@ -108,7 +109,7 @@ test('run() removes a stale integration.json before the lead starts', async () =
   const stale = join(designWorkDir(d.id), 'integration.json');
   writeFileSync(stale, '{"v":1,"rework":[]}');
   let seen = null;
-  const { build } = newBuild(d, { deps: { runClaude: (o) => { seen ??= existsSync(stale); return mockRun(o); } } });
+  const { build } = newBuild(d, { deps: { runStep: asLegacyRunner((o) => { seen ??= existsSync(stale); return mockRun(o); }) } });
   await build.run();
   assert.equal(seen, false);
 });
@@ -136,7 +137,7 @@ test('each spawn takes the global slot, then waits out the stagger; every exit r
     staggerMs: 60,
     acquireGlobal: async ({ signal }) => { assert.ok(signal instanceof AbortSignal); slot.taken += 1; },
     releaseGlobal: () => { slot.freed += 1; },
-    runClaude: (o) => { at.push(performance.now()); return mockRun(o); },
+    runStep: asLegacyRunner((o) => { at.push(performance.now()); return mockRun(o); }),
   } });
   await build.run();
   assert.equal(at.length, 2);
@@ -229,30 +230,30 @@ test('a transient error resumes the lead once: the continue prompt on its sessio
     o.onEvent({ type: 'session', init: true, sessionId: 'sess-lead-1', parentId: null, model: 'claude-sonnet-5-5' });
     return Promise.reject(classed('mock rate limit', 'rate_limit'));
   };
-  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: runner } });
+  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(runner) } });
   assert.equal((await build.run()).status, 'done');
   assert.match(calls[1].prompt, /^Continue your task/);
   assert.equal(calls[1].resumeSessionId, 'sess-lead-1');
   let m = 0;
-  const bare = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: (o) => (++m === 1 ? Promise.reject(classed('mock rate limit', 'rate_limit')) : mockRun(o)) } });
+  const bare = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner((o) => (++m === 1 ? Promise.reject(classed('mock rate limit', 'rate_limit')) : mockRun(o))) } });
   assert.equal((await bare.build.run()).status, 'done');
   assert.equal(bare.calls[1].resumeSessionId, undefined);
   assert.equal(bare.calls[1].prompt, bare.calls[0].prompt, 'no session to resume: the first prompt again, brief and all');
-  const twice = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: () => Promise.reject(classed('mock rate limit', 'rate_limit')) } });
+  const twice = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(() => Promise.reject(classed('mock rate limit', 'rate_limit'))) } });
   assert.deepEqual(await twice.build.run(), { status: 'error', reason: 'lead-failed' });
   assert.equal(twice.calls.length, 2, 'one retry, then the lead fails');
 });
 
 test('a usage limit pauses the build; a budget-stopped result pauses it at total-limit', async () => {
-  const limit = newBuild(newDesign(), { deps: { runClaude: () => Promise.reject(classed('mock usage limit', 'usage_limit')) } });
+  const limit = newBuild(newDesign(), { deps: { runStep: asLegacyRunner(() => Promise.reject(classed('mock usage limit', 'usage_limit'))) } });
   assert.deepEqual(await limit.build.run(), { status: 'paused', reason: 'usage_limit' });
   assert.equal(limit.calls.length, 1);
   assert.equal(getBuild(limit.build.id).status, 'paused');
   assert.ok(getBuild(limit.build.id).endedAt, 'a pause still writes endedAt');
-  const budget = newBuild(newDesign(), { deps: { runClaude: async (o) => {
+  const budget = newBuild(newDesign(), { deps: { runStep: asLegacyRunner(async (o) => {
     o.onEvent({ type: 'result', subtype: 'error_max_budget_usd', isError: true, costUsd: 0, cumulativeCost: true });
     return { text: '', exitCode: 0 };
-  } } });
+  }) } });
   assert.deepEqual(await budget.build.run(), { status: 'paused', reason: 'total-limit' });
 });
 
@@ -263,7 +264,7 @@ async function atTurnLimit(o) {
 }
 
 test('a lead stopped at its turn limit ends the round turn-limit, says so, and is not resumed', async () => {
-  const { build, calls } = newBuild(newDesign(), { deps: { runClaude: atTurnLimit } });
+  const { build, calls } = newBuild(newDesign(), { deps: { runStep: asLegacyRunner(atTurnLimit) } });
   assert.deepEqual(await build.run(), { status: 'error', reason: 'turn-limit' });
   assert.equal(calls.length, 1, 'no second process on its own');
   const lead = listAgents(build.id).find((a) => a.role === 'lead');
@@ -274,14 +275,14 @@ test('a lead stopped at its turn limit ends the round turn-limit, says so, and i
 test('a lost session starts the lead fresh once, from its first prompt', async () => {
   let n = 0;
   const runner = (o) => (++n === 2 ? Promise.reject(new Error('claude exited with code 1: No conversation found with session ID: x')) : mockRun(o));
-  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_BAD_PLAN', deps: { runClaude: runner } });
+  const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_BAD_PLAN', deps: { runStep: asLegacyRunner(runner) } });
   assert.equal((await build.run()).status, 'done');
   assert.ok(calls[1].resumeSessionId);
   assert.equal(calls[2].resumeSessionId, undefined, 'no resume of a session the CLI lost');
   assert.equal(calls[2].prompt, calls[0].prompt);
   const lost = () => Promise.reject(new Error('claude exited with code 1: No conversation found with session ID: x'));
   let m = 0;
-  const always = newBuild(newDesign(), { deps: { runClaude: (o) => (++m <= 4 ? lost() : mockRun(o)) } });
+  const always = newBuild(newDesign(), { deps: { runStep: asLegacyRunner((o) => (++m <= 4 ? lost() : mockRun(o))) } });
   assert.deepEqual(await always.build.run(), { status: 'error', reason: 'lead-failed' }, 'a second lost session fails');
   assert.equal(always.calls.length, 2);
 });
@@ -290,7 +291,7 @@ test('M8: auth, quota and model errors pause the whole build as usage_limit does
   for (const c of ['auth', 'quota', 'model']) {
     const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: {
       maxBuildersFor: () => 1,
-      runClaude: (o) => (o.cwd.endsWith('hero') ? Promise.reject(classed(`mock ${c}`, c)) : runClaude({ ...o, mock: true })),
+      runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') ? Promise.reject(classed(`mock ${c}`, c)) : runClaude({ ...o, mock: true }))),
     } });
     assert.deepEqual(await build.run(), { status: 'paused', reason: c }, c);
     assert.equal(calls.some((o) => o.cwd.endsWith('features')), false, `${c}: nothing more spawns`);
@@ -301,7 +302,7 @@ test('M8: auth, quota and model errors pause the whole build as usage_limit does
 test('M8: a network error resumes that agent once, as a rate limit does; a retry before any session starts over', async () => {
   let n = 0;
   const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: {
-    runClaude: (o) => (o.cwd.endsWith('hero') && ++n === 1 ? Promise.reject(classed('fetch failed', 'network')) : runClaude({ ...o, mock: true })),
+    runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') && ++n === 1 ? Promise.reject(classed('fetch failed', 'network')) : runClaude({ ...o, mock: true }))),
   } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const hero = calls.filter((o) => o.cwd.endsWith('hero'));
@@ -313,11 +314,11 @@ test('M8: a network error resumes that agent once, as a rate limit does; a retry
 
 test('L2.31: an abort after a success result keeps the result', async () => {
   let built = null;
-  const { build, frames } = newBuild(newDesign(), { deps: { runClaude: async (o) => {
+  const { build, frames } = newBuild(newDesign(), { deps: { runStep: asLegacyRunner(async (o) => {
     await mockRun(o);
     built.stop('user');
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-  } } });
+  }) } });
   built = build;
   assert.deepEqual(await build.run(), { status: 'stopped', reason: 'user' });
   assert.equal(framesOf(frames, 'design-plan').length, 1, 'the plan of the finished process is taken');

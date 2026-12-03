@@ -15,6 +15,7 @@ import { designWorkDir, distDir, sectionDir } from '../src/core/design/paths.mjs
 import { getBuild, getDesign } from '../src/core/design/store.mjs';
 import { createWorkWatcher } from '../src/core/design/watch.mjs';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
@@ -109,7 +110,7 @@ test('a tool result and an agent exit re-read; stop closes it', async (t) => {
       await hold(o.signal, gate);
       return { text: '', exitCode: 0 };
     };
-    const { build, frames } = newBuild(newDesign({ engine: 'gemini' }), { deps: { createWorkWatcher: make, runClaude: runner } });
+    const { build, frames } = newBuild(newDesign({ engine: 'gemini' }), { deps: { createWorkWatcher: make, runStep: asLegacyRunner(runner) } });
     let atDone = null;
     build.on('frame', (f) => { if (f.type === 'design-section' && f.sectionId === 'hero' && f.status === 'done') atDone = n.rescans; });
     const p = build.run();
@@ -132,7 +133,7 @@ test('a tool result and an agent exit re-read; stop closes it', async (t) => {
       await hold(o.signal, new Promise(() => {}));
       return { text: '', exitCode: 0 };
     };
-    const { build } = newBuild(newDesign({ engine: 'gemini' }), { deps: { createWorkWatcher: make, runClaude: runner } });
+    const { build } = newBuild(newDesign({ engine: 'gemini' }), { deps: { createWorkWatcher: make, runStep: asLegacyRunner(runner) } });
     const p = build.run();
     await waitUntil(() => holding);
     assert.equal(n.opened - n.closed, 1, 'open while the builder runs');
@@ -153,7 +154,7 @@ test('only the plan\'s sections land', async () => {
     }
     return mockRun(o);
   };
-  const { build, frames } = newBuild(design, { deps: { runClaude: runner } });
+  const { build, frames } = newBuild(design, { deps: { runStep: asLegacyRunner(runner) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.equal(frames.some((f) => typeof f.path === 'string' && f.path.startsWith('sections/old/')), false);
   const hero = countLayers(readFileSync(join(designWorkDir(design.id), 'sections', 'hero', 'index.html'), 'utf8'));
@@ -238,7 +239,7 @@ test('claude opens no watcher', async () => {
 
 test('a bridged-style Claude run still draws deltas from whole tool calls', async () => {
   const runner = (o) => mockRun({ ...o, onEvent: (evt) => { if (evt?.type !== 'toolInput') o.onEvent(evt); } });
-  const { build, frames } = newBuild(newDesign({ engine: 'claude' }), { deps: { runClaude: runner } });
+  const { build, frames } = newBuild(newDesign({ engine: 'claude' }), { deps: { runStep: asLegacyRunner(runner) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.ok(framesOf(frames, 'design-delta').length >= 1);
   assert.ok(framesOf(frames, 'design-file').some((f) => f.path === 'sections/hero/index.html'));

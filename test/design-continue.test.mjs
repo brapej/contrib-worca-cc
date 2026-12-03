@@ -18,10 +18,11 @@ import {
 } from '../src/core/design/store.mjs';
 import { MOCK_SPAWN_LOG_MAX } from '../src/core/engines/mock.mjs';
 import { _testing as mockDesignTesting } from '../src/core/engines/mock-design.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const crash = (buildId) => { updateBuild(buildId, { status: 'building', endedAt: null }); for (const a of listAgents(buildId)) if (a.status === 'stopped') updateAgent(a.id, { status: 'writing', endedAt: null }); };
-const again = (buildId, deps = {}) => { const calls = []; const frames = []; const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runClaude: (o) => { calls.push(o); return runClaude({ ...o, mock: true }); }, ...deps } }); b.on('frame', (f) => frames.push(f)); return { b, calls, frames }; };
+const again = (buildId, deps = {}) => { const calls = []; const frames = []; const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return runClaude({ ...o, mock: true }); }), ...deps } }); b.on('frame', (f) => frames.push(f)); return { b, calls, frames }; };
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
 /** Closes every build of `ids` still open, so a later count sees only its own row's builds. */
 const close = (...ids) => {
@@ -186,7 +187,7 @@ test('Continue before a plan held re-runs the lead on its own row, resuming its 
     if (!cut && o.maxTurns === 150) { cut = true; throw Object.assign(new Error('claude exited with code 1: mock usage limit'), { errorClass: 'usage_limit' }); }
     return r;
   };
-  const first = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runClaude: haltLead } });
+  const first = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(haltLead) } });
   assert.deepEqual(await first.build.run(), { status: 'paused', reason: 'usage_limit' });
   assert.deepEqual(getBuild(first.build.id).sections, [], 'no plan was taken, though plan.json is on disk');
   const lead = listAgents(first.build.id)[0];
@@ -304,7 +305,7 @@ test('M3: after a lost session, a rehydrate meters the fresh session alone: the 
     }
     return r;
   };
-  const one = again(first.build.id, { readCaps, runClaude: askAfterFresh });
+  const one = again(first.build.id, { readCaps, runStep: asLegacyRunner(askAfterFresh) });
   const c1 = one.b.continue();
   await waitForFrame(one.frames, (f) => f.type === 'design-question');
   mockDesignTesting.lost.delete(hero.sessionId);
@@ -339,7 +340,7 @@ test('M3: the fresh session\'s total survives its agent ending with a failed sec
     if (o.cwd.endsWith(`${sep}hero`) && !o.resumeSessionId && !fresh) { fresh = true; rmSync(join(o.cwd, 'index.html'), { force: true }); }
     return r;
   };
-  const one = again(first.build.id, { runClaude: failAfterFresh });
+  const one = again(first.build.id, { runStep: asLegacyRunner(failAfterFresh) });
   assert.deepEqual(await one.b.continue(), { status: 'paused', reason: 'failed' });
   mockDesignTesting.lost.delete(hero.sessionId);
   assert.equal(getAgent(hero.id).status, 'error');
@@ -477,7 +478,7 @@ test('a halt during integrate, after the lead wrote integration.json, integrates
     });
     return held;
   };
-  const first = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runClaude: hangIntegrate } });
+  const first = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { runStep: asLegacyRunner(hangIntegrate) } });
   const p = first.build.run();
   await waitUntil(() => held && first.build.runningCount > 0);
   first.build.pauseForDrain();
@@ -544,7 +545,7 @@ test('an agent stopped before a Continue on the same instance can be stopped aga
       o.signal.addEventListener('abort', () => { clearTimeout(t); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); }, { once: true });
     });
   };
-  const first = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runClaude: hangHero } });
+  const first = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: { runStep: asLegacyRunner(hangHero) } });
   const heroAgent = () => listAgents(first.build.id).find((a) => a.sectionId === 'hero');
   const p = first.build.run();
   await waitUntil(() => heroAgent() && first.build.runningCount > 0);
