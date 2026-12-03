@@ -8,6 +8,7 @@ import { getEngine } from '../engines/index.mjs';
 import { recordMockSpawn } from '../engines/mock.mjs';
 import { remoteEngineRefusal } from '../../shared/exec-env.mjs';
 import { adapterOptions, mockOptions } from './legacy.mjs';
+import { withRequest } from './request.mjs';
 import { legacyFromAccess } from './access.mjs';
 import { checkPlan } from './plan.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
@@ -91,13 +92,14 @@ export async function runStep(request) {
   }
   // The harness's own preparation before a real spawn (Claude Code: the cwd's committed `.mcp.json` approvals).
   const extraSettings = typeof engine.prepare === 'function' ? await engine.prepare(request) : undefined;
-  // Only the fields this adapter reads reach it (its registry entry's `reads`; Claude Code reads them all).
-  const opts = adapterOptions(request, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
   // A connection the caller named and did not resolve itself: the adapter connects it (harness/connection.mjs). Claude
   // Code takes it as its model env; another adapter reads `connected` (what points its CLI at the endpoint).
   // `connection.tag`: the spawn's own gateway tag (the step's execution, as Claude Code's model env names it); a run's id
   // otherwise, which other spawns may share.
   const connection = request.model?.connection;
+  let step = request;
+  let connected;
+  let modelEnv;
   let done = () => {};
   if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
     // Loaded here: the connection and broker modules read the catalog (config.mjs), which must not load with the runner.
@@ -106,45 +108,59 @@ export async function runStep(request) {
     const refusal = connectionRefusal(connection, request.harness || defaultHarness());
     if (refusal) throw Object.assign(new Error(refusal), { errorClass: 'config' });
     const tag = connection.tag ?? request.billing?.runId;
-    let connected = (await engine.connect(connection, { tag })) || {};
-    if (Object.hasOwn(opts, 'modelEnv')) { if (connected.env) opts.modelEnv = connected.env; }
-    else if (engine.reads?.includes('connected')) {
+    const got = (await engine.connect(connection, { tag })) || {};
+    if (!engine.reads) modelEnv = got.env;
+    else if (engine.reads.includes('connected')) {
+      connected = got;
       const gateway = connection.kind === 'endpoint' && connection.via === 'gateway' && Object.keys(connected).length > 0;
       // With the credential broker on, the gateway's key becomes a token minted for this spawn (harness/broker-route.mjs);
       // Claude Code's adapter mints its own (engines/claude.mjs runViaBroker).
       if (gateway && brokerEnabled()) ({ connected, done } = await brokeredConnection(request, connection, connected));
-      opts.connected = connected;
       // A local spawn on its own tag is metered at the gateway: the run books worca's count (gatewayMetered).
       if (gateway && connection.tag && !execEnv?.remote) {
         const revoke = done;
-        const meter = await gatewayMetered(connection.tag, opts);
+        const meter = await gatewayMetered(connection.tag, request.observe?.onEvent ?? noop);
+        step = withRequest(request, { observe: { onEvent: meter.onEvent } });
         done = () => { meter.close(); revoke(); };
       }
     }
+  }
+  // The adapter's own input. An adapter that reads the request builds it (its registry entry's `input`; `hooks` carries
+  // what is no request field). The rest still get the older options: only the fields they read (their entry's `reads`;
+  // Claude Code reads them all).
+  let opts;
+  if (typeof engine.input === 'function') opts = engine.input(step, { ...(connected !== undefined ? { connected } : {}), extraSettings });
+  else {
+    opts = adapterOptions(step, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
+    if (modelEnv && Object.hasOwn(opts, 'modelEnv')) opts.modelEnv = modelEnv;
+    // `connected` is no field of the request: set once the adapter connected the model.
+    if (connected !== undefined) opts.connected = connected;
   }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   try { return await engine.run(opts); } finally { done(); }
 }
 
+const noop = () => {};
+
 /**
  * Meter a spawn's model calls at the gateway (bridge/telemetry.mjs setBridgeMeter), as the sandbox relay meters a
  * remote one (exec-env/relay-usage.mjs): each `result` event carries what the gateway counted since the last as `relay`,
  * which the run books in place of the CLI's own figure (run-harness.mjs _relayedCost), so a cost limit counts a harness
- * that reports no cost. What no result covered goes out as `relayCost` when the spawn ends. Rewires `opts.onEvent`.
- * @returns {Promise<{close:()=>void}>}
+ * that reports no cost. What no result covered goes out as `relayCost` when the spawn ends. `onEvent` is the step's
+ * listener; the spawn listens through the returned one.
+ * @returns {Promise<{onEvent:(e:object)=>void, close:()=>void}>}
  */
-async function gatewayMetered(tag, opts) {
+async function gatewayMetered(tag, onEvent) {
   const [{ createRouteMeter }, { setBridgeMeter }] = await Promise.all([import('../exec-env/relay-usage.mjs'), import('../bridge/telemetry.mjs')]);
   const meter = createRouteMeter();
   setBridgeMeter(tag, meter);
-  const onEvent = opts.onEvent;
-  opts.onEvent = (e) => {
-    if (e?.type !== 'result') return onEvent(e);
-    const taken = meter.take();
-    return onEvent(taken.messages ? { ...e, relay: { ...taken, source: 'gateway' } } : e);
-  };
   let closed = false;
   return {
+    onEvent(e) {
+      if (e?.type !== 'result') return onEvent(e);
+      const taken = meter.take();
+      return onEvent(taken.messages ? { ...e, relay: { ...taken, source: 'gateway' } } : e);
+    },
     close() {
       if (closed) return;
       closed = true;

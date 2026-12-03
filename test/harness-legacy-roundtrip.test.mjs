@@ -52,12 +52,13 @@ test('legacyFromRequest(requestFromLegacy(o)) is o, for every pinned caller', ()
   }
 });
 
-test('adapterOptions(requestFromLegacy(o)) is what the adapter got, for every pinned call', () => {
+test('adapterOptions(requestFromLegacy(o)), or the adapter\'s own input from it, is what the adapter got, for every pinned call', () => {
   for (const { name, caller, adapter } of CALLS) {
     if (!adapter) continue;
     const request = requestFromLegacy(present(caller), { readMcp: false });
-    const reads = adapter.engine === 'mock' ? null : getEngine(adapter.engine).reads;
-    const got = adapter.engine === 'mock' ? mockOptions(request)
+    const engine = adapter.engine === 'mock' ? null : getEngine(adapter.engine);
+    const reads = engine?.reads;
+    const got = adapter.engine === 'mock' ? mockOptions(request) : engine.input ? engine.input(request, {})
       : adapterOptions(request, { adapterName: adapter.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) });
     // Defaults the runner applies are this process's (cwd) and a no-op listener; the pins scrubbed the first. The MCP
     // servers on the access were read from a file this test does not have (readMcp: false).
@@ -111,7 +112,7 @@ test('the test helper: runLegacy runs old options as a request, asLegacyRunner h
   assert.deepEqual(got, [{ prompt: 'p', systemPrompt: 's', model: 'm2', noGit: true }]);
 });
 
-test('adapterOptions(request) is what the adapter got, for every pinned step request (callers that build requests)', async () => {
+test('adapterOptions(request), or the adapter\'s own input, is what the adapter got, for every pinned step request (callers that build requests)', async () => {
   const { makeRequest } = await import('../src/core/harness/request.mjs');
   const dir = join(OPTION_DIR, 'request');
   let n = 0;
@@ -121,8 +122,10 @@ test('adapterOptions(request) is what the adapter got, for every pinned step req
     requests.forEach((r, i) => {
       const a = adapters[i];
       if (!a || a.engine === 'mock') return;
-      const reads = getEngine(a.engine).reads;
-      const got = plain(adapterOptions(makeRequest(r), { adapterName: a.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) }));
+      const engine = getEngine(a.engine);
+      const reads = engine.reads;
+      const got = plain(engine.input ? engine.input(makeRequest(r), {})
+        : adapterOptions(makeRequest(r), { adapterName: a.engine, defaultBin: 'claude', ...(reads ? { reads } : {}) }));
       if (r.workspace?.cwd === undefined) got.cwd = a.opts.cwd;
       assert.deepEqual(got, a.opts, `${f}#${i}`);
       n += 1;
