@@ -1,0 +1,29 @@
+// test/helpers/legacy-runner.mjs — tests that still speak the runner's old options (the 63 keys runClaude took) while
+// production builds step requests (src/core/harness/request.mjs). Two tools, so a test keeps its old option shape and
+// is rewritten only where it tests changed behaviour:
+//   runLegacy(o)         runs old options as a step request, as runClaude did
+//   asLegacyRunner(fake) wraps a fake runner that reads old options into one that takes a step request (a test seam
+//                        such as _testing.runStep hands its runner a request)
+import { runStep, _spawnTap } from '../../src/core/harness/run-step.mjs';
+import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/legacy.mjs';
+
+/**
+ * Run the runner's old options: they become one step request and run on its harness (or the offline mock).
+ * @param {object} [o]
+ * @returns {Promise<{text:string, exitCode:number}>}
+ */
+export function runLegacy(o = {}) {
+  if (_spawnTap.fn) _spawnTap.fn('caller', o);
+  return runStep(requestFromLegacy(o));
+}
+
+/**
+ * A fake runner that reads old options, as one that takes a step request: it gets the options the request came from
+ * (legacyFromRequest; keys whose value is undefined are left out).
+ * @template T
+ * @param {(o: object) => T} fake
+ * @returns {(request: object) => T}
+ */
+export function asLegacyRunner(fake) {
+  return (request) => fake(legacyFromRequest(request));
+}
