@@ -47,7 +47,8 @@
 //   worca's MCP child gets the real HOME back. Provider keys then come from the env or the keyring, not ~/.config/goose.
 // - A provider that is itself an agent CLI (claude-acp, codex-acp, cursor-agent, gemini-cli, …) runs that CLI's own
 //   tools, out of goose's reach: a chat never runs on one.
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput } from '../harness/adapter-input.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
@@ -391,6 +392,17 @@ function gooseRuns({ bin, timeoutMs }) {
 export const GOOSE_RESUME_NOT_FOUND_RE = /No session found with name/i;
 
 /**
+ * goose's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, and the
+ * endpoint the run connected (`hooks.connected`, engines/gateway-connect.mjs) when there is one. runStep hands it to
+ * the registry's run (withConnected over runGooseProcess).
+ * @param {Readonly<object>} request
+ * @param {{connected?: object}} [hooks]
+ */
+export function gooseInput(request, { connected } = {}) {
+  return { ...commonInput(request), effort: request.model?.effort, ...(connected !== undefined ? { connected } : {}) };
+}
+
+/**
  * Run one goose turn. Same resolved value and rejection contract as the Claude adapter: {text, exitCode}; an Error
  * with `errorClass` on failure. Options goose has no lever for (allowedTools, agents, maxBudgetUsd, writableDirs,
  * addDirs — goose has no sandbox) are ignored; the run start logs each as a degradation. `maxTurns` caps the main
@@ -404,7 +416,7 @@ export async function runGooseProcess({
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   const ask = !!askLockdown;
   if (sandbox === 'read-only' && !ask) throw new Error(`${bin}: Goose has no verified read-only mode — a read-only job runs on Claude instead`);
   if (ask && platform === 'win32') throw new Error(`${bin}: a chat on Goose is not verified on Windows`);

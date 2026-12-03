@@ -112,10 +112,10 @@ const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor
   classifyError: gemini.classifyGeminiError, preflight: gemini.geminiPreflight, unenforcedRules: gemini.unenforcedRules,
   partialRules: gemini.partialRules, ruleReach: gemini.GEMINI_RULE_TERMS.reach, ruleKind: gemini.GEMINI_RULE_TERMS.kind, chat: gemini.geminiChat });
 // Goose (engines/goose.mjs) emits the normalized vocabulary itself. It holds no permission rule (capability false).
-const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('goose'), plan: goosePlan, reads: GOOSE_READS, capabilities: goose.gooseCapabilities, run: withConnected(goose.runGooseProcess),
+const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('goose'), plan: goosePlan, reads: GOOSE_READS, input: goose.gooseInput, capabilities: goose.gooseCapabilities, run: withConnected(goose.runGooseProcess),
   classifyError: goose.classifyGooseError, preflight: goose.goosePreflight, unattachableMcp: goose.gooseMcpProblems, chat: goose.gooseChat });
 // OpenCode (engines/opencode.mjs) emits the normalized vocabulary itself; its rules ride OPENCODE_CONFIG_CONTENT.
-const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, reads: OPENCODE_READS, capabilities: opencode.opencodeCapabilities, run: withConnected(opencode.runOpencodeProcess),
+const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, reads: OPENCODE_READS, input: opencode.opencodeInput, capabilities: opencode.opencodeCapabilities, run: withConnected(opencode.runOpencodeProcess),
   classifyError: opencode.classifyOpencodeError, preflight: opencode.opencodePreflight, unenforcedRules: opencode.unenforcedRules,
   partialRules: opencode.partialRules, ruleReach: opencode.OPENCODE_RULE_TERMS.reach, ruleKind: opencode.OPENCODE_RULE_TERMS.kind, chat: opencode.opencodeChat });
 const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, reads: QWEN_READS, capabilities: qwen.qwenCapabilities, run: withConnected(qwen.runQwenProcess),

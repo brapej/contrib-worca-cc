@@ -75,7 +75,8 @@
 // - `--pure` keeps the user's plugins out (none ran); OPENCODE_DISABLE_PROJECT_CONFIG the checkout's config. The
 //   user's own MCP servers still start (their tools are denied); their instructions files still reach the prompt.
 // - OpenCode Zen's free models (`opencode/…`) refuse a request without the shell, so a chat never runs on them.
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput } from '../harness/adapter-input.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
@@ -793,6 +794,20 @@ const FREE_TIER_NOTE = 'OpenCode Zen\'s free models refuse a run without the she
 const instructionFiles = (cwd) => OPENCODE_INSTRUCTION_FILES.map((f) => join(cwd, f)).filter((p) => existsSync(p));
 
 /**
+ * OpenCode's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, worca's
+ * deny rules as they are, the approved tools (a fan-out needs Agent or Task among them), the sub-agents' shared
+ * instructions, the server alias seed, and the endpoint the run connected (`hooks.connected`) when there is one.
+ * runStep hands it to the registry's run (withConnected over runOpencodeProcess).
+ * @param {Readonly<object>} request
+ * @param {{connected?: object}} [hooks]
+ */
+export function opencodeInput(request, { connected } = {}) {
+  return { ...commonInput(request), effort: request.model?.effort, rules: request.rules,
+    allowedTools: request.extras?.claude?.toolLists?.allowed, appendSubagentSystemPrompt: request.delegation?.sharedInstructions,
+    serverAliasSeed: request.extras?.opencode?.serverAliasSeed, ...(connected !== undefined ? { connected } : {}) };
+}
+
+/**
  * Run one OpenCode turn. Same resolved value and rejection contract as the Claude adapter: {text, exitCode}; an
  * Error with `errorClass` on failure. Options OpenCode has no lever for (allowedTools, maxBudgetUsd, writableDirs,
  * addDirs — OpenCode has no sandbox) are ignored; the run start logs each as a degradation. `maxTurns` caps the main
@@ -806,7 +821,7 @@ export async function runOpencodeProcess({
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   // worca's own rules (the step request's), rendered into this CLI's rule syntax from each rule's text; the older
   // Claude-format list for a direct caller.
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
