@@ -40,7 +40,8 @@
 //   `--available-tools=<server>` the model is offered that server's tools and nothing else (no shell, no file tools,
 //   no task); a local MCP server inherits copilot's whole process env, so the env copilot gets is the env the server
 //   gets. `--no-custom-instructions` keeps AGENTS.md and ~/.copilot instructions out; the --agent body still loads.
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput } from '../harness/adapter-input.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -596,6 +597,21 @@ export function copilotAskSupport({ bin = COPILOT_DEFAULT_BIN, timeoutMs = 15000
 }
 
 /**
+ * Copilot's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, the
+ * extra and writable folders, worca's deny rules as they are, the approved tools, the sub-agents and their shared
+ * instructions, where it runs, and the endpoint the run connected (`hooks.connected`) when there is one. runStep hands
+ * it to the registry's run (withConnected over runCopilotProcess).
+ * @param {Readonly<object>} request
+ * @param {{connected?: object}} [hooks]
+ */
+export function copilotInput(request, { connected } = {}) {
+  return { ...commonInput(request), effort: request.model?.effort, addDirs: request.workspace?.dirs, writableDirs: request.workspace?.writeDirs,
+    rules: request.rules, allowedTools: request.extras?.claude?.toolLists?.allowed, agents: request.delegation?.agents,
+    appendSubagentSystemPrompt: request.delegation?.sharedInstructions, execEnv: request.isolation?.where,
+    ...(connected !== undefined ? { connected } : {}) };
+}
+
+/**
  * Run one Copilot turn. Same resolved value and rejection contract as the Claude adapter:
  * {text, exitCode}; an Error with `errorClass` on failure. The system prompt rides a scratch
  * custom agent; a read-only spawn (a helper job over untrusted text) gets no built-in tools —
@@ -611,7 +627,7 @@ export async function runCopilotProcess({
 } = {}) {
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   const secrets = Array.isArray(redactValues) ? redactValues : [];
   const redactor = secrets.length ? createRedactor(secrets) : null;
   if (redactor) { const emit = onEvent; onEvent = (e) => emit(redactor.deep(e)); }
