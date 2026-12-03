@@ -87,6 +87,27 @@ test('runClaude names an option it does not read: once as a warning, or it throw
   }
 });
 
+test('the test helper: runLegacy runs old options as a request, asLegacyRunner hands a fake the old options back', async () => {
+  const { runLegacy, asLegacyRunner } = await import('./helpers/legacy-runner.mjs');
+  const { makeRequest } = await import('../src/core/harness/request.mjs');
+  const { _spawnTap } = await import('../src/core/harness/run-step.mjs');
+  const seen = [];
+  const prev = _spawnTap.fn;
+  _spawnTap.fn = (kind, a) => { if (kind !== 'adapter') seen.push([kind, a]); };
+  let res;
+  try { res = await runLegacy({ mock: true, prompt: 'hello', model: 'm1', cwd: process.cwd() }); } finally { _spawnTap.fn = prev; }
+  assert.equal(res.exitCode, 0);
+  assert.deepEqual(seen.map(([k]) => k), ['caller', 'request']);
+  assert.equal(seen[1][1].task.prompt, 'hello');
+  assert.equal(seen[1][1].model.id, 'm1');
+
+  const got = [];
+  const runner = asLegacyRunner((o) => { got.push(o); return { text: 'ok', exitCode: 0 }; });
+  const out = runner(makeRequest({ task: { prompt: 'p', instructions: 's' }, model: { id: 'm2' }, workspace: { git: false } }));
+  assert.deepEqual(out, { text: 'ok', exitCode: 0 });
+  assert.deepEqual(got, [{ prompt: 'p', systemPrompt: 's', model: 'm2', noGit: true }]);
+});
+
 test('adapterOptions(request) is what the adapter got, for every pinned step request (callers that build requests)', async () => {
   const { makeRequest } = await import('../src/core/harness/request.mjs');
   const dir = join(OPTION_DIR, 'request');
