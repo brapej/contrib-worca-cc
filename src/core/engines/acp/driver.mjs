@@ -20,7 +20,7 @@ import { hostGuardEnabled, hostGuardSystemPrompt } from '../../host-guard.mjs';
 import { createRedactor } from '../../redact.mjs';
 import { createAcpClient, initializeAcp } from './client.mjs';
 import { decide } from '../../harness/permission.mjs';
-import { legacyFromAccess } from '../../harness/access.mjs';
+import { lockdownOf } from '../../harness/access.mjs';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 
@@ -84,7 +84,7 @@ export async function runAcpTurn(spec, opts = {}) {
   const redactor = Array.isArray(redactValues) && redactValues.length ? createRedactor(redactValues) : null;
   const red = (t) => (redactor ? redactor.text(t) : t);
   const onEvent = (e) => safeEmit(opts.onEvent || (() => {}), redactor ? JSON.parse(red(JSON.stringify(e))) : e);
-  const locked = !!legacyFromAccess(access).askLockdown;
+  const locked = !!lockdownOf(access);
   // The harness writes its cwd: none may reach worca's own state, whose path rules a permission answer cannot hold.
   if (!locked && access?.level !== 'read') {
     const inHome = writableRootsInWorcaHome({ cwd, roots: [...(Array.isArray(writableDirs) ? writableDirs : [])] });

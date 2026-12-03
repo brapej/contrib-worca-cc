@@ -52,7 +52,7 @@ import { createClaudeNormalizer } from './claude-events.mjs';
 import {
   claudeToolName, commandRuleBody, familyMcpServers, classifyFamilyError, familyPreflight, runFamilyProcess,
   homeOf, readDotenv, settingsAuthType, foldSystemPrompt, NO_MCP_SERVER, FAMILY_ARGV_LIMIT, absolutePaths,
-  familyAskSupport, mergeSettings,
+  familyAskSupport, mergeSettings, familyInput,
 } from './gemini-family.mjs';
 import { makeChatDescriptor } from './chat-descriptor.mjs';
 import { QWEN_EFFORTS } from '../model-env.mjs';
@@ -336,6 +336,9 @@ const QWEN_SPEC = Object.freeze({
     };
   },
 });
+
+/** Qwen Code's input from a step request: the family's (engines/gemini-family.mjs familyInput). */
+export const qwenInput = familyInput;
 
 /** Run one Qwen Code turn (engines/gemini-family.mjs runFamilyProcess). */
 export function runQwenProcess(opts = {}) {
