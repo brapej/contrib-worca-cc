@@ -61,8 +61,10 @@ process.env.WORCA_MOCK = '0';
 // drops it.
 delete process.env.WORCA_BROKER_URL;
 const root = '/usr/local/lib/node_modules/@worca/app/src/core';
-const { runClaude } = await import(`${root}/claude-runner.mjs`);
-const r = await runClaude({ cwd: '/data/projects', prompt: 'x', bin: '/tmp/worca-probe-claude', asAgent: true });
+const { runStep } = await import(`${root}/harness/run-step.mjs`);
+const { makeRequest } = await import(`${root}/harness/request.mjs`);
+const r = await runStep(makeRequest({ task: { prompt: 'x' }, workspace: { cwd: '/data/projects' }, access: { level: 'write' },
+  isolation: { runAs: 'agent' }, bin: '/tmp/worca-probe-claude' }));
 console.log(`agent ${r.text}`);
 // Azure DevOps (review minor 13): nothing here may stop the GitHub check below. A rejected fetch (DNS, egress
 // proxy) or a missing module is caught and printed. In split mode with only a write token, the read header is

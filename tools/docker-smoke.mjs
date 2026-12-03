@@ -21,7 +21,7 @@
 //   4. Single-volume mode (WORCA_DATA_DIR, the Railway layout): one root-owned
 //      volume, container started as root; everything runs as worca, HOME is on
 //      the volume, a later boot re-owns top-level dirs; non-root is refused (78).
-//   5. Agent isolation there: a fake `claude` started through runClaude runs as
+//   5. Agent isolation there: a fake `claude` started through runStep runs as
 //      worca-agent, without a GitHub token, cannot read the server's environment,
 //      database or HOME, and commits in a project worca owns.
 // ESM, no external dependencies.
@@ -173,7 +173,7 @@ async function singleVolume() {
 }
 
 /**
- * Agents under their own uid (src/core/agent-user.mjs): the real runClaude, with asAgent, starts a
+ * Agents under their own uid (src/core/agent-user.mjs): the real runStep, with isolation.runAs 'agent', starts a
  * fake `claude` that reports who it is and what it can reach. It must run as worca-agent, get no
  * GitHub token, be unable to read the server's environment, database or HOME, and still commit in
  * a project worca owns; the server must then be able to remove what the agent wrote.
@@ -199,8 +199,10 @@ async function agentIsolation(inBox) {
   ].join('\n'));
   docker(['cp', join(tmpdir(), `fake-claude-${stamp}`), `${DATA_NAME}:/tmp/fake-claude`]);
   inBox('chmod 755 /tmp/fake-claude');
-  const driver = "const { runClaude } = await import('/usr/local/lib/node_modules/@worca/app/src/core/claude-runner.mjs');"
-    + "const r = await runClaude({ cwd: '/data/projects/iso', prompt: 'x', bin: '/tmp/fake-claude', asAgent: true }); console.log(r.text);";
+  const driver = "const { runStep } = await import('/usr/local/lib/node_modules/@worca/app/src/core/harness/run-step.mjs');"
+    + "const { makeRequest } = await import('/usr/local/lib/node_modules/@worca/app/src/core/harness/request.mjs');"
+    + "const r = await runStep(makeRequest({ task: { prompt: 'x' }, workspace: { cwd: '/data/projects/iso' }, access: { level: 'write' },"
+    + " isolation: { runAs: 'agent' }, bin: '/tmp/fake-claude' })); console.log(r.text);";
   const run = docker(['exec', '--user', 'worca', '-e', 'WORCA_MOCK=0', '-e', 'GH_TOKEN=ghp_smoke', '-e', 'WORCA_GH_WRITE_TOKEN=ghp_smoke_w',
     '-e', 'WORCA_AGENT_USER=worca-agent', '-e', 'WORCA_AGENT_HOME=/data/agent-home', '-e', 'WORCA_AGENT_GID=1001',
     DATA_NAME, 'sh', '-c', `umask 0007 && cd /data/projects && node --input-type=module -e "${driver}"`], { allowFail: true });

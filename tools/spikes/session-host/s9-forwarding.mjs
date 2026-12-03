@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildClaudeArgs } from '../../../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../../../src/core/engines/claude.mjs';
 import { CLIS, HAIKU, childCall, cliText, isMain, spikeContext, strip, summarize, verdict } from './lib.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../../test/fixtures/session-host/claude-depth2.ndjson', import.meta.url));
