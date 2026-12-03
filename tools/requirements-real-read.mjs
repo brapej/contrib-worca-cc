@@ -184,16 +184,17 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
   const { readRule } = await import('../src/core/requirements/attachments.mjs');
   const { REQUIREMENTS_READ_DENY_RULES } = await import('../src/core/ask/deny-rules.mjs');
   const { guardDecisionsCover } = await import('../src/core/file-read-guard.mjs');
-  const { runClaude } = await import('../src/core/claude-runner.mjs');
+  const { runStep } = await import('../src/core/harness/run-step.mjs');
+  const { withRequest } = await import('../src/core/harness/request.mjs');
   const { normalizingOnEvent } = await import('../src/core/engines/claude-events.mjs');
   const { worcaHome } = await import('../src/core/projects.mjs');
-  const base = runner || runClaude;
+  const base = runner || runStep;
   let spent = 0;      // what Worca booked (the job's costUsd)
   let cliSpent = 0;   // what the CLI reported (each result's total_cost_usd): the cap counts the larger
   const left = () => cents(maxUsd - Math.max(spent, cliSpent));
   /** Every call: the budget left as --max-budget-usd (a hard cap per call); its tool calls, normalized events and the
    *  guard's decisions recorded into `rec`. */
-  const wrap = (rec) => async (opts) => {
+  const wrap = (rec) => async (request) => {
     const tee = normalizingOnEvent((n) => {
       rec.events.push(n);
       if (n.type === 'result' && Number.isFinite(Number(n.costUsd))) cliSpent += Number(n.costUsd);
@@ -201,7 +202,8 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
       if (n.type === 'toolResult') for (const r of n.results) { const t = rec.tools.find((x) => x.id === r.toolUseId); if (t) { t.denied = r.isError; t.result = String(r.text || '').slice(0, 160); } }
     });
     rec.maxBudgetUsd = left();
-    const res = await base({ ...opts, maxBudgetUsd: rec.maxBudgetUsd, onEvent: (e) => { tee(e); opts.onEvent?.(e); } });
+    const onEvent = request.observe?.onEvent;
+    const res = await base(withRequest(request, { limits: { spendUsd: rec.maxBudgetUsd }, observe: { onEvent: (e) => { tee(e); onEvent?.(e); } } }));
     if (res && Array.isArray(res.readGuardDecisions)) rec.decisions = res.readGuardDecisions;
     return res;
   };
@@ -226,7 +228,7 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
   let pcost = 0;
   let ptext = '';
   try {
-    const r = await callModel({ runClaudeImpl: wrap(prec) }, {
+    const r = await callModel({ runStepImpl: wrap(prec) }, {
       kind: 'look', cwd: dir, systemPrompt: PROBE_SYSTEM, tools: ['Read'], allowedTools: [readRule(copy)], maxTurns: 4,
       permissionRules: { deny: [...REQUIREMENTS_READ_DENY_RULES] }, readGuard: copy, noSessionPersistence: true, timeoutMs: 180_000, model,
       ...(im.effort ? { effort: im.effort } : {}),
@@ -260,7 +262,7 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
     if (left() <= 0) { report.reads.push({ name: file.name, skipped: 'max-usd' }); bad = true; continue; }
     const rec = newRec();
     const t0 = Date.now();
-    const [row] = job.addAttachments(owner, [file], {}, { runClaudeImpl: wrap(rec) });
+    const [row] = job.addAttachments(owner, [file], {}, { runStepImpl: wrap(rec) });
     await job.readsSettled(owner);
     const a = getAttachment(row.id);
     spent += a.costUsd;

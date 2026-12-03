@@ -1,10 +1,13 @@
-// Per-harness profiles of the helper call: offered engines, capabilities, runner options, words
+// Per-harness profiles of the helper call: offered engines, capabilities, step requests, words
 // (plans/requirements-9c-design.md D4, D6, D11, D12, D13, D15, D16, D18). Pure: no spawn, no fs.
 import { ENGINES, engineLabel, HARNESS_FACTS } from '../../shared/engine-switch.mjs';
 import { ASK_ENGINES } from '../model-env.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { REPO_LOOK_TOOLS } from '../auto/classify.mjs';
 import { REQ_ATTACH_LIMITS } from '../requirements/attachments.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy } from '../harness/access.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
 
 export const PROFILES = Object.freeze(['none', 'repo', 'file']);
 
@@ -25,21 +28,36 @@ export function capabilities(engine) {
   };
 }
 
-const BASE = (o) => ({ engine: o.engine, cwd: o.cwd, systemPrompt: o.systemPrompt, prompt: o.prompt, model: o.model,
-  ...(o.effort ? { effort: o.effort } : {}), permissionMode: 'acceptEdits', spawnKind: 'aux', sandbox: 'read-only' });
-
-/** Runner options for a non-Claude engine. Claude's come from interviewCallOptions. */
-export function launchOptions(o) {
+/**
+ * The step request of a helper call on a non-Claude harness (Claude's comes from interviewCallRequest): read-only, and
+ * locked down with no tools (`none`) or looking through worca's files server (`repo`, its servers in `o.mcpServers`).
+ * @returns {Readonly<object>}
+ */
+export function launchRequest(o) {
   if (!o.engine || o.engine === 'claude') throw new TypeError('launchOptions: Claude calls use interviewCallOptions');
   if (o.engine === 'cursor') throw new TypeError('launchOptions: Cursor is never offered');
-  if (o.profile === 'none') return { ...BASE(o), askLockdown: true, envScrub: true, allowedTools: [] };
-  if (o.profile === 'repo') {
-    if (!capabilities(o.engine).repo) throw new TypeError(`launchOptions: ${o.engine} cannot read the repo`);
-    if (!o.mcpConfigPath) throw new TypeError('launchOptions: a repo look needs the files server');
-    return { ...BASE(o), mcpConfigPath: o.mcpConfigPath, allowedTools: [...REPO_LOOK_TOOLS], tools: [...REPO_LOOK_TOOLS],
-      ...(o.maxTurns ? { maxTurns: o.maxTurns } : {}) };
-  }
-  throw new TypeError(`launchOptions: profile ${JSON.stringify(o.profile)} runs on Claude only`);
+  if (o.profile !== 'none' && o.profile !== 'repo') throw new TypeError(`launchOptions: profile ${JSON.stringify(o.profile)} runs on Claude only`);
+  const repo = o.profile === 'repo';
+  if (repo && !capabilities(o.engine).repo) throw new TypeError(`launchOptions: ${o.engine} cannot read the repo`);
+  if (repo && !o.mcpConfigPath) throw new TypeError('launchOptions: a repo look needs the files server');
+  return makeRequest({
+    harness: o.engine,
+    task: { instructions: o.systemPrompt, prompt: o.prompt },
+    workspace: { cwd: o.cwd },
+    access: repo
+      ? accessFromLegacy({ sandbox: 'read-only', allowedTools: [...REPO_LOOK_TOOLS], tools: [...REPO_LOOK_TOOLS], mcpConfigPath: o.mcpConfigPath, mcpServers: o.mcpServers })
+      : accessFromLegacy({ askLockdown: true, sandbox: 'read-only', allowedTools: [] }),
+    model: { id: o.model, ...(o.effort ? { effort: o.effort } : {}) },
+    ...(repo && o.maxTurns ? { limits: { turns: o.maxTurns } } : {}),
+    ...(repo ? {} : { isolation: { cleanEnv: true } }),
+    billing: { kind: 'aux' },
+    extras: { claude: { permissionMode: 'acceptEdits', toolLists: repo ? { allowed: [...REPO_LOOK_TOOLS], offered: [...REPO_LOOK_TOOLS] } : { allowed: [] } } },
+  });
+}
+
+/** launchRequest as the runner's older options (keys whose value is undefined left out): what tests read. */
+export function launchOptions(o) {
+  return legacyFromRequest(launchRequest(o));
 }
 
 /** D12 notices, in order: repo, each file, keeps-copy, cost estimated. */

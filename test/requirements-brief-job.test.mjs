@@ -18,6 +18,7 @@ import {
   MAX_BRIEF_JOBS, BRIEF_MAX_TURNS, BRIEF_TIMEOUT_MS, STALENESS_TIMEOUT_MS, BRIEF_PRESS_PROBE_MS,
 } from '../src/core/requirements/brief-job.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 beforeEach(() => { delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; });
@@ -87,7 +88,7 @@ function looks() {
 const MODELS = [{ id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-opus-5-5[1m]', label: 'Opus 5.5 (1M)' }, { id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }];
 function deps({ runner = fakeRunner([]), lk = looks(), projects = [], ws = null, wsRow = null, ...extra } = {}) {
   return {
-    runClaudeImpl: runner.runClaudeImpl, listModels: async () => MODELS,
+    runStepImpl: asLegacyRunner(runner.runClaudeImpl), listModels: async () => MODELS,
     listProjects: async () => projects, workspaceTarget: async () => ws, readWorkspace: async () => wsRow,
     openLook: lk.openLook, openWorkspaceLook: lk.openWorkspaceLook,
     budget: () => ({ blocked: false, totalLimitUsd: null }), onChange: () => {},

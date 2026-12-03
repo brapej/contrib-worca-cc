@@ -16,6 +16,7 @@ import {
   HELPER_SYSTEM_PROMPT, HELPER_TIMEOUT_MS, sendMessage, retryMessage, stopHelper, isAnswering, helperSettled, helperEstimate,
 } from '../src/core/requirements/helper.mjs';
 import { prepare } from '../src/core/db.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-helper-job-');
 beforeEach(() => {
@@ -66,7 +67,7 @@ function heldRunner(reply = REPLY, { spent = 0 } = {}) {
   return { calls, runClaudeImpl, open: () => open() };
 }
 const deps = (runner, extra = {}) => ({
-  runClaudeImpl: runner.runClaudeImpl,
+  runStepImpl: asLegacyRunner(runner.runClaudeImpl),
   listModels: async () => [{ id: 'claude-sonnet-5' }, { id: 'claude-opus-5-5[1m]' }, { id: 'claude-opus-5-5' }],
   listProjects: async () => [], workspaceTarget: async () => null, openLook: async () => null, openWorkspaceLook: async () => null,
   onChange: () => {}, interviewSlot: () => ({}), userSignIn: () => false, budget: () => ({ blocked: false }), ...extra,

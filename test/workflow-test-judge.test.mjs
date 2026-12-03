@@ -7,6 +7,8 @@ import { _resetForTests } from '../src/core/db.mjs';
 import { judgeCriterion, modelCall } from '../src/core/workflow-tests/judge.mjs';
 import { JUDGE_SYSTEM_PROMPT, judgeSystemPrompt, fenceTag, parseJudgeReply, proofFound, mockJudgement, clipText, judgePrompt, fenced, CHANGES_HEADING } from '../src/core/workflow-tests/judge-prompt.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { legacyOptionsOf } from './helpers/legacy-runner.mjs';
+import { resolveModelEnv } from '../src/core/config.mjs';
 
 let home;
 before(async () => { home = tmpDir('worca-cc-wftjudge-'); _resetForTests(); process.env.WORCA_HOME = home; });
@@ -116,17 +118,18 @@ test('clipText cuts at a line and the prompt says so', () => {
 test('the call: no tools, Worca\'s system prompt replaces Claude Code\'s, no transcript, project settings only, aux spawn, empty scratch', async () => {
   const f = fake([reply({ verdict: 'met', reason: 'It has 60%.', proof: 'by 60% within one quarter' })]);
   await modelCall({ model: 'claude-haiku-4-5', system: JUDGE_SYSTEM_PROMPT, prompt: 'P' }, f.d);
-  const o = f.calls[0].claudeOptions;
+  const r = f.calls[0].claudeRequest;
+  const o = legacyOptionsOf(r);
   assert.equal(f.calls[0].engine, 'claude');
   assert.equal(f.calls[0].timeoutMs, 120000);
   assert.deepEqual([o.tools, o.allowedTools, o.systemPrompt, o.systemPromptMode, o.noSessionPersistence, o.strictMcpConfig, o.spawnKind, o.cwd, o.model],
     [[], [], JUDGE_SYSTEM_PROMPT, 'replace', true, true, 'aux', home, 'claude-haiku-4-5']);
   assert.deepEqual(o.settingSources, ['project']);
-  assert.ok('modelEnv' in o, 'the model env slot is present');
+  assert.deepEqual(r.model.env, resolveModelEnv('claude-haiku-4-5'), 'the model env is the catalog\'s for that model');
   assert.equal(o.disableSlashCommands, true);
   const g = fake(['{}']);
   await modelCall({ model: 'm', system: 'S', prompt: 'P' }, { ...g.d, userSignIn: () => true });
-  assert.equal(g.calls[0].claudeOptions.settingSources, undefined, 'the user settings carry the sign-in: kept, as the interview does');
+  assert.equal(legacyOptionsOf(g.calls[0].claudeRequest).settingSources, undefined, 'the user settings carry the sign-in: kept, as the interview does');
 });
 
 test('judgeCriterion: met with proof, booked once', async () => {

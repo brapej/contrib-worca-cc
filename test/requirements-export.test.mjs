@@ -19,6 +19,7 @@ import { markStarting, unmarkStarting } from '../src/core/requirements/starting.
 import {
   saveSetup, exportOptions, exportSetupView, previewExport, runExport, forgetLink, exportView, isExporting, _resetExportCaches,
 } from '../src/core/requirements/export.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-export-');
 const prevMock = process.env.WORCA_MOCK;
@@ -379,7 +380,7 @@ test('one export at a time (D13); a start in flight, a round running and an arch
   const ph = await previewExport(h.seq, { mode: 'create' }, { target: TARGET }, d);
   let open;
   const gate = new Promise((r) => { open = r; });
-  const look = { runClaudeImpl: async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; },
+  const look = { runStepImpl: asLegacyRunner(async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; }),
     listModels: async () => [], listProjects: async () => [], workspaceTarget: async () => null,
     openLook: async () => null, openWorkspaceLook: async () => null, onChange: () => {} };
   const job = startOrientation(h.seq, { thenRound: false }, look);

@@ -13,7 +13,7 @@ after(async () => { _resetForTests(); delete process.env.WORCA_HOME; await rm(ho
 
 const fake = (winners) => { let i = 0; const prompts = []; const systems = [];
   return { prompts, systems, d: { scratch: () => home, userSignIn: () => false, mock: () => false, budget: () => ({ blocked: false }),
-    helperCall: async ({ prompt, claudeOptions }) => { prompts.push(prompt); systems.push(claudeOptions && claudeOptions.systemPrompt); const w = winners[i++];
+    helperCall: async ({ prompt, claudeRequest }) => { prompts.push(prompt); systems.push(claudeRequest && claudeRequest.task.instructions); const w = winners[i++];
       return { text: JSON.stringify({ winner: w, reason: `Result ${w} is clearer.` }), costUsd: 0.02, costKind: 'billed' }; } } }; };
 
 test('parsePairReply and the prompt: blind labels, the liked result when there is one', () => {

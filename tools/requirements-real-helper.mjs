@@ -86,9 +86,10 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
   const store = await import('../src/core/requirements/store.mjs');
   const { sendMessage } = await import('../src/core/requirements/helper.mjs');
   const { interviewModel } = await import('../src/core/requirements/interview.mjs');
-  const { runClaude } = await import('../src/core/claude-runner.mjs');
+  const { runStep } = await import('../src/core/harness/run-step.mjs');
+  const { withRequest } = await import('../src/core/harness/request.mjs');
   const { normalizingOnEvent } = await import('../src/core/engines/claude-events.mjs');
-  const base = runner || runClaude;
+  const base = runner || runStep;
   const im = await interviewModel({});
   const model = im.model || undefined;
   log(`model: ${model || '(the CLI default)'}${im.effort ? `, effort ${im.effort}` : ''}`);
@@ -107,7 +108,7 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
     if (left() <= 0) { report.calls.push({ text: msg.text, skipped: 'max-usd' }); log(JSON.stringify(report.calls.at(-1))); bad = true; continue; }
     const rec = { costUsd: 0, usage: null, budgets: [] };
     /** Every attempt of the call: the budget left as --max-budget-usd; the CLI's own cost and usage recorded. */
-    const wrap = async (opts) => {
+    const wrap = async (request) => {
       const budget = left();
       rec.budgets.push(budget);
       if (budget <= 0) throw new Error('the --max-usd cap is reached');
@@ -118,7 +119,8 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
         if (n.usage) rec.usage = n.usage;
       });
       try {
-        return await base({ ...opts, maxBudgetUsd: budget, onEvent: (e) => { tee(e); opts.onEvent?.(e); } });
+        const onEvent = request.observe?.onEvent;
+        return await base(withRequest(request, { limits: { spendUsd: budget }, observe: { onEvent: (e) => { tee(e); onEvent?.(e); } } }));
       } catch (err) {
         // A call that timed out or was killed may carry its cost without any result event: count it (callModel drops it on rethrow).
         const c = Number(err && err.costUsd);
@@ -128,7 +130,7 @@ export async function main(argv = process.argv.slice(2), { log = console.log, en
     };
     const t0 = Date.now();
     const focus = msg.focus ? { roundTurnId: fx.turnId, questionId: fx.questions[0].id } : undefined;
-    await sendMessage(fx.seq, { text: msg.text, focus }, { by: 'real-helper' }, { runClaudeImpl: wrap });
+    await sendMessage(fx.seq, { text: msg.text, focus }, { by: 'real-helper' }, { runStepImpl: wrap });
     const all = store.listHelperMessages(fx.seq);
     booked = all.reduce((n, m) => n + (m.costUsd || 0), 0);
     const w = all.at(-1);

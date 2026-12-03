@@ -115,7 +115,7 @@ test('the prompts fence every untrusted piece with this calls own tag and name i
   await rewordCriterion({ criterion: evil, wrong: [{ excerpt: evil, met: true }], model: 'm' }, d('', { helperCall: hc }));
   assert.equal(seen.length, 2);
   for (const a of seen) {
-    const sys = a.claudeOptions.systemPrompt;
+    const sys = a.claudeRequest.task.instructions;
     const tag = /<(?:note|criterion)-([0-9a-f]{8})>/.exec(sys)[1];
     let fences = 0;
     for (const n of ['note', 'request', 'result', 'criterion', 'wrong']) {

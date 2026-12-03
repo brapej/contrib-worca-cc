@@ -9,6 +9,7 @@ import { markStarting, unmarkStarting } from '../src/core/requirements/starting.
 import {
   scopeOf, defaultChoice, briefDefault, recommendedModel, featureModel, checkChoice, setFeatureModel,
 } from '../src/core/requirements/model-choice.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -127,7 +128,7 @@ test('setFeatureModel: refused while busy, archived or starting', async () => {
   const f = createFeature({ scopeType: 'project', scopeKey: 'k', title: 't', description: 'd' });
   let release;
   const gate = new Promise((res) => { release = res; });
-  const jd = { runClaudeImpl: async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; },
+  const jd = { runStepImpl: asLegacyRunner(async () => { await gate; return { text: '{"spec":{},"questions":[],"done":true}' }; }),
     listModels: async () => [], listProjects: async () => [], workspaceTarget: async () => null,
     openLook: async () => null, openWorkspaceLook: async () => null, onChange: () => {} };
   const p = startOrientation(f.seq, {}, jd);

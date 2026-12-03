@@ -15,6 +15,7 @@ import { recordRequirementsCostDelta } from '../src/core/cost-budget.mjs';
 import {
   normalizeHelperReply, isStale, acceptProposal, rejectProposal, askAgain, clearChat, sendMessage,
 } from '../src/core/requirements/helper.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-helper-prop-');
 beforeEach(() => {
@@ -56,7 +57,7 @@ function heldRunner(reply) {
   return { calls, runClaudeImpl, open: () => open() };
 }
 const deps = (runner, extra = {}) => ({
-  runClaudeImpl: runner.runClaudeImpl, listModels: async () => [{ id: 'claude-opus-5-5' }], onChange: () => {}, interviewSlot: () => ({}),
+  runStepImpl: asLegacyRunner(runner.runClaudeImpl), listModels: async () => [{ id: 'claude-opus-5-5' }], onChange: () => {}, interviewSlot: () => ({}),
   userSignIn: () => false, budget: () => ({ blocked: false }), ...extra,
 });
 const until = async (pred) => { for (let i = 0; i < 200 && !pred(); i += 1) await new Promise((r) => setTimeout(r, 5)); assert.ok(pred(), 'timed out'); };

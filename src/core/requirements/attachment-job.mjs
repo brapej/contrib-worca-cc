@@ -12,7 +12,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tx } from '../db.mjs';
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
 import { listModels } from '../config.mjs';
 import { budgetStatus, recordRequirementsCostDelta } from '../cost-budget.mjs';
 import { worcaHome, listProjects } from '../projects.mjs';
@@ -45,7 +46,7 @@ export const MAX_READ_JOBS = 2;
 export const READ_TIMEOUT_MS = 180_000;
 export const READ_MAX_TURNS = 5;
 const DEFAULTS = Object.freeze({
-  runClaudeImpl: runClaude, listModels, listProjects, workspaceTarget, budget: () => budgetStatus(),
+  runStepImpl: runStep, listModels, listProjects, workspaceTarget, budget: () => budgetStatus(),
   onChange: () => {}, onBriefChange: () => {}, mockEnabled: () => mockEnabled({}), readTimeoutMs: READ_TIMEOUT_MS,
   renameBody: renameSync, copyBody: copyFileSync,   // how a replaced body is put in place (a test makes them fail)
   writeBody: writeFileSync,                         // how an added or downloaded file's body is written (a test makes it fail)

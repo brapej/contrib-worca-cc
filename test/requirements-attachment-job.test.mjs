@@ -18,6 +18,7 @@ import { runClaude } from '../src/core/claude-runner.mjs';
 import { getDb, prepare } from '../src/core/db.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-attjob-');
 beforeEach(() => { delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; delete process.env.WORCA_MOCK_READ_MS; });
@@ -53,7 +54,7 @@ function fakeRunner(replies, { gate = null, onCall = null, stream = null, decisi
 const byName = (map) => (o) => map[/Name: (\S+)/.exec(o.prompt)[1]];
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 const deps = (runner, extra = {}) => ({
-  runClaudeImpl: runner.runClaudeImpl, listModels: async () => [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }],
+  runStepImpl: asLegacyRunner(runner.runClaudeImpl), listModels: async () => [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }],
   interviewSlot: () => ({}), userSignIn: () => false, budget: () => ({ blocked: false }), onChange: () => {}, onBriefChange: () => {},
   mockEnabled: () => false, ...extra,
 });

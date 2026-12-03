@@ -1,10 +1,11 @@
 // src/core/helper-call/index.mjs — the one-off model call of Requirements on any harness (plans/requirements-9c-design.md §4, D12, D13, D15, D16).
-// Claude: the caller's interviewCallOptions go to the runner unchanged. Other harnesses: gated, launched from a profile, cost read from the result.
+// Claude: the caller's interviewCallRequest goes to the runner unchanged. Other harnesses: gated, launched from a profile, cost read from the result.
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
 import { mockEnabled } from '../claude-runner.mjs';
 import { runStep } from '../harness/run-step.mjs';
-import { requestFromLegacy } from '../harness/legacy.mjs';
+import { withRequest } from '../harness/request.mjs';
+import { mcpServersOf } from '../harness/access.mjs';
 import { defaultHarness } from '../../shared/harness/index.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { chatDescriptor, chatEngineGate } from '../engines/chat.mjs';
@@ -15,7 +16,7 @@ import { brokerEngineRefusal } from '../broker-client.mjs';
 import { engineLabel } from '../../shared/engine-switch.mjs';
 import { worcaHome } from '../projects.mjs';
 import { ratesFor as realRatesFor, costOfResult as realCostOfResult, addCost } from './cost.mjs';
-import { requirementsEngines, capabilities, launchOptions, stepNotices, notReadyWords } from './profiles.mjs';
+import { requirementsEngines, capabilities, launchRequest, stepNotices, notReadyWords } from './profiles.mjs';
 
 /** A helper call that did not produce text. `code`: NOT_READY | NOT_OFFERED | TIMEOUT | the runner's own; `costUsd`/`costKind` are what it spent. */
 export class HelperCallError extends Error {
@@ -33,24 +34,24 @@ const defaultScratch = () => join(worcaHome(), 'tmp', 'requirements');
 const CODEX_KEEPS_COPY = `${engineLabel('codex')} keeps its own copy of this step in its history on this computer.`;
 
 /**
- * One helper call. `claudeOptions` (interviewCallOptions) is required for engine 'claude'.
+ * One helper call. `claudeRequest` (interviewCallRequest) is required for engine 'claude'. The runner (`deps.run`, else
+ * runStep) gets the step request with this call's signal and event listener.
  * @returns {Promise<{text:string, engine:string, model:string, costUsd:number, costKind:string, inputTokens:number|null, outputTokens:number|null, notices:string[], events:object[], readGuardDecisions?:object[]}>}
  */
 export async function helperCall(args, deps = {}) {
-  const { model, effort, profile, cwd, systemPrompt, prompt, timeoutMs, signal = null, claudeOptions = null, files = [], roots = null, maxTurns = null } = args;
+  const { model, effort, profile, cwd, systemPrompt, prompt, timeoutMs, signal = null, claudeRequest = null, files = [], roots = null, maxTurns = null } = args;
   const engine = args.engine || defaultHarness();
   if (!(Number.isFinite(timeoutMs) && timeoutMs > 0)) throw new TypeError('helperCall: timeoutMs must be a positive number');
-  // A test's runner gets the older options; otherwise the call runs as a step request (harness/run-step.mjs).
-  const run = deps.run || ((o) => runStep(requestFromLegacy(o)));
+  const run = deps.run || runStep;
   const gate = deps.gate || chatEngineGate;
   const mock = deps.mock || (() => mockEnabled({}));
   const removeThread = deps.removeCodexThread || realRemoveCodexThread;
 
-  let options;
+  let request;
   let mcpConfigPath = null;
   if (engine === defaultHarness()) {
-    if (!claudeOptions) throw new TypeError('helperCall: Claude calls need claudeOptions');
-    options = claudeOptions;
+    if (!claudeRequest) throw new TypeError('helperCall: Claude calls need claudeRequest');
+    request = claudeRequest;
   } else {
     const descriptor = engine === 'cursor' ? null : chatDescriptor(engine);
     if (!descriptor || !(deps.engines || requirementsEngines()).includes(engine)) {
@@ -70,7 +71,8 @@ export async function helperCall(args, deps = {}) {
       const scratch = typeof deps.scratch === 'function' ? deps.scratch() : (deps.scratch || defaultScratch());
       mcpConfigPath = write({ dir: join(scratch, 'files-mcp'), roots: roots || [cwd], name: 'requirements' });
     }
-    options = launchOptions({ engine, profile, cwd, systemPrompt, prompt, model, effort, mcpConfigPath, maxTurns });
+    request = launchRequest({ engine, profile, cwd, systemPrompt, prompt, model, effort, mcpConfigPath, maxTurns,
+      mcpServers: mcpConfigPath ? mcpServersOf(mcpConfigPath) : undefined });
   }
 
   const rates = (deps.ratesFor || realRatesFor)(engine, model);
@@ -109,7 +111,7 @@ export async function helperCall(args, deps = {}) {
   };
   try {
     // Per attempt: a retried call's events (and the guard decisions beside them) are the last attempt's; cost and Codex threads accumulate.
-    const res = await withRecoveryRetry(() => { events.length = 0; return run({ ...options, signal: ctrl.signal, onEvent }); },
+    const res = await withRecoveryRetry(() => { events.length = 0; return run(withRequest(request, { control: { signal: ctrl.signal }, observe: { onEvent } })); },
       { classes: ['rate_limit'], signal: ctrl.signal, ...(deps.retryEnv ? { env: deps.retryEnv } : {}) });
     const notices = noticesFor(dropSessions());
     return {

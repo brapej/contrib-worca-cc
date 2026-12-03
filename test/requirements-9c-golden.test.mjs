@@ -13,6 +13,7 @@ import { makeBrief, briefSettled } from '../src/core/requirements/brief-job.mjs'
 import { addAttachments, readsSettled } from '../src/core/requirements/attachment-job.mjs';
 import { sendMessage } from '../src/core/requirements/helper.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 beforeEach(() => { delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; });
@@ -61,7 +62,7 @@ const MODELS = [{ id: 'claude-sonnet-5', label: 'Sonnet 5' }, { id: 'claude-opus
 const lookDir = tmp('golden-look-');
 function deps(runner, extra = {}) {
   return {
-    runClaudeImpl: runner.runClaudeImpl, listModels: async () => MODELS,
+    runStepImpl: asLegacyRunner(runner.runClaudeImpl), listModels: async () => MODELS,
     listProjects: async () => [], workspaceTarget: async () => null, readWorkspace: async () => null,
     openLook: async () => ({ cwd: lookDir, close: async () => {} }), openWorkspaceLook: async () => null,
     budget: () => ({ blocked: false, totalLimitUsd: null }), onChange: () => {}, onBriefChange: () => {},
@@ -82,7 +83,6 @@ const EXPECTED_ROUND = {
   disableSlashCommands: true,
   effort: 'medium',
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   permissionMode: 'acceptEdits',
   prompt: '<prompt>',
   settingSources: [ 'project' ],
@@ -99,7 +99,6 @@ const EXPECTED_LOOK = {
   effort: 'medium',
   maxTurns: 10,
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   permissionMode: 'acceptEdits',
   prompt: '<prompt>',
   settingSources: [ 'project' ],
@@ -116,7 +115,6 @@ const EXPECTED_BRIEF = {
   effort: 'medium',
   maxTurns: 40,
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   noSessionPersistence: true,
   permissionMode: 'acceptEdits',
   permissionRules: { deny: '58 rules #ae99ff2059c0' },   // + the proxy login, /run/secrets (and /var/run), the egress data (#1619), the secret vault (#1521), tmp/guide-check
@@ -134,7 +132,6 @@ const EXPECTED_INLINE_READ = {
   disableSlashCommands: true,
   effort: 'medium',
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   noSessionPersistence: true,
   permissionMode: 'acceptEdits',
   permissionRules: { deny: '58 rules #ae99ff2059c0' },   // + the proxy login, /run/secrets (and /var/run), the egress data (#1619), the secret vault (#1521), tmp/guide-check
@@ -153,7 +150,6 @@ const EXPECTED_GUARDED_READ = {
   effort: 'medium',
   maxTurns: 5,
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   noSessionPersistence: true,
   permissionMode: 'acceptEdits',
   permissionRules: { deny: '58 rules #ae99ff2059c0' },   // + the proxy login, /run/secrets (and /var/run), the egress data (#1619), the secret vault (#1521), tmp/guide-check
@@ -172,7 +168,6 @@ const EXPECTED_CHAT = {
   disableSlashCommands: true,
   effort: 'medium',
   model: 'claude-sonnet-5-5',
-  modelEnv: undefined,
   noSessionPersistence: true,
   permissionMode: 'acceptEdits',
   prompt: '<prompt>',

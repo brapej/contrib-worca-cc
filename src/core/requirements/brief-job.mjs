@@ -8,7 +8,8 @@
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { tx } from '../db.mjs';
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
 import { listModels } from '../config.mjs';
 import { budgetStatus, recordRequirementsCostDelta } from '../cost-budget.mjs';
 import { openRepoLook, openWorkspaceRepoLook, REPO_LOOK_MAX_MEMBERS } from '../auto/repo-look.mjs';
@@ -50,7 +51,7 @@ export const MEMO_MS = 30_000;
 const FILES_MAX = 2000;   // commitFilesSince's default page
 
 const DEFAULTS = Object.freeze({
-  runClaudeImpl: runClaude, listModels, listProjects, workspaceTarget, readWorkspace,
+  runStepImpl: runStep, listModels, listProjects, workspaceTarget, readWorkspace,
   openLook: openRepoLook, openWorkspaceLook: openWorkspaceRepoLook, budget: () => budgetStatus(), onChange: () => {},
   defaultBranchRef,
   // Mock mode (WORCA_MOCK) as a dep, so a test can switch it for one job without touching the process's env.
