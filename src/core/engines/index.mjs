@@ -108,7 +108,7 @@ const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, reads: C
   ruleReach: CURSOR_RULE_TERMS.reach, ruleKind: CURSOR_RULE_TERMS.kind, chat: cursorChat });
 // Gemini CLI and Qwen Code (engines/gemini.mjs, engines/qwen.mjs on the shared engines/gemini-family.mjs runner):
 // emit the normalized vocabulary themselves; command rules (and Gemini's path rules) are partial.
-const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor('gemini'), plan: geminiPlan, reads: GEMINI_READS, capabilities: gemini.geminiCapabilities, run: withConnected(gemini.runGeminiProcess),
+const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor('gemini'), plan: geminiPlan, reads: GEMINI_READS, input: gemini.geminiInput, capabilities: gemini.geminiCapabilities, run: withConnected(gemini.runGeminiProcess),
   classifyError: gemini.classifyGeminiError, preflight: gemini.geminiPreflight, unenforcedRules: gemini.unenforcedRules,
   partialRules: gemini.partialRules, ruleReach: gemini.GEMINI_RULE_TERMS.reach, ruleKind: gemini.GEMINI_RULE_TERMS.kind, chat: gemini.geminiChat });
 // Goose (engines/goose.mjs) emits the normalized vocabulary itself. It holds no permission rule (capability false).
@@ -118,7 +118,7 @@ const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('
 const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, reads: OPENCODE_READS, input: opencode.opencodeInput, capabilities: opencode.opencodeCapabilities, run: withConnected(opencode.runOpencodeProcess),
   classifyError: opencode.classifyOpencodeError, preflight: opencode.opencodePreflight, unenforcedRules: opencode.unenforcedRules,
   partialRules: opencode.partialRules, ruleReach: opencode.OPENCODE_RULE_TERMS.reach, ruleKind: opencode.OPENCODE_RULE_TERMS.kind, chat: opencode.opencodeChat });
-const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, reads: QWEN_READS, capabilities: qwen.qwenCapabilities, run: withConnected(qwen.runQwenProcess),
+const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, reads: QWEN_READS, input: qwen.qwenInput, capabilities: qwen.qwenCapabilities, run: withConnected(qwen.runQwenProcess),
   classifyError: qwen.classifyQwenError, preflight: qwen.qwenPreflight, unenforcedRules: qwen.unenforcedRules,
   partialRules: qwen.partialRules, ruleReach: qwen.QWEN_RULE_TERMS.reach, ruleKind: qwen.QWEN_RULE_TERMS.kind, chat: qwen.qwenChat });
 // The mock stands in for Claude in tests and smokes, so it declares Claude's map.

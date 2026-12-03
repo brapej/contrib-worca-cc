@@ -56,7 +56,7 @@ import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { writeProjectFiles } from './project-files.mjs';
 import {
   claudeToolName, commandRuleBody, mcpRuleParts, familyMcpServers, classifyFamilyError, familyPreflight, runFamilyProcess,
-  homeOf, readDotenv, settingsAuthType, foldSystemPrompt, NO_MCP_SERVER, absolutePaths, familyAskSupport, mergeSettings,
+  homeOf, readDotenv, settingsAuthType, foldSystemPrompt, NO_MCP_SERVER, absolutePaths, familyAskSupport, mergeSettings, familyInput,
 } from './gemini-family.mjs';
 import { makeChatDescriptor } from './chat-descriptor.mjs';
 import { chatSelfTest, SELF_TEST_MODEL } from './chat-selftest.mjs';
@@ -430,6 +430,9 @@ export const GEMINI_ACP_SPEC = Object.freeze({
   env: Object.freeze({ GEMINI_CLI_TRUST_WORKSPACE: 'true' }), classify: classifyGeminiError,
   args: ({ model }) => ['--acp', ...(model ? ['--model', String(model)] : [])],
 });
+
+/** Gemini CLI's input from a step request: the family's (engines/gemini-family.mjs familyInput). */
+export const geminiInput = familyInput;
 
 /** Run one Gemini CLI turn: on its CLI driver (engines/gemini-family.mjs runFamilyProcess), or over ACP when settings
  *  choose it (`engines.gemini.driver: 'acp'`, settings.mjs harnessDriver; a chat stays on the CLI driver). */

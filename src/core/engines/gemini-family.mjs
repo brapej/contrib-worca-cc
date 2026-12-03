@@ -8,7 +8,8 @@
 //
 // Verified on gemini 0.63.0 (its policy file also on 0.71.1) and qwen 0.25.0 (test/fixtures/gemini/README.md,
 // test/fixtures/qwen/README.md).
-import { legacyFromAccess } from '../harness/access.mjs';
+import { lockdownOf, sandboxOf } from '../harness/access.mjs';
+import { commonInput, noGitOf } from '../harness/adapter-input.mjs';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { execCli, cliRefusal, cliCause } from './exec-cli.mjs';
 import { versionAtLeast } from './cli-support.mjs';
@@ -281,6 +282,19 @@ const fatalDetail = (lines) => {
 };
 
 /**
+ * The input of a Gemini CLI or Qwen Code turn from a step request (harness/request.mjs): the fields every adapter reads,
+ * then the effort, the extra and writable folders, worca's deny rules as they are, whether the folder is a git
+ * checkout, and the endpoint the run connected (`hooks.connected`) when there is one. runStep hands it to the
+ * registry's run (withConnected over runGeminiProcess or runQwenProcess).
+ * @param {Readonly<object>} request
+ * @param {{connected?: object}} [hooks]
+ */
+export function familyInput(request, { connected } = {}) {
+  return { ...commonInput(request), effort: request.model?.effort, addDirs: request.workspace?.dirs, writableDirs: request.workspace?.writeDirs,
+    rules: request.rules, noGit: noGitOf(request), ...(connected !== undefined ? { connected } : {}) };
+}
+
+/**
  * Run one turn of a family CLI. Same resolved value and rejection contract as the Claude adapter: {text, exitCode};
  * an Error with `errorClass` on failure.
  * - The session is named before the spawn (`--session-id`) and emitted at once, so a step paused at any point resumes
@@ -313,7 +327,7 @@ export async function runFamilyProcess(spec, {
   const permissionRules = Array.isArray(rules) ? { deny: rules.map((r) => r.text) } : legacyRules;
   if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
   // What the agent may do, in worca's form (the step request's access); `sandbox` + `askLockdown` for a direct caller.
-  if (access) ({ sandbox, askLockdown } = legacyFromAccess(access));
+  if (access) { askLockdown = lockdownOf(access); sandbox = sandboxOf(access); }
   const ask = !!askLockdown;
   if (ask && !spec.askLockdown) throw new Error(`${bin}: worca does not lock ${label} down for a chat; Chat on ${label} is unavailable`);
   if (sandbox === 'read-only' && !ask) throw new Error(`${bin}: worca has no read-only mode for ${label}; a read-only job runs on Claude instead`);
