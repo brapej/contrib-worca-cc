@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { createAskTurn } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage } from '../src/core/ask/store.mjs';
-import { shapeChoiceCard, shapeChoiceAsk, shapeChoiceLine, SHAPE_CHOICE_PENDING_LINE, SHAPE_CHOICE_OPEN_TURN_RULE } from '../src/core/ask/shape-choice.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import {
+  shapeChoiceCard, shapeChoiceAsk, shapeChoiceLine, SHAPE_CHOICE_PENDING_LINE, SHAPE_CHOICE_OPEN_TURN_RULE,
+} from '../src/core/ask/shape-choice.mjs';
 
 useTempHome(after);
 const push = (onEvent, raw) => onEvent({ type: raw.type, raw });
@@ -20,7 +23,7 @@ test('_onQuestion: the parent re-validates the input (child ok is not enough) an
     model: 'claude-opus-5-5', effort: 'high', resumeSessionId: null, firstTurn: false, firstText: 'hi', deterministicTitle: null, mock: null, attachmentNames: {},
     deps: { onFrame: () => {}, onOutOfTurn: () => {}, generateTitle: async () => '', failedBecauseSignedOut: async () => false, claudeAuthState: async () => 'unknown',
       shapeChoiceContext: () => ({ on: false, followsFeature: false, messages: [] }),
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         const ok = '{"ok":true,"card":{}}';
         toolUse(opts.onEvent, 'msg_1', 'toolu_q3', 'mcp__worca__ask_question', Q('Refused?'));
         toolResult(opts.onEvent, 'toolu_q3', '{"ok":false,"errors":["x"]}');
@@ -32,7 +35,7 @@ test('_onQuestion: the parent re-validates the input (child ok is not enough) an
         toolResult(opts.onEvent, 'toolu_q2', ok);
         push(opts.onEvent, RESULT);
         return { text: '', exitCode: 0 };
-      } },
+      }) },
   });
   await turn.run();
   const cards = getMessage(asst.id).blocks.filter((b) => b.kind === 'card');
@@ -56,14 +59,14 @@ async function runShapeTurn({ context, calls, replyText = null, preText = null, 
     model: 'claude-opus-5-5', effort: 'high', resumeSessionId: null, firstTurn: false, firstText: 'hi', deterministicTitle: null, mock: null, attachmentNames: {},
     deps: { onFrame: (f) => { if (frames) frames.push(f); }, onOutOfTurn: () => {}, generateTitle: async () => '', failedBecauseSignedOut: async () => false, claudeAuthState: async () => 'unknown',
       validateProposal: validate, shapeChoiceContext: context, shapeChoiceOpenCard: openCard,
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         if (seen) seen.push(opts.prompt);
         if (preText) push(opts.onEvent, { type: 'assistant', message: { id: 'msg_0', content: [{ type: 'text', text: preText }] }, parent_tool_use_id: null });
         calls.forEach(([name, input, out], i) => { toolUse(opts.onEvent, 'msg_1', `toolu_${i}`, `mcp__worca__${name}`, input); toolResult(opts.onEvent, `toolu_${i}`, JSON.stringify(out)); });
         if (replyText) push(opts.onEvent, { type: 'assistant', message: { id: 'msg_2', content: [{ type: 'text', text: replyText }] }, parent_tool_use_id: null });
         push(opts.onEvent, RESULT);
         return { text: '', exitCode: 0 };
-      } },
+      }) },
   });
   await turn.run();
   lastText = getMessage(asst.id).text;

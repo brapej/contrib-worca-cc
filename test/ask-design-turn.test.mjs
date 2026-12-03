@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { createAskTurn } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage, listMessages, updateCardBlock } from '../src/core/ask/store.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -49,13 +50,13 @@ function makeTurn({ thread, user, asst }, over = {}, deps = {}) {
 const call = (on, id, name, input) => push(on, { type: 'assistant', parent_tool_use_id: null, session_id: 's', message: { id: `msg_${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } });
 const res = (on, id, text, { isError = false, parent = null } = {}) => push(on, { type: 'user', parent_tool_use_id: parent, session_id: 's', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, ...(isError ? { is_error: true } : {}) }] } });
 const START = JSON.stringify({ ok: true, requested: { kind: 'design-start', brief: 'x' }, note: 'n' });
-const run = (s, script, deps = {}, over = {}) => makeTurn(s, { design: true, ...over }, { runClaudeImpl: async (o) => { script(o); push(o.onEvent, RESULT()); return { text: '', exitCode: 0 }; }, ...deps });
+const run = (s, script, deps = {}, over = {}) => makeTurn(s, { design: true, ...over }, { runStepImpl: asLegacyRunner(async (o) => { script(o); push(o.onEvent, RESULT()); return { text: '', exitCode: 0 }; }), ...deps });
 
 test('a design turn spawns as a plain chat\'s turn: Task, the sign-in probe, the title and the suggestion as any chat', async () => {
   const once = async (design) => {
     let spawns = 0; let opts = null; let titled = 0; let suggested = 0; let authed = 0;
     const { turn } = makeTurn(seed(), { design, suggest: true, firstTurn: true }, {
-      runClaudeImpl: async (o) => { spawns += 1; opts = o; push(o.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+      runStepImpl: asLegacyRunner(async (o) => { spawns += 1; opts = o; push(o.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       generateTitle: async () => { titled += 1; return ''; },
       generateSuggestion: async () => { suggested += 1; return ''; },
       suggestionModel: () => 'claude-haiku-4-5', suggestionsEnabled: () => true,
@@ -187,11 +188,11 @@ test('M4: a limit or CLI-error exit while the parent still answers: posted sees 
     const block = { id, state: 'running', card: { type: 'design-round', buildId: 'b_1' } };
     const { turn } = makeTurn(s, { design: true }, {
       askLimits: () => ({ maxTurns: 7, maxBudgetUsd: 2 }),
-      runClaudeImpl: async (o) => {
+      runStepImpl: asLegacyRunner(async (o) => {
         call(o.onEvent, 'tu1', 'mcp__worca__start_design_build', {}); res(o.onEvent, 'tu1', START);
         if (exit === 'max_turns') push(o.onEvent, RESULT({ subtype: 'error_max_turns', is_error: true, errors: ['Reached maximum number of turns (7)'] }));
         throw new Error('claude exited with code 1: no stderr');
-      },
+      }),
       designAction: async () => {
         await wait(20);
         return { ok: true, block, posted: (added) => {

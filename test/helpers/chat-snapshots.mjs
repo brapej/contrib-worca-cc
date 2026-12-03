@@ -1,5 +1,5 @@
 // test/helpers/chat-snapshots.mjs — what each harness CLI receives for a locked-down chat turn (Ask Worca on a
-// harness other than Claude Code): buildAskSpawnOptions -> runClaude -> the adapter, against each harness's fake CLI.
+// harness other than Claude Code): chatRequest -> runStep -> the adapter, against each harness's fake CLI.
 // A fresh turn and a resumed turn on each chat harness. Claude Code's chat turn is pinned by
 // test/claude-argv-snapshot.test.mjs (ask-turn).
 //
@@ -11,8 +11,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { useTempHome } from './temp-home.mjs';
-import { buildAskSpawnOptions } from '../../src/core/ask/spawn.mjs';
-import { runClaude } from '../../src/core/claude-runner.mjs';
+import { chatRequest } from '../../src/core/ask/chat-request.mjs';
+import { withRequest } from '../../src/core/harness/request.mjs';
+import { runStep } from '../../src/core/harness/run-step.mjs';
 import { tapRunner } from './spawn-snapshot.mjs';
 import { HARNESS_FAKES, snapshotEnv, caseDir, caseScrubber, assertCase } from './harness-fakes.mjs';
 
@@ -46,14 +47,14 @@ export function defineChatSnapshots(harnesses, { after, afterEach }) {
         const scratchDir = tmp('worca-hsnap-ask-');
         const mcpConfigPath = join(scratchDir, 'mcp-msg1.json');
         writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { worca: { command: process.execPath, args: ['/abs/mcp-stdio.mjs'], env: { WORCA_ASK_THREAD: 'ask_0123abcd' } } } }));
-        const opts = buildAskSpawnOptions({
+        const request = chatRequest({
           engine: harness,
           thread: { id: 'ask_0123abcd', ...(resumed ? { sessionId: h.resume } : {}) },
           turn: { prompt: 'How many runs failed today?', systemPrompt: 'ASK SYSTEM', model: h.model, effort: 'medium' },
           limits: { maxTurns: 12, maxBudgetUsd: 0.5 },
           mcpConfigPath, scratchDir, env: {},
         });
-        const tap = await tapRunner(() => runClaude({ ...opts, bin: fake.bin }));
+        const tap = await tapRunner(() => runStep(withRequest(request, { bin: fake.bin })));
         const rec = h.read(fake);
         assert.ok(rec, `${harness} ${name}: the fake CLI was spawned (${tap.error?.message || 'no error'})`);
         const scrub = caseScrubber([[scratchDir, '<ASK_SCRATCH>'], [dir, '<FAKE_DIR>']]);

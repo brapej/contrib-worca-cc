@@ -6,6 +6,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { createAskTurn, CODEX_SHELL_TRIPPED_MESSAGE, codexToolTrippedMessage } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage, addThreadTotals } from '../src/core/ask/store.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 // settings.json lives under $HOME/.worca-cc: HOME is a scratch dir too.
@@ -31,7 +32,7 @@ function makeTurn(s, limits, runClaudeImpl, over = {}) {
     model: 'gpt-5.5', effort: 'low', engine: 'codex', ...over,
     deps: { onFrame: (f) => frames.push(f), generateTitle: async () => '', codexPreflight: async () => ({}), memoryMount: async () => null,
       codexLockdown: () => ['--disable', 'shell_tool'], codexAskSupport: async () => ({}),
-      askLimits: () => limits, runClaudeImpl },
+      askLimits: () => limits, runStepImpl: asLegacyRunner(runClaudeImpl) },
   });
   return { turn, frames };
 }

@@ -4,6 +4,7 @@
 //   runLegacy(o)         runs old options as a step request, as runClaude did
 //   asLegacyRunner(fake) wraps a fake runner that reads old options into one that takes a step request (a test seam
 //                        such as _testing.runStep hands its runner a request)
+//   legacyOptionsOf(r)   a step request as old options, for a test that records what its runner was handed
 import { runStep, _spawnTap } from '../../src/core/harness/run-step.mjs';
 import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/legacy.mjs';
 
@@ -15,6 +16,16 @@ import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/leg
 export function runLegacy(o = {}) {
   if (_spawnTap.fn) _spawnTap.fn('caller', o);
   return runStep(requestFromLegacy(o));
+}
+
+/**
+ * A step request as the runner's old options (keys whose value is undefined are left out): what a test that records the
+ * calls it sees reads.
+ * @param {object} request
+ * @returns {object}
+ */
+export function legacyOptionsOf(request) {
+  return legacyFromRequest(request);
 }
 
 /**

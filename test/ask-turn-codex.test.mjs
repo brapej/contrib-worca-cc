@@ -6,6 +6,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { createAskTurn, CODEX_NOT_READY_CODE, CODEX_SETUP_DOCS_URL } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage, getThread } from '../src/core/ask/store.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 // settings.json lives under $HOME/.worca-cc (the Ask slot, the Ask caps): HOME is a scratch dir too.
@@ -43,7 +44,7 @@ function makeTurn(s, over = {}, deps = {}) {
       codexLockdown: TEST_LOCKDOWN,
       memoryMount: async () => null,
       ...deps,
-      runClaudeImpl: deps.runClaudeImpl ? (o) => { calls.push(o); return deps.runClaudeImpl(o); } : undefined,
+      runStepImpl: deps.runStepImpl ? (r) => { calls.push(legacyOptionsOf(r)); return deps.runStepImpl(r); } : undefined,
     },
   });
   return { turn, frames, calls };
@@ -58,7 +59,7 @@ const reply = (o, { id = 'item_1', text = 'Answer', cost = 0.01 } = {}) => {
 
 test('a Codex turn spawns codex read-only with the worca MCP server; the whole message reaches the panel and the row', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls[0].engine, 'codex');
   assert.equal(calls[0].sandbox, 'read-only');
@@ -71,7 +72,7 @@ test('a Codex turn spawns codex read-only with the worca MCP server; the whole m
 
 test('codexPreflight refusal: ask-error code codex-not-ready, a notice with the setup link, no spawn', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { codexPreflight: async () => ({ refusal: 'codex is not signed in; run `codex login`' }), runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { codexPreflight: async () => ({ refusal: 'codex is not signed in — run `codex login`' }), runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 0);
   const err = frames.find((f) => f.type === 'ask-error');
@@ -88,7 +89,7 @@ test('a relayed Codex turn skips the preflight: it would check the server user\'
   let asked = 0; let supported = 0;
   const { turn, calls } = makeTurn(s, {}, { codexPreflight: async () => { asked += 1; return { refusal: 'server user is not signed in' }; },
     codexAskSupport: async () => { supported += 1; return {}; },
-    agentRelay: () => ({ token: 't', dispose() {} }), runClaudeImpl: async (o) => reply(o) });
+    agentRelay: () => ({ token: 't', dispose() {} }), runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(asked, 0);
   assert.equal(supported, 1, 'the lockdown flags are the binary\'s: checked for a relayed turn too');
@@ -99,7 +100,7 @@ test('a codex without every lockdown flag refuses with "update codex", a setup n
   const s = seed();
   const { turn, frames, calls } = makeTurn(s, {}, {
     codexAskSupport: async () => ({ refusal: 'this codex cannot switch off view_image for a chat — update codex to 0.162 or newer' }),
-    runClaudeImpl: async (o) => reply(o) });
+    runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 0);
   const err = frames.find((f) => f.type === 'ask-error');
@@ -110,14 +111,14 @@ test('a codex without every lockdown flag refuses with "update codex", a setup n
 
 test('a preflight warning proceeds', async () => {
   const s = seed();
-  const { turn, calls } = makeTurn(s, {}, { codexPreflight: async () => ({ warning: 'could not tell' }), runClaudeImpl: async (o) => reply(o) });
+  const { turn, calls } = makeTurn(s, {}, { codexPreflight: async () => ({ warning: 'could not tell' }), runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 1);
 });
 
 test('no lockdown on this codex: the turn refuses before any spawn', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { codexLockdown: () => null, runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { codexLockdown: () => null, runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 0);
   assert.match(frames.find((f) => f.type === 'ask-error').message, /Chat on Codex is unavailable/);
@@ -125,7 +126,7 @@ test('no lockdown on this codex: the turn refuses before any spawn', async () =>
 
 test('the shipped lockdown lets a Codex turn start', async () => {
   const s = seed();
-  const { turn, calls } = makeTurn(s, {}, { codexLockdown: undefined, runClaudeImpl: async (o) => reply(o) });
+  const { turn, calls } = makeTurn(s, {}, { codexLockdown: undefined, runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 1);
 });
@@ -134,11 +135,11 @@ test('a codex resume that finds no thread retries fresh on Codex', async () => {
   const s = seed();
   let n = 0;
   const { turn, calls } = makeTurn(s, { resumeSessionId: 'codex:gone' }, {
-    runClaudeImpl: async (o) => {
+    runStepImpl: asLegacyRunner(async (o) => {
       n += 1;
       if (n === 1) { o.onEvent({ type: 'session', sessionId: 'codex:gone', model: 'gpt-5.5', init: true }); throw new Error('codex: no rollout found for thread id gone'); }
       return reply(o);
-    },
+    }),
   });
   await turn.run();
   assert.equal(calls.length, 2);
@@ -150,7 +151,7 @@ test('a codex resume that finds no thread retries fresh on Codex', async () => {
 
 test('a mid-turn codex error is shown with its own text and class, never retried', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { runClaudeImpl: async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:th-1', init: true }); throw Object.assign(new Error('codex: You hit your usage limit. Try again at 15:47.'), { errorClass: 'usage_limit' }); } });
+  const { turn, frames, calls } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(async (o) => { o.onEvent({ type: 'session', sessionId: 'codex:th-1', init: true }); throw Object.assign(new Error('codex: You hit your usage limit. Try again at 15:47.'), { errorClass: 'usage_limit' }); }) });
   await turn.run();
   assert.equal(calls.length, 1);
   const err = frames.find((f) => f.type === 'ask-error');
@@ -160,7 +161,7 @@ test('a mid-turn codex error is shown with its own text and class, never retried
 
 test('images ride both attempts; the memory folder is named in the Codex system prompt, never mounted', async () => {
   const s = seed();
-  const { turn, calls } = makeTurn(s, { images: ['/att/a.png'] }, { memoryMount: async () => '/h/ask/memory/global', runClaudeImpl: async (o) => reply(o) });
+  const { turn, calls } = makeTurn(s, { images: ['/att/a.png'] }, { memoryMount: async () => '/h/ask/memory/global', runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.deepEqual(calls[0].images, ['/att/a.png']);
   assert.equal('addDirs' in calls[0], false);
@@ -172,7 +173,7 @@ test('the chat title runs on Codex with the Ask slot model, read-only', async ()
   const titles = [];
   const { turn } = makeTurn(s, { firstTurn: true }, {
     generateTitle: async (_t, o) => { titles.push(o); return 'T'; }, askSlot: (e) => (e === 'codex' ? { model: 'gpt-5.6-luna' } : undefined),
-    runClaudeImpl: async (o) => reply(o),
+    runStepImpl: asLegacyRunner(async (o) => reply(o)),
   });
   await turn.run();
   await turn.titlePromise;
@@ -189,7 +190,7 @@ test('a finished Codex reply writes its next-prompt suggestion on Codex, with th
     suggestionModel: (e) => { engines.push(e); return e === 'codex' ? 'gpt-5.6-luna' : null; },
     suggestionsEnabled: () => true,
     budgetStatus: () => ({ blocked: false }),
-    runClaudeImpl: async (o) => reply(o),
+    runStepImpl: asLegacyRunner(async (o) => reply(o)),
   });
   await turn.run();
   await turn.suggestionPromise;
@@ -203,7 +204,7 @@ test('a refused first Codex turn starts no codex for its title: the prompt words
   const s = seed();
   const titles = [];
   const { turn, calls } = makeTurn(s, { firstTurn: true, deterministicTitle: 'hello' }, {
-    codexLockdown: () => null, generateTitle: async (_t, o) => { titles.push(o); return 'T'; }, runClaudeImpl: async (o) => reply(o),
+    codexLockdown: () => null, generateTitle: async (_t, o) => { titles.push(o); return 'T'; }, runStepImpl: asLegacyRunner(async (o) => reply(o)),
   });
   await turn.run();
   await turn.titlePromise;
@@ -214,7 +215,7 @@ test('a refused first Codex turn starts no codex for its title: the prompt words
 
 test('the MCP servers note shows once when asked', async () => {
   const s = seed();
-  const { turn } = makeTurn(s, { mcpCodexNote: true }, { runClaudeImpl: async (o) => reply(o) });
+  const { turn } = makeTurn(s, { mcpCodexNote: true }, { runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   const notes = getMessage(s.asst.id).blocks.filter((b) => b.mcpCodex);
   assert.deepEqual(notes.map((b) => b.text), ['Your MCP servers are available in Claude chats']);

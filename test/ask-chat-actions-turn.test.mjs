@@ -8,6 +8,7 @@ import { createAskTurn } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage } from '../src/core/ask/store.mjs';
 import { receiptCard } from '../src/core/ask/receipt.mjs';
 import { checkRows } from './helpers/rows.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -74,13 +75,13 @@ async function runWith(deps, calls, over = {}) {
     deps: {
       onFrame: () => {}, onOutOfTurn: () => {}, generateTitle: async () => '', failedBecauseSignedOut: async () => false,
       ...deps,
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         if (typeof calls === 'function') calls(opts.onEvent);
         else calls.forEach((c, i) => callTool(opts.onEvent, i + 1, ...c));
         for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
         push(opts.onEvent, RESULT());
         return { text: '', exitCode: 0 };
-      },
+      }),
     },
   });
   await turn.run();

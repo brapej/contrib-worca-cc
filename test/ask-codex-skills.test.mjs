@@ -15,6 +15,7 @@ import { buildMcpConfig } from '../src/core/ask/spawn.mjs';
 import { codexSkillNames, renderCodexSkillsSection } from '../src/core/ask/prompt.mjs';
 import { askMcpPreview, askMcpJoinNotice } from '../src/core/ask/mcp.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const home = useTempHome(after);
 // settings.json lives under $HOME/.worca-cc (the Ask slot, the Ask caps): HOME is a scratch dir too.
@@ -145,11 +146,11 @@ test('a Codex turn: mounted per message, its folder is read_file\'s extra root, 
   const base = join(worcaHome(), 'ask', s.thread.id, 'skills', s.asst.id);
   const seen = [];
   const turn = codexTurn(s, { skills: SKILLS() }, {
-    runClaudeImpl: async (o) => {
+    runStepImpl: asLegacyRunner(async (o) => {
       const cfg = JSON.parse(readFileSync(o.mcpConfigPath, 'utf8'));
       seen.push({ o, env: cfg.mcpServers.worca.env, skill: readFileSync(join(base, 'ops', 'skills', 'deploy', 'SKILL.md'), 'utf8') });
       return reply(o);
-    },
+    }),
   });
   const out = await turn.run();
   assert.equal(out.status, 'done');
@@ -164,7 +165,7 @@ test('a Codex turn: mounted per message, its folder is read_file\'s extra root, 
   // The lockdown and the rest of the spawn: what a Codex turn without skills gets, nothing added.
   const s2 = seed();
   const plain = [];
-  await codexTurn(s2, {}, { runClaudeImpl: async (o) => { plain.push(o); return reply(o); } }).run();
+  await codexTurn(s2, {}, { runStepImpl: asLegacyRunner(async (o) => { plain.push(o); return reply(o); }) }).run();
   assert.deepEqual(comparable(seen[0].o), comparable(plain[0]));
   assert.equal(seen[0].o.askLockdown, true);
   assert.equal(seen[0].o.sandbox, 'read-only');
@@ -177,7 +178,7 @@ test('the next message\'s mount replaces this one: a folder an earlier turn left
   mkdirSync(join(parent, 'askm_0000dead', 'billing'), { recursive: true });
   const seen = [];
   await codexTurn(s, { skills: SKILLS() }, {
-    runClaudeImpl: async (o) => { seen.push(JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env); return reply(o); },
+    runStepImpl: asLegacyRunner(async (o) => { seen.push(JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env); return reply(o); }),
   }).run();
   assert.equal(seen[0].WORCA_ASK_SKILL_ROOT, join(parent, s.asst.id));
   assert.equal(existsSync(join(parent, 'askm_0000dead')), false);
@@ -196,7 +197,7 @@ test('a Codex turn ignores Claude Code\'s --plugin-dir block, and names a skill 
       return { base: b, pluginDirs: [join(b, 'billing')], plugins: [{ setId: 'billing', pluginName: 'billing', dir: join(b, 'billing'), skills: ['deploy', 'graphify'] }],
         failed: [{ setId: 'billing', pluginName: 'billing', name: 'deploy', error: 'over the skill size limits' }] };
     },
-    runClaudeImpl: async (o) => { seen.push(JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env); return reply(o); },
+    runStepImpl: asLegacyRunner(async (o) => { seen.push(JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env); return reply(o); }),
   });
   await turn.run();
   assert.equal(seen[0].WORCA_ASK_SKILL_ROOT, base);
@@ -210,7 +211,7 @@ test('a Codex turn whose mount fails runs without the root and says so', async (
   const seen = [];
   const turn = codexTurn(s, { skills: SKILLS() }, {
     materializeSkillMount: async () => { throw new Error('disk full'); },
-    runClaudeImpl: async (o) => { seen.push({ env: JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env, sys: o.systemPrompt }); return reply(o); },
+    runStepImpl: asLegacyRunner(async (o) => { seen.push({ env: JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServers.worca.env, sys: o.systemPrompt }); return reply(o); }),
   });
   await turn.run();
   assert.equal('WORCA_ASK_SKILL_ROOT' in seen[0].env, false);

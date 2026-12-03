@@ -14,6 +14,7 @@ import { createThread, appendMessage, getMessage, getThread } from '../src/core/
 import { ASK_ENGINES, CODEX_EFFORTS } from '../src/core/model-env.mjs';
 import { ASK_CHAT_ENGINES, attachRefusal, pickerGroups, chatEngineOf } from '../ui/public/ask-engine.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 // settings.json lives under $HOME/.worca-cc (the Ask slot, the Ask caps): HOME is a scratch dir too.
@@ -146,7 +147,7 @@ function makeTurn(s, over = {}, deps = {}) {
       memoryMount: async () => null,
       askLimits: () => ({ maxTurns: 40, maxBudgetUsd: null }),
       ...deps,
-      runClaudeImpl: deps.runClaudeImpl ? (o) => { calls.push(o); return deps.runClaudeImpl(o); } : undefined,
+      runStepImpl: deps.runStepImpl ? (r) => { calls.push(legacyOptionsOf(r)); return deps.runStepImpl(r); } : undefined,
     },
   });
   return { turn, frames, calls };
@@ -163,7 +164,7 @@ const reply = (o, { text = 'Answer', calls = null } = {}) => {
 
 test('a Copilot turn spawns copilot locked down with the worca MCP server; the reply and session land', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls[0].engine, 'copilot');
   assert.equal(calls[0].askLockdown, true);
@@ -177,7 +178,7 @@ test('a Copilot turn spawns copilot locked down with the worca MCP server; the r
 
 test('a per-turn cost cap refuses a Copilot model worca has no price for (set one on the Models page); nothing spawns', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { askLimits: () => ({ maxTurns: 40, maxBudgetUsd: 1 }), runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { askLimits: () => ({ maxTurns: 40, maxBudgetUsd: 1 }), runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 0);
   assert.match(frames.find((f) => f.type === 'ask-error').message, /worca has no price for copilot\/gpt-5\.4, so it cannot keep this turn under it\. Set the model's price on the Models page/);
@@ -185,7 +186,7 @@ test('a per-turn cost cap refuses a Copilot model worca has no price for (set on
 
 test('a copilot without the lockdown flags: copilot-not-ready, a notice with the setup link, no spawn', async () => {
   const s = seed();
-  const { turn, frames, calls } = makeTurn(s, {}, { copilotAskSupport: async () => ({ refusal: 'this copilot has no --available-tools' }), runClaudeImpl: async (o) => reply(o) });
+  const { turn, frames, calls } = makeTurn(s, {}, { copilotAskSupport: async () => ({ refusal: 'this copilot has no --available-tools' }), runStepImpl: asLegacyRunner(async (o) => reply(o)) });
   await turn.run();
   assert.equal(calls.length, 0);
   const err = frames.find((f) => f.type === 'ask-error');
@@ -198,11 +199,11 @@ test('a copilot without the lockdown flags: copilot-not-ready, a notice with the
 test('the watchdog: a shell call or a tool that is not worca\'s ends a Copilot turn as an error', async () => {
   for (const [name, re] of [['Bash', /^GitHub Copilot tried to run a shell command/], ['WebFetch', /^GitHub Copilot used WebFetch, which a chat must not have/]]) {
     const s = seed();
-    const { turn, frames } = makeTurn(s, {}, { runClaudeImpl: async (o) => {
+    const { turn, frames } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(async (o) => {
       reply(o, { calls: [{ id: 't1', name, input: {} }] });
       if (o.signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
       return { text: '', exitCode: 0 };
-    } });
+    }) });
     await turn.run();
     assert.match(frames.find((f) => f.type === 'ask-error').message, re);
   }

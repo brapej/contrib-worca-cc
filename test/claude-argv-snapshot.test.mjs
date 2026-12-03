@@ -32,7 +32,9 @@ import {
   buildAgentPrompt, allocateOutputs, allocateVerdict, expandsOutputPort,
   runAgentExecution, runClarifierExecution,
 } from '../src/core/graph/executor.mjs';
-import { buildAskSpawnOptions } from '../src/core/ask/spawn.mjs';
+import { chatRequest } from '../src/core/ask/chat-request.mjs';
+import { withRequest } from '../src/core/harness/request.mjs';
+import { runStep } from '../src/core/harness/run-step.mjs';
 import { STREAM_TIMEOUT_ENV_KEYS } from '../src/core/model-env.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { generateTitle } from '../src/core/title.mjs';
@@ -332,7 +334,7 @@ test('implementer on a translated (bridged) model', POSIX, async () => {
 test('Chat turn spawn', POSIX, async () => {
   cleanEnv();
   const scratchDir = tmp('worca-argv-ask-');
-  const opts = buildAskSpawnOptions({
+  const request = chatRequest({
     thread: { id: 'ask_0123abcd', sessionId: 'sess-ask-1' },
     turn: { prompt: 'How many runs failed today?', systemPrompt: 'ASK SYSTEM', model: 'sonnet', effort: 'medium' },
     limits: { maxTurns: 12, maxBudgetUsd: 0.5 },
@@ -340,8 +342,8 @@ test('Chat turn spawn', POSIX, async () => {
     scratchDir,
     memoryDir: join(scratchDir, 'mem'),
   });
-  await runClaude({ ...opts, bin: SHIM });
-  const snap = snapshotOf(readRecord(), { prompt: opts.prompt, systemPrompt: opts.systemPrompt });
+  await runStep(withRequest(request, { bin: SHIM }));
+  const snap = snapshotOf(readRecord(), { prompt: request.task.prompt, systemPrompt: request.task.instructions });
   assertSnapshot('ask-turn', JSON.parse(JSON.stringify(snap).split(scratchDir).join('<ASK_SCRATCH>')));
 });
 

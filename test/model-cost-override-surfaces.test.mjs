@@ -30,6 +30,7 @@ import { seedPipeline } from './helpers/db-seed.mjs';
 import { getDb, _resetForTests } from '../src/core/db.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const dirs = [];
 const prevEnv = {
@@ -209,7 +210,7 @@ function askTurn(model, runClaudeImpl) {
     model, effort: 'high',
     resumeSessionId: null, firstTurn: false, firstText: 'hello there', deterministicTitle: null,
     mock: null, attachmentNames: {},
-    deps: { onFrame: (f) => frames.push(f), generateTitle: async () => '', runClaudeImpl },
+    deps: { onFrame: (f) => frames.push(f), generateTitle: async () => '', runStepImpl: asLegacyRunner(runClaudeImpl) },
   });
   return { turn, frames, thread, asst };
 }
