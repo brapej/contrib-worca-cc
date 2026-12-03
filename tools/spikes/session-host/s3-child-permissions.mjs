@@ -4,7 +4,7 @@
 // Owner-run: WORCA_ALLOW_LIVE_CLAUDE=1 node tools/spikes/session-host/s3-child-permissions.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildClaudeArgs } from '../../../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../../../src/core/engines/claude.mjs';
 import { CLIS, childCall, cliText, isMain, spikeContext, summarize, toolResult, verdict } from './lib.mjs';
 
 const DENY = 'Bash(echo s3-denied*)';
