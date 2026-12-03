@@ -4,6 +4,7 @@
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const { getDb } = await import('../src/core/db.mjs');
@@ -32,7 +33,7 @@ const REPLY = { proposals: { limits: 'Open marmotfill reviews only', done: 'It a
 
 let seq = 0;
 const key = () => `fill-key-${++seq}`;
-const replying = (calls, reply = REPLY) => async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; };
+const replying = (calls, reply = REPLY) => asLegacyRunner(async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; });
 /** fillStory on a fresh key with the fixture and a model pick; `input` and `opts` override either. */
 async function fill(input = {}, opts = {}) {
   const { fillStory } = await mod();
@@ -48,11 +49,11 @@ function holding(reply) {
     into = () => { clearTimeout(t); resolve(); };
   });
   entered.catch(() => {});
-  const run = (o) => new Promise((resolve) => {
+  const run = asLegacyRunner((o) => new Promise((resolve) => {
     calls.push(o);
     gates.push(() => resolve({ text: JSON.stringify(reply) }));
     into();
-  });
+  }));
   return { calls, run, entered, release: () => { for (const open of gates.splice(0)) open(); } };
 }
 /** AbortSignal.timeout's timer does not hold the event loop open: one ref'd timer while a test's runner hangs. */
@@ -127,7 +128,7 @@ test('the fill mock answers the mock proposals of the asked ids, in the prompt\'
   const { storyFillPrompt, storyFillMock, normalizeFillReply } = await mod();
   const { MOCK_PROPOSALS } = await readMod();
   for (const register of ['plain', 'technical']) {
-    const out = await storyFillMock({ prompt: storyFillPrompt({ text: TEXT, kept: KEPT, register, ids: IDS }).prompt });
+    const out = await storyFillMock({ task: { prompt: storyFillPrompt({ text: TEXT, kept: KEPT, register, ids: IDS }).prompt } });
     const reply = JSON.parse(out.text);
     assert.deepEqual(Object.keys(reply.proposals).sort(), [...IDS].sort(), `${register}: the asked ids only`);
     assert.deepEqual(normalizeFillReply(reply, { ids: IDS }), Object.fromEntries(IDS.map((id) => [id, MOCK_PROPOSALS[register][id]])), register);
@@ -219,10 +220,10 @@ test('R-arch-9: the read and the fill share one exported gate, which answers the
 test('a priced fill writes one utility cost row of kind guide', async () => {
   const rows = () => getDb().prepare("SELECT amount_usd, model FROM utility_cost_ledger WHERE kind = 'guide'").all();
   const before = rows().length;
-  await fill({}, { run: async (o) => {
+  await fill({}, { run: asLegacyRunner(async (o) => {
     o.onEvent({ type: 'result', costUsd: 0.001, usage: { input_tokens: 10, output_tokens: 5 } });
     return { text: JSON.stringify(REPLY) };
-  } });
+  }) });
   const now = rows();
   assert.equal(now.length, before + 1);
   assert.equal(now.at(-1).model, MODEL);

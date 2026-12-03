@@ -7986,7 +7986,7 @@ export class RunHarness extends EventEmitter {
         memory: await readMemoryText(projectKey(this.projectDir)), criteria: config.criteria,
         context: q.kind === 'questions' ? `Asked by ${q.agent || 'an agent'} mid-step.` : '', model: pair.model, effort: pair.effort,
         ...this._helperSpawn(), mock: !!this.claude.mock, envScrub: this.guardrails?.envScrub, signal: this._nightSignal(),
-        run: this.opts.nightRunClaude,          // test seam; undefined → runClaude
+        run: this.opts.nightRunStep,            // test seam; undefined → runStep
         bridgeTag: id,                          // a bridged decider model: its upstream cost comes back under this tag
       });
     } catch (err) {
@@ -10034,7 +10034,7 @@ export class RunHarness extends EventEmitter {
       ...this._helperSpawn(),
       pick,
       ...(this._helperEngine() !== 'claude' && pick.model ? { model: pick.model, ...(pick.effort ? { effort: pick.effort } : {}) } : {}),
-      run: this.opts.titleRunClaude,            // test seam (like nightRunClaude); undefined → runClaude
+      run: this.opts.titleRunStep,              // test seam (like nightRunStep); undefined → runStep
       bridgeTag: `run-title:${this.pipeline?.id || 'run'}`,   // a bridged title model: its upstream cost comes back under this tag
       onCost: (c) => this._bookTitleCost(c),
       // A failed title used to vanish into a kept provisional title. Say so in

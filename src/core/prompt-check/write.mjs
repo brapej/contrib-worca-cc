@@ -87,8 +87,8 @@ function mockInput(prompt) {
   return { gaps, register };
 }
 
-const mockRun = async (o) => {
-  const { gaps, register } = mockInput(o?.prompt);
+const mockRun = async (request) => {
+  const { gaps, register } = mockInput(request?.task?.prompt);
   return { text: JSON.stringify(mockWrite(gaps, register)) };
 };
 

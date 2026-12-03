@@ -4,6 +4,7 @@ import {
   sanitizeSuggestion, suggestionModel, suggestionPrompt, generateSuggestion,
   claimSuggestion, releaseSuggestion, cancelSuggestion, CODEX_SUGGESTION_MODEL,
 } from '../src/core/ask/suggest.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 // Never the developer's real binary: every call below goes through the `run` seam.
 const offline = { bin: '/nonexistent/claude-must-not-spawn', mock: false };
@@ -36,7 +37,7 @@ test('suggestionModel: a not-ready pick gives null', () => {
 
 test('generateSuggestion: hardened aux call, sanitized, never throws', async () => {
   const seen = [];
-  const run = async (o) => { seen.push(o); return { text: 'Open a PR.' }; };
+  const run = asLegacyRunner(async (o) => { seen.push(o); return { text: 'Open a PR.' }; });
   const s = await generateSuggestion({ userText: 'summarize the diff', replyText: 'The diff adds X.' },
     { ...offline, run, model: 'claude-haiku-4-5', cwd: '/tmp', tools: [], permissionMode: 'dontAsk' });
   assert.equal(s, 'Open a PR');

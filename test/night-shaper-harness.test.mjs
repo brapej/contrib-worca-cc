@@ -8,6 +8,7 @@ import { isPause } from '../src/core/run-harness.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { setNightMode, setNightModeToggle } from '../src/core/settings.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 let home; const prev = {};
@@ -215,7 +216,7 @@ test('at the answer limit, a Requirements hold Away cannot answer stays open and
 
 test('a rule approval spawns no decider and records no cost', async () => {
   const seen = [];
-  const { orch, clock } = await away({ nightRunClaude: async (o) => { seen.push(o); return { text: '{}' }; } }, { night: { enabled: true, strategy: 'analysis', graceMinutes: 1, window: null } });
+  const { orch, clock } = await away({ nightRunStep: asLegacyRunner(async (o) => { seen.push(o); return { text: '{}' }; }) }, { night: { enabled: true, strategy: 'analysis', graceMinutes: 1, window: null } });
   const booked = [];
   orch._recordCost = (usd) => booked.push(usd);
   const p = askWith(orch, cleanPlan());

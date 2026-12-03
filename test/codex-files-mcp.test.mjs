@@ -11,6 +11,7 @@ import { createFileTools, parseRoots, writeFilesMcpConfig, CODEX_FILES_SERVER, C
 import { runNightAnalysis } from '../src/core/night/analysis.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const dirs = [];
@@ -81,11 +82,11 @@ test('runNightAnalysis on Codex: read-only, the file tools over the checkout and
   const cwd = repo();
   const plans = tmp();
   let seen = null; let cfg = null;
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     seen = o; cfg = JSON.parse(readFileSync(o.mcpConfigPath, 'utf8'));
     o.onEvent({ type: 'result', text: '', costUsd: 0.02, isError: false, usage: { input_tokens: 900, cache_read_input_tokens: 100, output_tokens: 5 } });
     return { text: '{"decisions":[]}' };
-  };
+  });
   const res = await runNightAnalysis({ questions: [{ id: 'q', question: '?', options: ['a', 'b'] }], cwd, task: 't', planPaths: [join(plans, 'p.md')],
     criteria: {}, model: 'gpt-5.5', engine: 'codex', run });
   assert.equal(seen.engine, 'codex');
@@ -102,7 +103,7 @@ test('runNightAnalysis on Codex: read-only, the file tools over the checkout and
 test('runNightAnalysis on Claude is unchanged: no engine, no MCP config, Claude\'s own tools', async () => {
   let seen = null;
   await runNightAnalysis({ questions: [{ id: 'q', question: '?', options: ['a'] }], cwd: tmp(), task: 't', criteria: {}, model: 'claude-sonnet-5',
-    run: async (o) => { seen = o; return { text: '{"decisions":[]}' }; } });
+    run: asLegacyRunner(async (o) => { seen = o; return { text: '{"decisions":[]}' }; }) });
   assert.equal('engine' in seen, false);
   assert.equal('mcpConfigPath' in seen, false);
   assert.deepEqual(seen.tools, ['Read', 'Grep', 'Glob']);

@@ -1,6 +1,7 @@
 // src/core/title.mjs
 import { runStep } from './harness/run-step.mjs';
-import { requestFromLegacy } from './harness/legacy.mjs';
+import { makeRequest } from './harness/request.mjs';
+import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, estimateCost, isPriceableUsage, catalogHasModel } from './config.mjs';
 import { titleModel as storedTitleModel } from './settings.mjs';
@@ -197,49 +198,54 @@ export async function auxTextCall({ systemPrompt, prompt, model, engine = null }
     // A provider 429 (a shared free pool) is retried with the recovery backoff;
     // nothing else is — a title is cosmetic, and an unspawnable CLI (stamped
     // network) would only make the run wait for it.
-    // A test's runner gets the older options; otherwise the call runs as a step request (harness/run-step.mjs).
-    const { text } = await withRecoveryRetry(() => (opts.run || ((o) => runStep(requestFromLegacy(o))))({
-      cwd: opts.cwd || process.cwd(),
-      systemPrompt,
-      prompt,
-      model,
-      // Aux calls keep their model choice but still route through the catalog's
-      // env (design §4.8) — a global entry matching this id carries its routing
-      // env everywhere the id is used.
-      modelEnv: engine ? undefined : resolveModelEnv(model, { tag: opts.bridgeTag || undefined }),   // tag: read a bridged model's upstream cost back
-      // A chat's helper call (its title, its next-prompt suggestion) runs locked down exactly as the chat does, with no MCP
-      // server at all (askLockdown, no --mcp-config): the engine's own tools are off, so it needs no read-only mode.
-      ...(engine ? { engine, sandbox: 'read-only', ...(opts.askLockdown ? { askLockdown: true, envScrub: true } : {}) } : {}),
+    const { text } = await withRecoveryRetry(() => (opts.run || runStep)(auxTextRequest({ systemPrompt, prompt, model, engine }, opts)),
+      { classes: ['rate_limit'], signal: opts.signal });
+    return typeof text === 'string' ? text : '';
+  } catch (err) {
+    // A bridged call cut before its `result` (a stop) was still billed by its upstream: book that figure.
+    const up = opts.bridgeTag ? bridgeCostFor(opts.bridgeTag) : null;
+    if (up && typeof opts.onCost === 'function') {
+      forgetBridgeTag(opts.bridgeTag);
+      try { opts.onCost({ costUsd: up.costUsd, usage: null, model: model || null }); } catch { /* a sink never fails the call */ }
+    }
+    throw err;
+  }
+}
+
+/**
+ * The step request of one helper text call (auxTextCall): no built-in tool and no MCP server on the default harness
+ * unless the caller names its own lists; another harness runs it locked down exactly as its chat does.
+ * @returns {Readonly<object>}
+ */
+export function auxTextRequest({ systemPrompt, prompt, model, engine = null }, opts = {}) {
+  // A pipeline title passes neither list: no built-in tools and no MCP servers on Claude, so a task prompt full of
+  // instructions cannot get the title model to carry them out (it ran in the run's worktree under acceptEdits:
+  // edits, sub-agents and cost while the implementer worked). Ask passes its own sandbox lists.
+  const tools = opts.tools ?? (engine ? undefined : []);
+  const strictMcpConfig = opts.strictMcpConfig ?? (engine ? undefined : true);
+  // A chat's helper call (its title, its next-prompt suggestion) runs locked down exactly as the chat does, with no MCP
+  // server at all (no MCP config): the engine's own tools are off, so it needs no read-only mode.
+  const locked = !!engine && !!opts.askLockdown;
+  return makeRequest({
+    harness: engine || undefined,
+    // Title generation runs DURING a pipeline run, so it must honor the same guardrails as the run itself.
+    bin: opts.bin,
+    task: { instructions: systemPrompt, prompt },
+    workspace: { cwd: opts.cwd || process.cwd() },
+    access: accessFromLegacy({ askLockdown: locked ? true : undefined, sandbox: engine ? 'read-only' : undefined, allowedTools: [], tools,
+      mcpConfigPath: opts.mcpConfigPath, strictMcpConfig, mcpServers: mcpServersOf(opts.mcpConfigPath) }),
+    model: {
+      id: model,
       effort: opts.effortOverride || (engine && typeof opts.effort === 'string' && opts.effort) || AUX_EFFORT,
-      permissionMode: opts.permissionMode || 'acceptEdits',
-      allowedTools: [],            // empty → no --allowedTools flag → claude defaults; pure text gen
-      signal: opts.signal,
-      spawnKind: 'aux',            // credential broker: a short-lived token (broker-client.mjs)
-      // Title generation runs DURING a pipeline run, so it must honor the same
-      // guardrails as the run itself. All three are undefined when absent, and
-      // runClaude treats undefined as "not passed" — existing callers are unchanged.
-      bin: opts.bin,
-      // A run configured with claude:{mock:true} (tests, `--mock`) must title
-      // through runMock too: runClaude decides mock-vs-real from THIS field or
-      // WORCA_MOCK, and the 29 test files that only pass the option spawned the
-      // developer's real binary 157x per `npm test` (2026-08-30).
-      mock: opts.mock,
-      envScrub: opts.envScrub,
-      envAllowlist: opts.envAllowlist,
-      // Ask Worca (ask-worca-design.md §6.8): sandbox hardening pass-through for the
-      // chat's background title call. All undefined for every existing caller, and
-      // runClaude emits nothing for undefined — pipeline title argv is unchanged.
-      // A pipeline title passes neither: no built-in tools and no MCP servers on Claude, so a task prompt full of
-      // instructions cannot get the title model to carry them out (it ran in the run's worktree under acceptEdits:
-      // edits, sub-agents and cost while the implementer worked). Ask passes its own sandbox lists.
-      tools: opts.tools ?? (engine ? undefined : []),
-      strictMcpConfig: opts.strictMcpConfig ?? (engine ? undefined : true),
-      settingSources: opts.settingSources,
-      disableSlashCommands: opts.disableSlashCommands,
-      mcpConfigPath: opts.mcpConfigPath,
-      // true ⇒ Claude Code keeps no session transcript of this call (Guide's check of a draft). Undefined for every other caller.
-      noSessionPersistence: opts.noSessionPersistence,
-      // Every priced result is real spend (a 429 retry spawns again): hand it to the caller to book.
+      // Aux calls keep their model choice but still route through the catalog's env (design §4.8) — a global entry
+      // matching this id carries its routing env everywhere the id is used. tag: read a bridged model's upstream cost back.
+      env: engine ? undefined : resolveModelEnv(model, { tag: opts.bridgeTag || undefined }),
+    },
+    // true ⇒ Claude Code keeps no session transcript of this call (Guide's check of a draft). Undefined for every other caller.
+    session: { persist: opts.noSessionPersistence === undefined ? undefined : !opts.noSessionPersistence },
+    isolation: { cleanEnv: opts.envScrub, envAllow: opts.envAllowlist },
+    // Every priced result is real spend (a 429 retry spawns again): hand it to the caller to book.
+    observe: {
       onEvent: normalizingOnEvent((e) => {
         // A locked-down chat's helper call on an engine that reports no cost: priced from its tokens with the chat's
         // rates (opts.rates, ask/chat-price.mjs), as the chat's own turns are.
@@ -251,17 +257,20 @@ export async function auxTextCall({ systemPrompt, prompt, model, engine = null }
         const c = up ? up.costUsd : resolveModelCost(model, Number(e.costUsd), usage);
         try { opts.onCost({ costUsd: Number.isFinite(c) ? c : Number(e.costUsd), usage, model: model || null }); } catch { /* a sink never fails the call */ }
       }),
-    }), { classes: ['rate_limit'], signal: opts.signal });
-    return typeof text === 'string' ? text : '';
-  } catch (err) {
-    // A bridged call cut before its `result` (a stop) was still billed by its upstream: book that figure.
-    const up = opts.bridgeTag ? bridgeCostFor(opts.bridgeTag) : null;
-    if (up && typeof opts.onCost === 'function') {
-      forgetBridgeTag(opts.bridgeTag);
-      try { opts.onCost({ costUsd: up.costUsd, usage: null, model: model || null }); } catch { /* a sink never fails the call */ }
-    }
-    throw err;
-  }
+    },
+    control: { signal: opts.signal },
+    billing: { kind: 'aux' },            // credential broker: a short-lived token (broker-client.mjs)
+    extras: {
+      claude: {
+        permissionMode: opts.permissionMode || 'acceptEdits',
+        toolLists: { allowed: [], ...(tools !== undefined ? { offered: tools } : {}) },
+        ...(opts.settingSources !== undefined ? { settingSources: opts.settingSources } : {}),
+        ...(opts.disableSlashCommands !== undefined ? { disableSlashCommands: opts.disableSlashCommands } : {}),
+      },
+    },
+    // A run configured with claude:{mock:true} (tests, `--mock`) must title through the mock too.
+    test: { mock: opts.mock },
+  });
 }
 
 /**

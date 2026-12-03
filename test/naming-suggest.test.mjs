@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { suggestNames, resolveNamingModel, groupNamePrompt, parseGroupName, suggestGroupName } from '../src/core/naming.mjs';
 import { SMART_NAMING_DEFAULTS } from '../src/core/settings.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const reply = (o) => async () => ({ text: typeof o === 'string' ? o : JSON.stringify(o) });
 const base = { prompt: 'Login redirects back after SSO on Safari', projectDir: '/tmp' };
@@ -22,7 +23,7 @@ test('a hostile slug cannot escape the branch', async () => {
 });
 test('the chosen model and effort reach the spawn', async () => {
   let seen;
-  await suggestNames(base, deps(async (o) => { seen = o; return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; }, { pickModel: () => ({ model: 'claude-haiku-5-5', effort: 'low' }) }));
+  await suggestNames(base, deps(asLegacyRunner(async (o) => { seen = o; return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; }), { pickModel: () => ({ model: 'claude-haiku-5-5', effort: 'low' }) }));
   assert.equal(seen.model, 'claude-haiku-5-5'); assert.equal(seen.effort, 'low');
 });
 test('garbage, a refusal, an empty task and a spawn failure all fall back without throwing', async () => {
@@ -33,7 +34,7 @@ test('garbage, a refusal, an empty task and a spawn failure all fall back withou
 });
 test('the cost sink receives the priced result', async () => {
   const costs = [];
-  const run = async (o) => { o.onEvent({ type: 'result', costUsd: 0.0001, usage: { input_tokens: 10, output_tokens: 5 } }); return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; };
+  const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'result', costUsd: 0.0001, usage: { input_tokens: 10, output_tokens: 5 } }); return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; });
   const r = await suggestNames(base, deps(run, { onCost: (c) => costs.push(c) }));
   assert.equal(r.source, 'model');
   assert.equal(costs.length, 1); assert.ok(costs[0].costUsd > 0);
@@ -41,7 +42,7 @@ test('the cost sink receives the priced result', async () => {
 const row = (id, extra = {}) => ({ id, label: id, efforts: ['low', 'medium', 'high'], engine: 'claude', connection: { kind: 'signin', engine: 'claude' }, harnesses: ['claude'], ...extra });
 test('the model comes from deps.pickModel (resolveNamingModel), never a leftover smartNaming.model', async () => {
   let seen;
-  const run = async (o) => { seen = o; return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; };
+  const run = asLegacyRunner(async (o) => { seen = o; return { text: '{"title":"Some title","type":"fix","slug":"a-b"}' }; });
   const settings = () => ({ ...SMART_NAMING_DEFAULTS, types: [...SMART_NAMING_DEFAULTS.types], model: { model: 'legacy-model', effort: 'max' } });
   const rows = [row('claude-opus-5-5'), row('claude-haiku-5-5', { efforts: ['minimal', 'low'] })];
   await suggestNames(base, deps(run, { settings, pickModel: () => resolveNamingModel({ model: 'claude-opus-5-5', effort: 'high' }, rows, () => null) }));
@@ -60,13 +61,13 @@ test('groupNamePrompt: titles and first messages only, 300 characters, at most 2
 
 test('suggestGroupName: one call on the picked model; a usable name, else a fallback', async () => {
   let seen = null;
-  const run = async (o) => { seen = o; return { text: '{"name":"Login and SSO"}' }; };
+  const run = asLegacyRunner(async (o) => { seen = o; return { text: '{"name":"Login and SSO"}' }; });
   const r = await suggestGroupName({ chats: [{ title: 'Fix the login', firstMessage: 'Safari loops' }] },
     { run, pickModel: () => ({ model: 'claude-haiku-5-5', effort: null }) });
   assert.deepEqual(r, { source: 'model', name: 'Login and SSO', model: 'claude-haiku-5-5' });
   assert.equal(seen.model, 'claude-haiku-5-5');
   assert.match(seen.prompt, /Fix the login/);
-  assert.equal((await suggestGroupName({ chats: [{ title: 'a' }] }, { run: async () => ({ text: 'no json' }) })).source, 'fallback');
+  assert.equal((await suggestGroupName({ chats: [{ title: 'a' }] }, { run: asLegacyRunner(async () => ({ text: 'no json' })) })).source, 'fallback');
   assert.equal((await suggestGroupName({ chats: [] }, { run })).source, 'fallback');
   assert.equal(parseGroupName('{"name":"Release prep."}'), 'Release prep');
 });

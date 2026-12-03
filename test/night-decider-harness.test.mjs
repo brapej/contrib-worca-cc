@@ -15,6 +15,7 @@ import { createPipeline } from '../src/core/artifacts.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { readNightDecisions } from '../src/core/night/store.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);                                  // sqlite under WORCA_HOME
 let home; const prev = {};
@@ -75,7 +76,7 @@ test('a configured Decided by model runs the review: its model, effort and env, 
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm1', nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm1', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const booked = [];
   orch._recordCost = (usd) => booked.push(usd);
   assert.deepEqual(await answerOne(orch, clock, 'c1'), { answers: [{ id: 'a', choice: 'y' }] });
@@ -94,7 +95,7 @@ test('unset → the run\'s model at medium, priced as the CLI says; no run model
   for (const [claude, want] of [[{ model: 'claude-sonnet-5-5' }, 'claude-sonnet-5-5'], [undefined, 'claude-opus-5-5']]) {
     const clock = fakeClock();
     const { run, seen } = recordingRun();
-    const orch = createOrchestrator({ projectDir: '/tmp/night-dm2', nightClock: clock, nightRunClaude: run, ...(claude ? { claude } : {}) });
+    const orch = createOrchestrator({ projectDir: '/tmp/night-dm2', nightClock: clock, nightRunStep: asLegacyRunner(run), ...(claude ? { claude } : {}) });
     const booked = [];
     orch._recordCost = (usd) => booked.push(usd);
     await answerOne(orch, clock, 'c2');
@@ -110,7 +111,7 @@ test('a stale Decided by model never fails the run: the run\'s model instead, an
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm3', nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm3', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const logged = [];
   orch._log = (source, level, text) => logged.push({ source, level, text });
   await answerOne(orch, clock, 'c3a');
@@ -129,7 +130,7 @@ test('an effort the decider model does not offer runs at medium, with one run-lo
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm4', nightClock: clock, nightRunClaude: run });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm4', nightClock: clock, nightRunStep: asLegacyRunner(run) });
   const logged = [];
   orch._log = (source, level, text) => logged.push({ source, level, text });
   await answerOne(orch, clock, 'c4a');
@@ -143,7 +144,7 @@ test('the agent\'s own answer (weights) never runs the review: no model on its r
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm5', nightClock: clock, nightRunClaude: run });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm5', nightClock: clock, nightRunStep: asLegacyRunner(run) });
   const p = orch._ask({ id: 'c5', kind: 'clarify', questions: [{ id: 'a', question: 'A?', options: ['x', 'y'], confidence: [90, 10], recommended: 'x' }] });
   await settle(clock, () => !orch.pendingQuestion);
   assert.deepEqual(await p, { answers: [{ id: 'a', choice: 'x' }] });
@@ -157,7 +158,7 @@ test('mock mode is unchanged: no spawn, the recommended-else-first answer, $0', 
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm6', nightClock: clock, nightRunClaude: run, claude: { mock: true } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm6', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { mock: true } });
   const booked = [];
   orch._recordCost = (usd) => booked.push(usd);
   assert.deepEqual(await answerOne(orch, clock, 'c6'), { answers: [{ id: 'a', choice: 'x' }] });
@@ -170,7 +171,7 @@ test('a Codex run: the decider runs on Codex — a Codex Decided by pick is used
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex', nightClock: clock, nightRunClaude: run, claude: { model: 'gpt-5.6-sol', engine: 'codex' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'gpt-5.6-sol', engine: 'codex' } });
   await answerOne(orch, clock, 'cx1');
   assert.equal(seen[0].model, 'gpt-5.5');
   assert.equal(seen[0].engine, 'codex');
@@ -185,7 +186,7 @@ test('a Codex run: a Claude Decided by pick reads as stale, and the run\'s Codex
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex2', nightClock: clock, nightRunClaude: run, claude: { model: 'gpt-5.6-sol', engine: 'codex' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex2', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'gpt-5.6-sol', engine: 'codex' } });
   await answerOne(orch, clock, 'cx2');
   assert.equal(seen[0].model, 'gpt-5.6-sol');
   assert.equal(seen[0].engine, 'codex');
@@ -196,7 +197,7 @@ test('a Codex run with no model: the decider runs on Worca\'s Deep default (#145
   await setNightModeToggle('on');
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex3', nightClock: clock, nightRunClaude: run, claude: { engine: 'codex' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-dm-codex3', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { engine: 'codex' } });
   const logged = [];
   orch._log = (source, level, text) => logged.push({ source, level, text });
   await answerOne(orch, clock, 'cx3');
@@ -231,7 +232,7 @@ test('a review books aux "away" on the asking step, names its cost on the record
   await setNightMode({ enabled: true, strategy: 'analysis', graceMinutes: 1 });
   await setNightModeToggle('on');
   const clock = fakeClock();
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux1'), nightClock: clock, nightRunClaude: recordingRun().run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux1'), nightClock: clock, nightRunStep: asLegacyRunner(recordingRun().run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c1', kind: 'clarify', questions: QA, executionId: 'n_plan:1', nodeId: 'n_plan' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -252,7 +253,7 @@ test('a resumed run (a new harness on the SAME pipeline) never overwrites the fi
     const pipeline = await createPipeline(dir, { prompt: 'resume twice' });
     for (const qid of ['c2a', 'c2b']) {                           // first run, then the resumed harness
       const clock = fakeClock();
-      const orch = createOrchestrator({ projectDir: dir, nightClock: clock, nightRunClaude: recordingRun().run, claude: { model: 'claude-sonnet-5-5' } });
+      const orch = createOrchestrator({ projectDir: dir, nightClock: clock, nightRunStep: asLegacyRunner(recordingRun().run), claude: { model: 'claude-sonnet-5-5' } });
       orch.pipeline = { id: pipeline.id, dir: pipeline.dir, promptText: 'resume twice' };
       orch._recordCost = () => {};
       await answerOne(orch, clock, qid);
@@ -271,7 +272,7 @@ test('the user answers while the review runs: a "stopped" row with its tokens, a
   await setNightModeToggle('on');
   const clock = fakeClock();
   const r = streamingRun();
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux3'), nightClock: clock, nightRunClaude: r.run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux3'), nightClock: clock, nightRunStep: asLegacyRunner(r.run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c3', kind: 'clarify', questions: QA, executionId: 'n_impl:1', nodeId: 'n_impl' });
   await clock.tick(60_000);                                      // grace is up: the review starts…
@@ -295,7 +296,7 @@ test('answered before the review spawned: nothing ran, so no row and no lower bo
   await setNightModeToggle('on');
   const clock = fakeClock();
   const r = streamingRun();
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux4'), nightClock: clock, nightRunClaude: r.run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux4'), nightClock: clock, nightRunStep: asLegacyRunner(r.run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c4', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await clock.tick(60_000);                                      // the decision started (deciding) but has not spawned yet
@@ -316,7 +317,7 @@ test('the user answered as the result landed: the failed review is still booked,
     o.onEvent({ type: 'result', costUsd: 0.05, raw: { type: 'result', usage: { input_tokens: 3, output_tokens: 2 } } });
     rej(Object.assign(new Error('aborted'), { name: 'AbortError' }));
   });
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux5'), nightClock: clock, nightRunClaude: r.run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux5'), nightClock: clock, nightRunStep: asLegacyRunner(r.run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c5', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await clock.tick(60_000);
@@ -338,7 +339,7 @@ test('a review that times out still answers (flagged); the answer says it was st
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'm1', usage: U1200 } } });
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux6'), nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux6'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked } = spyBooking(orch);
   const p = orch._ask({ id: 'c6', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -360,7 +361,7 @@ test('a reply with no priced result frame is a stopped review with a lower bound
     o.onEvent({ type: 'result', raw: { type: 'result', usage: U1200 } });       // a result that carried no cost
     return { text: '{"decisions":[{"id":"a","choice":"y","confidence":90,"rationale":"fits","reversible":true,"scores":{}}]}' };
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux7'), nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux7'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c7', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion);
@@ -379,7 +380,7 @@ test('a {free} review that fails after its result is a $0 booked review, not a s
     o.onEvent({ type: 'result', costUsd: 0.05, raw: { type: 'result', usage: { input_tokens: 3, output_tokens: 2 } } });
     throw new Error('claude exited with code 1');
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux8'), nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux8'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c8', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -396,7 +397,7 @@ test('a {free} review stopped before its result has a $0 lower bound, not "not p
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'm1', usage: U1200 } } });
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux9'), nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux9'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const { floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c9', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -412,7 +413,7 @@ test('a decider model with no list price: the stopped review is counted, not pri
     o.onEvent({ type: 'assistant', raw: { type: 'assistant', message: { id: 'm1', usage: U1200 } } });
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux10'), nightClock: clock, nightRunClaude: run, claude: { model: 'some-unpriced-model' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux10'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'some-unpriced-model' } });
   const { floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c10', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -432,7 +433,7 @@ test('no model configured (the CLI\'s default): the lower bound is priced at the
     };
     const floorFor = async (run, claude, qid) => {
       const clock = fakeClock();
-      const orch = createOrchestrator({ projectDir: join(tmpdir(), `night-aux-${qid}`), nightClock: clock, nightRunClaude: run, claude });
+      const orch = createOrchestrator({ projectDir: join(tmpdir(), `night-aux-${qid}`), nightClock: clock, nightRunStep: asLegacyRunner(run), claude });
       const { floors } = spyBooking(orch);
       const p = orch._ask({ id: qid, kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
       await settle(clock, () => !orch.pendingQuestion); await p;
@@ -451,7 +452,7 @@ test('a clarifier ask names only its node: the review books on that node\'s open
   await setNightMode({ enabled: true, strategy: 'analysis', graceMinutes: 1 });
   await setNightModeToggle('on');
   const clock = fakeClock();
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux14'), nightClock: clock, nightRunClaude: recordingRun().run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux14'), nightClock: clock, nightRunStep: asLegacyRunner(recordingRun().run), claude: { model: 'claude-sonnet-5-5' } });
   orch.state.steps.push(
     { key: 'x:n_clar:1', executionId: 'x:n_clar:1', nodeId: 'n_clar', status: 'start', costUsd: 0 },
     { key: 'x:n_side:1', executionId: 'x:n_side:1', nodeId: 'n_side', status: 'start', costUsd: 0 },   // a parallel sibling, started later
@@ -470,7 +471,7 @@ test('a review whose CLI never started (no frame at all) is no review: no row, n
   await setNightModeToggle('on');
   const clock = fakeClock();
   const run = async () => { throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }); };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux15'), nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux15'), nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c15', kind: 'clarify', questions: QA, executionId: 'n_impl:1' });
   await settle(clock, () => !orch.pendingQuestion); await p;
@@ -492,7 +493,7 @@ test('a clarifier review the user cuts books on the clarifier, even when the nex
     orch.state.steps.push({ key: 'x:n_plan:1', executionId: 'x:n_plan:1', nodeId: 'n_plan', status: 'start', costUsd: 0, runningSince: Date.now() });
     rej(Object.assign(new Error('aborted'), { name: 'AbortError' }));
   });
-  orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux16'), nightClock: clock, nightRunClaude: r.run, claude: { model: 'claude-sonnet-5-5' } });
+  orch = createOrchestrator({ projectDir: join(tmpdir(), 'night-aux16'), nightClock: clock, nightRunStep: asLegacyRunner(r.run), claude: { model: 'claude-sonnet-5-5' } });
   orch.state.steps.push({ key: 'x:n_clar:1', executionId: 'x:n_clar:1', nodeId: 'n_clar', status: 'start', costUsd: 0 });
   const { booked, floors } = spyBooking(orch);
   const p = orch._ask({ id: 'c16', kind: 'clarify', questions: QA, nodeId: 'n_clar' });
@@ -514,13 +515,13 @@ test('an unset decider follows Deep; the run\'s model sits below the role and ab
   try {
     const clock = fakeClock();
     const { run, seen } = recordingRun();
-    const orch = createOrchestrator({ projectDir: '/tmp/night-role-1', nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+    const orch = createOrchestrator({ projectDir: '/tmp/night-role-1', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
     await answerOne(orch, clock, 'r1');
     assert.deepEqual([seen[0].model, seen[0].effort], ['claude-opus-5-5', 'high'], 'the Deep role beats the run\'s model, with its effort');
   } finally { await setModelRoles({ claude: { deep: null } }); }
   const clock = fakeClock();
   const { run, seen } = recordingRun();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-role-2', nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-role-2', nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
   await answerOne(orch, clock, 'r2');
   assert.equal(seen[0].model, 'claude-sonnet-5-5', 'an empty role: the run\'s model, above Worca\'s default');
 });
@@ -542,7 +543,7 @@ test('a project\'s team Deep role reaches the decider', async () => {
   try {
     const clock = fakeClock();
     const { run, seen } = recordingRun();
-    const orch = createOrchestrator({ projectDir: proj, nightClock: clock, nightRunClaude: run, claude: { model: 'claude-sonnet-5-5' } });
+    const orch = createOrchestrator({ projectDir: proj, nightClock: clock, nightRunStep: asLegacyRunner(run), claude: { model: 'claude-sonnet-5-5' } });
     await answerOne(orch, clock, 'r3');
     assert.deepEqual([seen[0].model, seen[0].effort], ['claude-opus-5-5', 'max']);
   } finally {
@@ -558,7 +559,7 @@ test('signed out + empty Deep: no decision, one warn line, the question stays', 
   try {
     const clock = fakeClock();
     const { run, seen } = recordingRun();
-    const orch = createOrchestrator({ projectDir: '/tmp/night-refused', nightClock: clock, nightRunClaude: run });
+    const orch = createOrchestrator({ projectDir: '/tmp/night-refused', nightClock: clock, nightRunStep: asLegacyRunner(run) });
     const logged = [];
     orch._log = (source, level, text) => logged.push({ source, level, text });
     orch._ask({ id: 'r4', kind: 'clarify', questions: QA }).catch(() => {});

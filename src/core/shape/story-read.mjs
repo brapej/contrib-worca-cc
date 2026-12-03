@@ -108,8 +108,8 @@ function mockInput(prompt) {
 }
 
 /** The runner of a mock read: answers mockStoryReply for the text and register in the prompt. */
-export const storyMockRun = async (o) => {
-  const { text, register } = mockInput(o?.prompt);
+export const storyMockRun = async (request) => {
+  const { text, register } = mockInput(request?.task?.prompt);
   return { text: JSON.stringify(mockStoryReply(text, register)) };
 };
 

@@ -98,7 +98,7 @@ const STORY = {
 /** Installs a replying runner (and a model pick) in the seam; returns the calls it got. */
 function stub(reply = REPLY, extra = {}) {
   const calls = [];
-  _setGuideCheckForTest({ pickModel, ...extra, run: async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; } });
+  _setGuideCheckForTest({ pickModel, ...extra, run: asLegacyRunner(async (o) => { calls.push(o); return { text: JSON.stringify(reply) }; }) });
   return calls;
 }
 
@@ -296,12 +296,12 @@ test('R-arch-4 (example): after a reload the open first step shows the person\'s
 /** A runner that answers only when its call is aborted (a late safety reply, so a broken abort fails and never hangs). */
 function held() {
   const calls = [];
-  _setGuideCheckForTest({ pickModel, run: (o) => new Promise((resolve, reject) => {
+  _setGuideCheckForTest({ pickModel, run: asLegacyRunner((o) => new Promise((resolve, reject) => {
     calls.push(o);
     const safety = setTimeout(() => resolve({ text: JSON.stringify(REPLY) }), 15000);
     const stop = () => { clearTimeout(safety); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); };
     if (o.signal?.aborted) stop(); else o.signal?.addEventListener('abort', stop, { once: true });
-  }) });
+  })) });
   return calls;
 }
 /** A run whose Refiner call is in flight: the first step has not opened. */
@@ -520,10 +520,10 @@ function deaf() {
     calls: [], released: false,
     release: () => { d.released = true; for (const open of gates.splice(0)) open(); },
   };
-  _setGuideCheckForTest({ pickModel, run: (o) => new Promise((resolve) => {
+  _setGuideCheckForTest({ pickModel, run: asLegacyRunner((o) => new Promise((resolve) => {
     d.calls.push(o);
     gates.push(() => resolve({ text: JSON.stringify(REPLY) }));
-  }) });
+  })) });
   return d;
 }
 /** Ends a run a test left open (its first step stays open until the test says otherwise). */
@@ -838,7 +838,7 @@ function reader({ fillReply = MESSAGE_FILL, hold = false, extra = {}, replies = 
     calls,
     release: (i) => { for (const [at, open] of [...gates]) if (i === undefined || i === at) { gates.delete(at); open(); } },
   };
-  _setGuideCheckForTest({ pickModel, ...extra, run: (o) => {
+  _setGuideCheckForTest({ pickModel, ...extra, run: asLegacyRunner((o) => {
     calls.push(o);
     if (calls.length === 1) return Promise.resolve({ text: JSON.stringify(REPLY) });
     const at = calls.length - 2;
@@ -855,7 +855,7 @@ function reader({ fillReply = MESSAGE_FILL, hold = false, extra = {}, replies = 
         reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
       }, { once: true });
     });
-  } });
+  }) });
   return r;
 }
 /** A run whose first step stays open with the read story. */

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fakeCodex } from './helpers/fake-codex.mjs';
 import { CODEX_DEFAULT_MODEL } from '../src/core/engines/codex.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
 
@@ -196,7 +197,7 @@ test('a failing codex title keeps the provisional title and says which engine fa
 
 test('generateTitle reports each priced result through onCost, re-priced as the title model', async () => {
   const seen = [];
-  const run = async (o) => { o.onEvent({ type: 'result', costUsd: 0.0021, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } }); return { text: 'Add rate limiting' }; };
+  const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'result', costUsd: 0.0021, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } }); return { text: 'Add rate limiting' }; });
   // bin: before the `run` seam existed this fell through to runClaude — a bogus bin keeps that red phase offline.
   const t = await generateTitle('add rate limiting to the api', { model: 'claude-haiku-4-5', run, onCost: (c) => seen.push(c), bin: '/nonexistent/claude-must-not-spawn', mock: false });
   assert.equal(t, 'Add rate limiting');
@@ -225,7 +226,7 @@ describe('the title call is priced as its model (a {free} title model books $0, 
   });
   test('onCost reports the re-priced figure', async () => {
     const seen = [];
-    const run = async (o) => { o.onEvent({ type: 'result', costUsd: 0.0021, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } }); return { text: 'Add rate limiting' }; };
+    const run = asLegacyRunner(async (o) => { o.onEvent({ type: 'result', costUsd: 0.0021, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } }); return { text: 'Add rate limiting' }; });
     await generateTitle('add rate limiting to the api', { model: 'title-free', run, onCost: (c) => seen.push(c), bin: '/nonexistent/claude-must-not-spawn', mock: false });
     assert.deepEqual(seen.map((c) => [c.costUsd, c.model]), [[0, 'title-free']]);
   });

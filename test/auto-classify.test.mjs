@@ -11,6 +11,7 @@ import {
 import { normalizeShape, SHAPE_LIMITS } from '../src/shared/graph/assemble.mjs';
 import { loadAgentRegistry } from '../src/core/agent-registry.mjs';
 import { WORKSPACE_GUIDE } from '../src/core/auto/recipes.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const REG = loadAgentRegistry(undefined, { userAgentsDir: null, includePlugins: false });
 const MODELS = [{ id: 'claude-opus-5-5', label: 'Opus 5.5', efforts: ['medium', 'high', 'max'] }, { id: 'claude-sonnet-5', label: 'Sonnet 5', efforts: ['medium', 'high'] }];
@@ -19,7 +20,7 @@ const GOOD = { name: 'Plan and build', taskKind: 'prompt', reasoning: 'r', stage
 /** A scripted runClaude: one reply per call, records prompts, reports a cost + usage. */
 function fakeRun(replies, { costUsd = 0.01 } = {}) {
   const calls = [];
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     calls.push(o);
     if (o.signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
     const r = replies[calls.length - 1];
@@ -27,7 +28,7 @@ function fakeRun(replies, { costUsd = 0.01 } = {}) {
     if (typeof r === 'function') return r(o);
     o.onEvent?.({ type: 'result', costUsd, raw: { type: 'result', total_cost_usd: costUsd, usage: { input_tokens: 10, output_tokens: 5 } } });
     return { text: r, exitCode: 0 };
-  };
+  });
   return { run, calls };
 }
 const base = (over = {}) => ({ taskText: 'Build the thing', models: MODELS, registry: REG, model: 'claude-sonnet-5', cwd: process.cwd(), ...over });

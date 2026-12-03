@@ -15,6 +15,7 @@ import { GEMINI_SIGNED_OUT_HINT } from '../src/core/engines/gemini.mjs';
 import { QWEN_SIGNED_OUT_HINT } from '../src/core/engines/qwen.mjs';
 import { fakeGemini, fakeQwen } from './helpers/fake-gemini-family.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
@@ -50,7 +51,7 @@ for (const { engine, fake, hint, signedOut } of ENGINES) {
     const orch = createOrchestrator({
       projectDir: gitDir(`${engine}-run`), prompt: 'Add a settings page', auto: true, guardrailsId: 'permissive',
       claude: { mock: true, engine, bin: `/nonexistent/${engine}` },
-      titleRunClaude: async (o) => { titles.push(o); return { text: 'Add a settings page' }; },
+      titleRunStep: asLegacyRunner(async (o) => { titles.push(o); return { text: 'Add a settings page' }; }),
     });
     const res = await orch.run();
     assert.equal(res.status, 'done', res.error);
@@ -62,7 +63,7 @@ for (const { engine, fake, hint, signedOut } of ENGINES) {
     await addGlobalModel({ id: `my-${engine}-d`, engine });
     const seen = [];
     const o = createOrchestrator({ projectDir: `/tmp/${engine}-helpers`, claude: { mock: false, engine, bin: `/nonexistent/${engine}`, model: `my-${engine}-d` },
-      nightRunClaude: async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; } });
+      nightRunStep: asLegacyRunner(async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; }) });
     Object.assign(o, { state: { subAgents: [], steps: [] }, _upsertSubAgent: () => {}, _subAgentTransition: () => {},
       _recordCost: () => {}, _nightPlanPaths: async () => [], _runningStepKeys: () => [] });
     await o._nightAnalyze([{ id: 'q1', question: '?', options: ['a', 'b'] }], { kind: 'clarify' });

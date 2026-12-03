@@ -13,6 +13,7 @@ import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
@@ -145,19 +146,19 @@ test('generateTitle: a throwing onError sink never breaks the caller (the mock m
 // fails the ones `fails` names (undefined = the no-model CLI-default attempt).
 const seam = ({ fails = () => false, cost = null } = {}) => {
   const models = [];
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     models.push(o.model);
     if (cost != null) o.onEvent({ type: 'result', costUsd: cost, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } });
     if (fails(o.model)) throw new Error(`model ${o.model} is not available on this account (404)`);
     return { text: 'Fallback Title' };
-  };
+  });
   return { run, models };
 };
 const offline = { bin: '/nonexistent/claude-must-not-spawn', mock: false };
 
 test('generateTitle: unset everything titles on Worca\'s Quick default claude-haiku-5-5, at effort low', async () => {
   const seen = [];
-  const run = async (o) => { seen.push(o); return { text: 'A Title' }; };
+  const run = asLegacyRunner(async (o) => { seen.push(o); return { text: 'A Title' }; });
   const t = await generateTitle('some task', { ...offline, run }, deps());
   assert.equal(t, 'A Title');
   assert.deepEqual([seen.length, seen[0].model, seen[0].effort], [1, QUICK_DEFAULT, 'low']);
@@ -184,7 +185,7 @@ test('generateTitle: signed out + empty role returns "", calls onError once with
 
 test('generateTitle: a role effort reaches the spawn as effortOverride; none set → low', async () => {
   const seen = [];
-  const run = async (o) => { seen.push(o); return { text: 'A Title' }; };
+  const run = asLegacyRunner(async (o) => { seen.push(o); return { text: 'A Title' }; });
   await generateTitle('some task', { ...offline, run }, deps({ roles: { claude: { quick: { model: 'claude-haiku-4-5', effort: 'high' } } } }));
   await generateTitle('some task', { ...offline, run, pick: { model: 'claude-haiku-4-5', effort: 'max', source: 'role', stale: null, refusal: null } });
   await generateTitle('some task', { ...offline, run }, deps({ roles: { claude: { quick: { model: 'claude-haiku-4-5' } } } }));
@@ -223,11 +224,11 @@ test('generateTitle: an abort returns "" with no report', async () => {
   const ctrl = new AbortController();
   const models = [];
   const errors = [];
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     models.push(o.model);
     ctrl.abort();
     const e = new Error('aborted'); e.name = 'AbortError'; throw e;
-  };
+  });
   const t = await generateTitle('some task', { ...offline, run, signal: ctrl.signal, onError: (i) => errors.push(i) }, deps());
   assert.equal(t, '');
   assert.deepEqual(models, [QUICK_DEFAULT]);
@@ -260,11 +261,11 @@ test('run-harness passes the run model + an onError sink to generateTitle', asyn
 test('auxTextCall: forwards the prompts, books a priced result, rethrows a spawn failure', async () => {
   const seen = [];
   const costs = [];
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     seen.push(o);
     o.onEvent({ type: 'result', costUsd: 0.001, raw: { type: 'result', usage: { input_tokens: 5, output_tokens: 2 } } });
     return { text: 'Open a PR\n' };
-  };
+  });
   const out = await auxTextCall({ systemPrompt: 'SYS', prompt: 'P', model: 'claude-haiku-4-5' }, { ...offline, run, onCost: (c) => costs.push(c), cwd: '/tmp' });
   assert.equal(out, 'Open a PR\n');
   assert.equal(seen[0].systemPrompt, 'SYS');

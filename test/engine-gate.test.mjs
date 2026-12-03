@@ -25,6 +25,7 @@ import { removeInjectedPaths, writeRunManifest, readRunManifest } from '../src/c
 import { readGuardrailSet } from '../src/core/guardrail-store.mjs';
 import { guardrailsToPermissionRules, gateRules, DEFAULT_GUARDRAILS, GUARDRAIL_PRESETS } from '../src/core/guardrails.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const POSIX = process.platform === 'win32' ? { skip: 'POSIX shell fixtures' } : {};
@@ -301,7 +302,7 @@ test('the night decider runs on the run\'s engine: that engine\'s model kept, an
   const seen = [];
   const decide = async (claude) => {
     const o = createOrchestrator({ projectDir: '/tmp/gate-proj', claude: { mock: false, ...claude },
-      nightRunClaude: async (opts) => { seen.push([opts.engine || 'claude', opts.model]); return { text: '{"decisions":[]}' }; } });
+      nightRunStep: asLegacyRunner(async (opts) => { seen.push([opts.engine || 'claude', opts.model]); return { text: '{"decisions":[]}' }; }) });
     Object.assign(o, { state: { subAgents: [], steps: [] }, _upsertSubAgent: () => {}, _subAgentTransition: () => {},
       _recordCost: () => {}, _nightPlanPaths: async () => [], _runningStepKeys: () => [] });
     await o._nightAnalyze([{ id: 'q1', question: '?', options: ['a', 'b'] }], { kind: 'clarify' });

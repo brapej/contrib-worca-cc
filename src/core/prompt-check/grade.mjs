@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { auxTextCall } from '../title.mjs';
 import { TokenBucket } from '../chat/rate-limiter.mjs';
-import { runClaude, mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../claude-runner.mjs';
+import { runStep } from '../harness/run-step.mjs';
 import { worcaHome } from '../projects.mjs';
 import { listModels, modelCostConfig } from '../config.mjs';
 import { resolveGuideModel } from '../guide-model.mjs';
@@ -130,14 +131,14 @@ function mockInput(prompt) {
   };
 }
 
-const mockRun = async (o) => {
-  const { text, register } = mockInput(o?.prompt);
+const mockRun = async (request) => {
+  const { text, register } = mockInput(request?.task?.prompt);
   return { text: JSON.stringify(mockCheck(text, register)) };
 };
 
-/** The runner auxTextCall spawns with: a test override, else `mock` under WORCA_MOCK or `forceMock` (a mock run), else runClaude. */
+/** The runner auxTextCall hands its step request to: a test override, else `mock` under WORCA_MOCK or `forceMock` (a mock run), else runStep. */
 export function guideRunner(mock = mockRun, { forceMock = false } = {}) {
-  return testRun ?? (forceMock || mockEnabled({}) ? mock : runClaude);
+  return testRun ?? (forceMock || mockEnabled({}) ? mock : runStep);
 }
 
 /** The Guide job's model pick, exactly as GET /api/shape/guide names it. */

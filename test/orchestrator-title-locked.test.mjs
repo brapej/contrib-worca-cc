@@ -6,6 +6,7 @@ import { rm } from 'node:fs/promises';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const dirs = [];
@@ -16,7 +17,7 @@ async function make(extra) {
   let calls = 0;
   const orch = createOrchestrator({
     projectDir, prompt: 'Add a settings page', title: 'My own title', claude: { mock: true },
-    titleRunClaude: async () => { calls++; return { text: 'Generated title' }; },
+    titleRunStep: asLegacyRunner(async () => { calls++; return { text: 'Generated title' }; }),
     ...extra,
   });
   orch.pipeline = { id: 'p-locked', promptText: 'Add a settings page' };
@@ -67,7 +68,7 @@ test('a tracker task titles its run "[key] title" with no AI call; a given title
       dirs.push(projectDir);
       let calls = 0;
       const orch = createOrchestrator({ projectDir, source, title, auto: true, claude: { mock: true },
-        titleRunClaude: async () => { calls++; return { text: 'Generated title' }; } });
+        titleRunStep: asLegacyRunner(async () => { calls++; return { text: 'Generated title' }; }) });
       const seen = [];
       orch.on('title', (p) => seen.push(p.title));
       await stopAt(orch, afterStarts(1));

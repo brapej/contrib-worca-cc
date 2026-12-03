@@ -14,6 +14,7 @@ import { artifactPaths, recordArtifact } from '../src/core/artifacts.mjs';
 import { writeNightDecision } from '../src/core/night/store.mjs';
 import { recordCostDelta } from '../src/core/cost-budget.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);                                  // sqlite under WORCA_HOME
 let home; const prev = {};                           // settings.json under HOME
@@ -254,7 +255,7 @@ test('analysis strategy books the nightDecider call on the run', async () => {
     o.onEvent({ type: 'result', text: '', costUsd: 0.05, isError: false, usage: { input_tokens: 3, output_tokens: 2 } });
     return { text: '{"decisions":[{"id":"a","choice":"y","confidence":90,"rationale":"fits","reversible":true,"scores":{}}]}' };
   };
-  const orch = createOrchestrator({ projectDir: '/tmp/night-h12', nightClock: clock, nightRunClaude });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-h12', nightClock: clock, nightRunStep: asLegacyRunner(nightRunClaude) });
   const p = orch._ask({ id: 'c12', kind: 'clarify', questions: [{ id: 'a', question: 'A?', options: ['x', 'y'] }] });
   await settle(clock, () => !orch.pendingQuestion);
   assert.deepEqual(await p, { answers: [{ id: 'a', choice: 'y' }] });
@@ -331,7 +332,7 @@ test('stop() aborts an in-flight night analysis', async () => {
   await setNightModeToggle('on');
   const clock = fakeClock();
   const a = blockingAnalysis();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-h16', nightClock: clock, nightRunClaude: a.run });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-h16', nightClock: clock, nightRunStep: asLegacyRunner(a.run) });
   const p = orch._ask({ id: 'c16', kind: 'clarify', questions: QA });
   const rejected = assert.rejects(p, (e) => e.name === 'AbortError');
   await settle(clock, () => a.seen.signal);
@@ -365,7 +366,7 @@ for (const how of ['run override', 'global toggle']) {
     await setNightModeToggle('on');
     const clock = fakeClock();
     const a = blockingAnalysis();
-    const orch = createOrchestrator({ projectDir: '/tmp/night-h18', nightClock: clock, nightRunClaude: a.run });
+    const orch = createOrchestrator({ projectDir: '/tmp/night-h18', nightClock: clock, nightRunStep: asLegacyRunner(a.run) });
     orch._ask({ id: 'c18', kind: 'clarify', questions: QA }).catch(() => {});
     await settle(clock, () => a.seen.signal);
     if (how === 'run override') orch.setNightOverride('off');
@@ -467,7 +468,7 @@ test('the user answering during a night analysis kills it, and the next question
   await setNightModeToggle('on');
   const clock = fakeClock();
   const a = blockingAnalysis();
-  const orch = createOrchestrator({ projectDir: '/tmp/night-h24', nightClock: clock, nightRunClaude: a.run });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-h24', nightClock: clock, nightRunStep: asLegacyRunner(a.run) });
   const p = orch._ask({ id: 'c24', kind: 'clarify', questions: QA });
   await settle(clock, () => a.seen.signal);
   assert.ok(a.seen.signal, 'the analysis started');
@@ -529,7 +530,7 @@ test('a failed night analysis still books what it cost', async () => {
     o.onEvent({ type: 'result', text: '', costUsd: 0.07, isError: false, usage: { input_tokens: 3, output_tokens: 2 } });
     throw new Error('claude exited with code 1');
   };
-  const orch = createOrchestrator({ projectDir: '/tmp/night-h30', nightClock: clock, nightRunClaude });
+  const orch = createOrchestrator({ projectDir: '/tmp/night-h30', nightClock: clock, nightRunStep: asLegacyRunner(nightRunClaude) });
   const booked = [];
   orch._recordCost = (usd) => booked.push(usd);
   const p = orch._ask({ id: 'c30', kind: 'clarify', questions: QA });

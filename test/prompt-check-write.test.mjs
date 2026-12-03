@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(test.after);
 const { worcaHome } = await import('../src/core/projects.mjs');
@@ -82,11 +83,11 @@ test('R-sec-2: writeOutPrompt runs the given model and effort with the whole loc
   const { writeOutPrompt, guideWritePrompt } = await load();
   const seen = [];
   const costs = [];
-  withRunner(t, async (o) => {
+  withRunner(t, asLegacyRunner(async (o) => {
     seen.push({ ...o, cwdExists: existsSync(o.cwd), files: existsSync(o.cwd) ? readdirSync(o.cwd) : null });
     o.onEvent({ type: 'result', costUsd: 0.001, usage: { input_tokens: 10, output_tokens: 5 } });
     return { text: REPLY };
-  });
+  }));
   const r = await writeOutPrompt(input(), { model: MODEL, effort: 'high', onCost: (c) => costs.push(c) });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(seen.length, 1);
@@ -132,9 +133,9 @@ test('writeOutPrompt never throws: "model call failed" and "unreadable reply", w
   const { writeOutPrompt } = await load();
   const folders = [];
   for (const [reason, run] of [
-    ['model call failed', async (o) => { folders.push(o.cwd); throw new Error('boom'); }],
-    ['unreadable reply', async (o) => { folders.push(o.cwd); return { text: 'sure!' }; }],
-    ['unreadable reply', async (o) => { folders.push(o.cwd); return { text: '{not json}' }; }],
+    ['model call failed', asLegacyRunner(async (o) => { folders.push(o.cwd); throw new Error('boom'); })],
+    ['unreadable reply', asLegacyRunner(async (o) => { folders.push(o.cwd); return { text: 'sure!' }; })],
+    ['unreadable reply', asLegacyRunner(async (o) => { folders.push(o.cwd); return { text: '{not json}' }; })],
   ]) {
     withRunner(t, run);
     assert.deepEqual(await writeOutPrompt(input(), { model: MODEL }), { ok: false, reason });

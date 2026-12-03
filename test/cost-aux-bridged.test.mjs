@@ -15,6 +15,7 @@ import { generateTitle } from '../src/core/title.mjs';
 import { classifyTask } from '../src/core/auto/classify.mjs';
 import { recordBridgeCost, bridgeCostFor, _resetBridgeTelemetry } from '../src/core/bridge/telemetry.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 let home; const prev = {};
@@ -33,12 +34,12 @@ beforeEach(async () => { _resetBridgeTelemetry(); await setNightMode(null); awai
 /** The tag the bridge books under: the `/r/<tag>` segment of the spawn's base URL ('' = untagged). */
 const tagOf = (env) => { const m = /\/r\/([^/]+)/.exec(String(env?.ANTHROPIC_BASE_URL || '')); return m ? decodeURIComponent(m[1]) : ''; };
 /** A bridged spawn: the upstream reports $0.0123 for the call; the CLI prices the unknown id at $0. */
-const bridged = (text, seen = []) => async (o) => {
+const bridged = (text, seen = []) => asLegacyRunner(async (o) => {
   seen.push(tagOf(o.modelEnv));
   recordBridgeCost({ tag: tagOf(o.modelEnv), costUsd: 0.0123 });
   o.onEvent({ type: 'result', costUsd: 0, raw: { type: 'result', usage: { input_tokens: 500, output_tokens: 50 } } });
   return { text };
-};
+});
 const DECISION = '{"decisions":[{"id":"a","choice":"y","confidence":90,"rationale":"fits","reversible":true,"scores":{}}]}';
 function fakeClock(start = Date.parse('2026-10-03T12:00:00Z')) {
   let t = start; let seq = 0; const timers = new Map();
@@ -65,7 +66,7 @@ test('an Away mode review on a bridged model books the upstream cost under its o
   await setNightModeToggle('on');
   const clock = fakeClock();
   const tags = [];
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'aux-bridged-1'), nightClock: clock, nightRunClaude: bridged(DECISION, tags) });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'aux-bridged-1'), nightClock: clock, nightRunStep: bridged(DECISION, tags) });
   const booked = [];
   orch._recordCost = (usd, key, opts) => booked.push([usd, opts?.aux ?? null]);
   const p = orch._ask({ id: 'c1', kind: 'clarify', questions: [{ id: 'a', question: 'A?', options: ['x', 'y'] }] });
@@ -84,7 +85,7 @@ test('a bridged review that ends without a result still books what the upstream 
     recordBridgeCost({ tag: tagOf(o.modelEnv), costUsd: 0.0123 });
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   };
-  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'aux-bridged-2'), nightClock: clock, nightRunClaude: run });
+  const orch = createOrchestrator({ projectDir: join(tmpdir(), 'aux-bridged-2'), nightClock: clock, nightRunStep: asLegacyRunner(run) });
   const booked = []; const floors = [];
   orch._recordCost = (usd, key, opts) => booked.push([usd, opts?.aux ?? null]);
   orch._recordAuxStopped = (key, kind, usd) => floors.push(usd);
@@ -122,14 +123,14 @@ test('an Auto workflow round tags its classifier call with the pipeline and the 
 });
 
 /** A bridged spawn the run's signal cuts before its `result`: the upstream already billed $0.0123. */
-const cutAfterBilling = (ctrl) => (o) => {
+const cutAfterBilling = (ctrl) => asLegacyRunner((o) => {
   recordBridgeCost({ tag: tagOf(o.modelEnv), costUsd: 0.0123 });
   setImmediate(() => ctrl.abort());
   return new Promise((_r, rej) => {
     const onAbort = () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     if (o.signal.aborted) onAbort(); else o.signal.addEventListener('abort', onAbort, { once: true });
   });
-};
+});
 
 test('a bridged classifier attempt cut before its result (a pause) still carries what the upstream billed', async () => {
   const ctrl = new AbortController();

@@ -15,6 +15,7 @@ import { testModel } from '../src/core/model-test.mjs';
 import { CURSOR_SIGNED_OUT_HINT } from '../src/core/engines/cursor.mjs';
 import { fakeCursor } from './helpers/fake-cursor.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
@@ -50,7 +51,7 @@ test('a mock Cursor run: agent nodes on cursor, the title spawn on Claude with n
   const orch = createOrchestrator({
     projectDir: gitDir('cursor-run'), prompt: 'Add a settings page', auto: true, guardrailsId: 'permissive',
     claude: { mock: true, engine: 'cursor', bin: FAKE_BIN },
-    titleRunClaude: async (o) => { titles.push(o); return { text: 'Add a settings page' }; },
+    titleRunStep: asLegacyRunner(async (o) => { titles.push(o); return { text: 'Add a settings page' }; }),
   });
   const res = await orch.run();
   assert.equal(res.status, 'done', res.error);
@@ -67,7 +68,7 @@ test('night decider: Claude, no cursor-agent bin, never the Cursor run\'s model'
   await addGlobalModel({ id: 'my-cursor-m', engine: 'cursor' });
   const seen = [];
   const o = createOrchestrator({ projectDir: '/tmp/cursor-helpers', claude: { mock: false, engine: 'cursor', bin: FAKE_BIN, model: 'my-cursor-m' },
-    nightRunClaude: async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; } });
+    nightRunStep: asLegacyRunner(async (opts) => { seen.push(opts); return { text: '{"decisions":[]}' }; }) });
   Object.assign(o, { state: { subAgents: [], steps: [] }, _upsertSubAgent: () => {}, _subAgentTransition: () => {},
     _recordCost: () => {}, _nightPlanPaths: async () => [], _runningStepKeys: () => [] });
   await o._nightAnalyze([{ id: 'q1', question: '?', options: ['a', 'b'] }], { kind: 'clarify' });

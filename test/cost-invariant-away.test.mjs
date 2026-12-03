@@ -3,8 +3,8 @@
 // planner → implementer → End), both agents asking one question each, Away mode opted in per run with
 // the `analysis` strategy so each ask is answered by a review call. Every AI call is a seam:
 //   - the two agent nodes: an injected `producer` runner that reports a priced `result` frame
-//   - the Away mode review: `nightRunClaude` ($0.05 per review)
-//   - the run title: `titleRunClaude` ($0.0021)
+//   - the Away mode review: `nightRunStep` ($0.05 per review)
+//   - the run title: `titleRunStep` ($0.0021)
 // The run is NOT a claude:{mock:true} run on purpose: a mock run short-circuits the review to the
 // offline $0 mock (night/analysis.mjs mockEnabled), which would make every Away assertion vacuous.
 // `bin` names a file that does not exist, on every OS: the capability probe (the one other spawn of a
@@ -25,6 +25,7 @@ import { roundUsd, sumStepCosts } from '../src/core/run-harness.mjs';
 import { setNightMode } from '../src/core/settings.mjs';
 import { runCostBreakdown } from '../src/shared/cost/breakdown.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);                                   // sqlite (cost_ledger, sub_agents, night_decisions) under WORCA_HOME
 let home; const prev = {};
@@ -110,7 +111,7 @@ function seams({ cut = null } = {}) {
     o.onEvent({ type: 'result', costUsd: TITLE_USD, raw: { type: 'result', usage: { input_tokens: 90, output_tokens: 8 } } });
     return { text: 'Pick a store' };
   };
-  return { producer, nightRunClaude, titleRunClaude, reviews };
+  return { producer, nightRunStep: asLegacyRunner(nightRunClaude), titleRunStep: asLegacyRunner(titleRunClaude), reviews };
 }
 
 /** Nobody answers: each question steps the harness's fake clock past the 1-minute grace. */
@@ -136,7 +137,7 @@ async function costRun() {
   const orch = createOrchestrator({
     projectDir, workflowId: G.id, prompt: 'pick a store for the cache',
     claude: { bin: BIN }, runners: { producer: s.producer }, nightMode: true, nightClock: clock,
-    nightRunClaude: s.nightRunClaude, titleRunClaude: s.titleRunClaude,
+    nightRunStep: s.nightRunStep, titleRunStep: s.titleRunStep,
   });
   const questions = [];
   unattended(orch, clock, questions);
@@ -248,7 +249,7 @@ test('paused mid-step and resumed by a NEW harness: the total comes back with th
   h.first = h.orch = createOrchestrator({
     projectDir, workflowId: G.id, prompt: 'pick a store for the cache',
     claude: { bin: BIN, model: MODEL }, runners: { producer: s.producer }, nightMode: true, nightClock: clock1,
-    nightRunClaude: s.nightRunClaude, titleRunClaude: s.titleRunClaude,
+    nightRunStep: s.nightRunStep, titleRunStep: s.titleRunStep,
   });
   unattended(h.orch, clock1, questions);
   assert.equal((await h.orch.run()).status, 'paused');
@@ -262,7 +263,7 @@ test('paused mid-step and resumed by a NEW harness: the total comes back with th
   const clock2 = fakeClock(Date.parse('2026-10-03T13:00:00Z'));
   h.orch = createOrchestrator({
     projectDir, claude: { bin: BIN, model: MODEL }, runners: { producer: s.producer }, nightClock: clock2,
-    nightRunClaude: s.nightRunClaude, titleRunClaude: s.titleRunClaude, resume: readPipelineForResume(id),
+    nightRunStep: s.nightRunStep, titleRunStep: s.titleRunStep, resume: readPipelineForResume(id),
   });
   unattended(h.orch, clock2, questions);
   const res = await h.orch.resume();
