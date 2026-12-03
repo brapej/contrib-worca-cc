@@ -5,7 +5,7 @@
 //   agentgen-done     { genId, draft: { meta, markdown } }            (terminal)
 //   agentgen-error    { genId, message }                              (terminal)
 // run() NEVER throws. The draft is NOT saved — saving is the wizard's explicit
-// POST /api/agents. Mode A (no userMarkdown): one runClaude writes BOTH the .md
+// POST /api/agents. Mode A (no userMarkdown): one agent call writes BOTH the .md
 // body and the meta JSON draft. Mode B (userMarkdown given): the body is the
 // user's verbatim; the LLM writes ONLY the meta JSON, inferred from the body +
 // the neighbors' typed input/output PORTS. Files are read back as authoritative
@@ -16,7 +16,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { worcaHome } from './projects.mjs';
-import { runClaude } from './claude-runner.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { makeRequest } from './harness/request.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv } from './config.mjs';
 import { normalizeMeta } from './agent-registry.mjs';
@@ -27,12 +28,12 @@ const SYSTEM_PROMPT =
   'for worca, a deterministic multi-agent pipeline. Write files exactly where asked. ' +
   'Metadata must be a single valid JSON object.';
 
-// The runner _runClaude calls. Swappable so a test sees exactly what the one claude call gets
+// The step runner _runStep calls. Swappable so a test sees exactly what the one agent call gets
 // (mirrors pr-description.mjs#_testing).
-let runClaudeImpl = runClaude;
+let runStepImpl = runStep;
 export const _testing = {
-  setRunClaude(fn) { runClaudeImpl = typeof fn === 'function' ? fn : runClaude; },
-  reset() { runClaudeImpl = runClaude; },
+  setRunStep(fn) { runStepImpl = typeof fn === 'function' ? fn : runStep; },
+  reset() { runStepImpl = runStep; },
 };
 
 /**
@@ -97,7 +98,7 @@ class AgentGen extends EventEmitter {
         ? `inferring metadata for "${this.name}" from your markdown…`
         : `drafting agent + metadata for "${this.name}"…`);
       if (metaOnly) await writeFile(this.mdPath, this.userMarkdown, 'utf8'); // the LLM reads it
-      await this._runClaude(metaOnly);
+      await this._runStep(metaOnly);
       this._checkAbort();
       this._setPhase('finalize', 'validating the draft…');
       // Authoritative read-back (the off-pipeline generator pattern).
@@ -148,22 +149,20 @@ class AgentGen extends EventEmitter {
     );
   }
 
-  /** The single claude call (seam: tests replace it to pin the read-back gate). */
-  async _runClaude(metaOnly) {
-    await runClaudeImpl({
-      cwd: this.scratchDir,
-      systemPrompt: SYSTEM_PROMPT,
-      prompt: metaOnly ? this._metaPrompt() : this._fullPrompt(),
-      allowedTools: ['Read', 'Write'],
-      permissionMode: this.claude.permissionMode || 'acceptEdits',
-      model: this.claude.model,
-      effort: this.claude.effort,
-      modelEnv: resolveModelEnv(this.claude.model), // catalog routing env (design §4.8)
+  /** The single agent call (seam: tests replace it to pin the read-back gate). It reads and writes in its scratch
+   *  folder: Read and Write approved, Claude Code's other tools as its permission mode says. */
+  async _runStep(metaOnly) {
+    await runStepImpl(makeRequest({
       bin: this.claude.bin,
-      mock: this.claude.mock,
-      signal: this.abort.signal,
-      onEvent: normalizingOnEvent((e) => this._onAgentEvent(e)),
-    });
+      task: { instructions: SYSTEM_PROMPT, prompt: metaOnly ? this._metaPrompt() : this._fullPrompt() },
+      workspace: { cwd: this.scratchDir },
+      access: { level: 'write' },
+      model: { id: this.claude.model, effort: this.claude.effort, env: resolveModelEnv(this.claude.model) }, // catalog routing env (design §4.8)
+      observe: { onEvent: normalizingOnEvent((e) => this._onAgentEvent(e)) },
+      control: { signal: this.abort.signal },
+      extras: { claude: { permissionMode: this.claude.permissionMode || 'acceptEdits', toolLists: { allowed: ['Read', 'Write'] } } },
+      test: { mock: this.claude.mock },
+    }));
   }
 
   _metaSchemaBlock() {

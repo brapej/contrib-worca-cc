@@ -8,8 +8,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { runClaude } from './claude-runner.mjs';
-import { textCallOptions, takesRoutingEnv } from './harness/presets.mjs';
+import { runStep } from './harness/run-step.mjs';
+import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
 import { resolveJobModel, modelForJob, JobModelRefusal } from './model-roles.mjs';
@@ -32,10 +32,10 @@ export const DESCRIPTION_CAP = 20_000;
 
 // The runner generatePrDescription defaults to. Swappable for tests that reach the
 // generator through POST /api/pr/describe (mirrors git-info.mjs#_testing).
-let _runClaude = runClaude;
+let _runStep = runStep;
 export const _testing = {
-  setRunClaude(fn) { _runClaude = typeof fn === 'function' ? fn : runClaude; },
-  reset() { _runClaude = runClaude; },
+  setRunStep(fn) { _runStep = typeof fn === 'function' ? fn : runStep; },
+  reset() { _runStep = runStep; },
 };
 
 export const PR_DESCRIPTION_SYSTEM_PROMPT = [
@@ -132,12 +132,12 @@ export function sanitizePrDescription(raw) {
 /**
  * On demand: read the persisted artifacts, run a one-shot agent, return the
  * description text. `model` overrides the Settings resolution; `forge` picks the
- * host's system prompt (prDescriptionSystemPrompt); `setting`, `pickModel` (modelForJob) and `runClaudeImpl` are
+ * host's system prompt (prDescriptionSystemPrompt); `setting`, `pickModel` (modelForJob) and `runStepImpl` (the step runner) are
  * injectable for tests. A job with no model throws a JobModelRefusal (status 409). Throws 'pipeline not found' for an unknown run and on an empty reply.
  * @returns {Promise<string>}
  */
 export async function generatePrDescription(key, id, {
-  model: explicitModel, baseBranch, signal, setting, runClaudeImpl = _runClaude, forge = 'github', pickModel = modelForJob,
+  model: explicitModel, baseBranch, signal, setting, runStepImpl = _runStep, forge = 'github', pickModel = modelForJob,
 } = {}) {
   const row = lookupPipelineRow(key, id);
   if (!row) throw new Error('pipeline not found');
@@ -170,17 +170,17 @@ export async function generatePrDescription(key, id, {
   // The diff and the prompt are untrusted: no tool of any kind and no MCP server, so an injected instruction has nothing to
   // act with (harness/presets.mjs). Claude Code holds it with `--tools ""` and a strict MCP config; Codex and Copilot with a
   // read-only sandbox and a scrubbed env, where a shell can still READ files, so the draft is reviewed before use.
-  const { text } = await runClaudeImpl({
-    ...textCallOptions({ harness: engine, cwd: dir, systemPrompt: prDescriptionSystemPrompt(forge), prompt, model: model || undefined,
-      modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
-      kind: 'aux' }),                 // credential broker: a short-lived token (broker-client.mjs)
+  const { text } = await runStepImpl(textCallRequest({
+    harness: engine, cwd: dir, systemPrompt: prDescriptionSystemPrompt(forge), prompt, model: model || undefined,
+    modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+    kind: 'aux',                      // credential broker: a short-lived token (broker-client.mjs)
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;
       costUsd = e.costUsd;
       usage = e.usage ?? null;
     }),
-  });
+  }));
 
   // Cost parity with the overview agent, including the per-model cost override.
   // Every generation is its own row: a fixed id would overwrite the earlier spend.

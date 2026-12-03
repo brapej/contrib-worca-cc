@@ -1,10 +1,11 @@
 [
   {
     "access": {
-      "level": "write",
+      "level": "read",
       "mcp": {
         "only": true
       },
+      "sandbox": null,
       "search": false,
       "shell": false,
       "skills": false,
@@ -24,8 +25,7 @@
           "project"
         ],
         "toolLists": {
-          "allowed": [],
-          "offered": []
+          "allowed": []
         }
       }
     },

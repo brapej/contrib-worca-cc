@@ -3,7 +3,11 @@
 // binary is ever spawned; hintFor is pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { testModel, hintFor, bridgeHintFor, CLAUDE_SIGNED_OUT_HINT, CODEX_SIGNED_OUT_HINT } from '../src/core/model-test.mjs';
+import { testModel as testModelOf, hintFor, bridgeHintFor, CLAUDE_SIGNED_OUT_HINT, CODEX_SIGNED_OUT_HINT } from '../src/core/model-test.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+
+/** testModel with an injected runner that reads the runner's older options (it gets the step request read back). */
+const testModel = (id, o = {}) => testModelOf(id, o.run ? { ...o, run: asLegacyRunner(o.run) } : o);
 
 // Never ask the real CLI whether it is signed in (the failure paths would).
 const notSignedOut = async () => false;

@@ -9,6 +9,7 @@ import {
   PINPOINT_CONTEXT_MAX, pinpointCwd,
 } from '../src/core/pinpoint.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const scratch = tmpDir('pinpoint-');
 after(() => rm(scratch, { recursive: true, force: true }));
@@ -44,14 +45,15 @@ test('parseAlternatives reads bare, fenced and wrapped JSON, and drops junk', ()
   assert.deepEqual(parseAlternatives(JSON.stringify({ alternatives: [{ detail: 'untitled' }] })), []);
 });
 
-/** A fake runClaude: records its options, plays `events` through onEvent, resolves with `text`. */
+/** A fake step runner: records the request as the runner's older options, plays `events` through onEvent, resolves with
+ *  `text`. */
 function fakeRun({ events = [], text = '' } = {}) {
   const calls = [];
-  const run = async (o) => {
+  const run = asLegacyRunner(async (o) => {
     calls.push(o);
     for (const e of events) o.onEvent(e);
     return { text };
-  };
+  });
   return { run, calls };
 }
 const delta = (t) => ({ raw: { type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } } } });

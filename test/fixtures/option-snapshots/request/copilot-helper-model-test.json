@@ -22,8 +22,7 @@
       "claude": {
         "permissionMode": "acceptEdits",
         "toolLists": {
-          "allowed": [],
-          "offered": []
+          "allowed": []
         }
       }
     },

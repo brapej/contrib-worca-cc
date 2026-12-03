@@ -17,6 +17,7 @@ import { writeReview } from '../src/core/artifacts.mjs';
 import { AUX_EFFORT } from '../src/core/model-env.mjs';
 import { buildClaudeArgs } from '../src/core/claude-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const MODELS = [{ id: 'claude-opus-5-5' }, { id: 'claude-sonnet-5-5' }, { id: 'claude-sonnet-5' }, { id: 'claude-sonnet-4-6' }, { id: 'claude-haiku-4-5' }];
 
@@ -106,9 +107,9 @@ test('generatePrDescription: one tool-less aux call over the run artifacts, no c
       o.onEvent({ type: 'result', text: '', costUsd: 0.0123, isError: false });
       return { text: '```markdown\n## Summary\nRetries fetch.\n```' };
     };
-    const first = await generatePrDescription(key, id, { model: 'claude-sonnet-5', baseBranch: 'main', runClaudeImpl: fake });
+    const first = await generatePrDescription(key, id, { model: 'claude-sonnet-5', baseBranch: 'main', runStepImpl: asLegacyRunner(fake) });
     assert.equal(first, '## Summary\nRetries fetch.');
-    const second = await generatePrDescription(key, id, { model: 'claude-sonnet-5', runClaudeImpl: fake });
+    const second = await generatePrDescription(key, id, { model: 'claude-sonnet-5', runStepImpl: asLegacyRunner(fake) });
     assert.equal(second, first);
     assert.equal(seen.length, 2, 'never cached: every click runs the model');
     const o = seen[0];
@@ -152,12 +153,12 @@ test('generatePrDescription: without an explicit model it resolves the setting, 
     const warns = [];
     const orig = console.warn; console.warn = (m) => warns.push(String(m));
     try {
-      await generatePrDescription(key, id, { setting: 'gpt-5.5', runClaudeImpl: fake });
+      await generatePrDescription(key, id, { setting: 'gpt-5.5', runStepImpl: asLegacyRunner(fake) });
     } finally { console.warn = orig; }
     assert.equal(seen[0].model, 'claude-haiku-5-5', 'Worca\'s Quick default');
     assert.equal(seen[0].effort, AUX_EFFORT);
     assert.ok(warns.some((w) => /prDescriptionModel "gpt-5.5" cannot run here/.test(w)), warns.join('\n'));
-    await generatePrDescription(key, id, { setting: 'claude-opus-5', runClaudeImpl: fake });
+    await generatePrDescription(key, id, { setting: 'claude-opus-5', runStepImpl: asLegacyRunner(fake) });
     assert.equal(seen[1].model, 'claude-opus-5');
   });
 });
@@ -167,7 +168,7 @@ test('a project\'s team Quick role reaches the PR description, with its effort',
   await withRun({ title: 't' }, async ({ id, key }) => {
     const seen = []; const scopes = [];
     const teamRoles = async (engine, dir) => { scopes.push(dir); return { roles: { claude: { quick: { model: 'claude-sonnet-4-6', effort: 'high' } } } }; };
-    await generatePrDescription(key, id, { runClaudeImpl: async (o) => { seen.push(o); return { text: 'ok' }; },
+    await generatePrDescription(key, id, { runStepImpl: asLegacyRunner(async (o) => { seen.push(o); return { text: 'ok' }; }),
       pickModel: (job, ctx) => { assert.equal(ctx.scope.projectKey, key); return modelForJob(job, { ...ctx, teamRoles }); } });
     assert.deepEqual([seen[0].model, seen[0].effort], ['claude-sonnet-4-6', 'high']);
     assert.equal(scopes.length, 1, 'the run\'s project dir reads the team roles');
@@ -178,7 +179,7 @@ test('a refusal throws a 409 JobModelRefusal and spawns nothing', async () => {
   const { modelForJob, JobModelRefusal } = await import('../src/core/model-roles.mjs');
   await withRun({ title: 't' }, async ({ id, key }) => {
     const seen = [];
-    await assert.rejects(generatePrDescription(key, id, { runClaudeImpl: async (o) => { seen.push(o); return { text: 'ok' }; },
+    await assert.rejects(generatePrDescription(key, id, { runStepImpl: asLegacyRunner(async (o) => { seen.push(o); return { text: 'ok' }; }),
       pickModel: (job, ctx) => modelForJob(job, { ...ctx, roles: {}, claudeAuth: 'signed-out' }) }),
     (err) => err instanceof JobModelRefusal && err.status === 409 && /Set the Quick jobs role/.test(err.message));
     assert.equal(seen.length, 0);
@@ -189,7 +190,7 @@ test('generatePrDescription: an Azure DevOps target gets the Azure system prompt
   await withRun({ title: 't' }, async ({ id, key }) => {
     const seen = [];
     const fake = async (o) => { seen.push(o); return { text: '## Summary\nok' }; };
-    await generatePrDescription(key, id, { model: 'claude-sonnet-5', forge: 'azure', runClaudeImpl: fake });
+    await generatePrDescription(key, id, { model: 'claude-sonnet-5', forge: 'azure', runStepImpl: asLegacyRunner(fake) });
     assert.equal(seen[0].systemPrompt, prDescriptionSystemPrompt('azure'));
     assert.notEqual(seen[0].systemPrompt, PR_DESCRIPTION_SYSTEM_PROMPT);
   });

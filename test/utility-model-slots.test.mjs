@@ -16,6 +16,7 @@ import { mockSpawnLog } from '../src/core/claude-runner.mjs';
 import { listModels, _setRoleAuthForTests, _resetRoleAuthForTests } from '../src/core/config.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const whome = useTempHome(after);
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK, TITLE: process.env.WORCA_TITLE_MODEL };
@@ -41,7 +42,7 @@ test('overview: a Codex run uses Codex\'s overview slot, read-only; a later defa
   mkdirSync(dir, { recursive: true });
   writeUser({ runEngine: 'claude', utilityModels: { codex: { overview: { model: 'gpt-5.5', effort: 'low' } } } });
   const seen = [];
-  await generateOverview(key, id, { force: true, runClaudeImpl: spy(seen) });
+  await generateOverview(key, id, { force: true, runStepImpl: asLegacyRunner(spy(seen)) });
   assert.equal(seen[0].model, 'gpt-5.5');
   assert.equal(seen[0].effort, 'low');
   assert.equal(seen[0].engine, 'codex');
@@ -53,11 +54,11 @@ test('overview: a Claude run is unchanged unless the project overrides its slot'
   const { id, dir, key } = await seedPipeline(projectDir, { engine: 2, status: 'done' });
   mkdirSync(dir, { recursive: true });
   const seen = [];
-  await generateOverview(key, id, { force: true, runClaudeImpl: spy(seen) });
+  await generateOverview(key, id, { force: true, runStepImpl: asLegacyRunner(spy(seen)) });
   assert.equal(seen[0].model, 'claude-haiku-5-5', 'an empty Quick role: Worca\'s default (#1450), not the CLI default');
   assert.equal('engine' in seen[0], false, 'a Claude spawn carries no engine option');
   writeProjectSettings({ projectKey: key }, { 'models.claude.utility.overview': { model: 'claude-haiku-4-5' } });
-  await generateOverview(key, id, { force: true, runClaudeImpl: spy(seen) });
+  await generateOverview(key, id, { force: true, runStepImpl: asLegacyRunner(spy(seen)) });
   assert.equal(seen[1].model, 'claude-haiku-4-5');
 });
 
@@ -66,14 +67,14 @@ test('PR description: Codex takes its slot; Claude takes a project override in p
   const cx = await seedPipeline(join(whome, 'p-pr-cx'), { engine: 2, runEngine: 'codex', status: 'done', title: 't' });
   writeUser({ utilityModels: { codex: { prDescription: { model: 'gpt-5.5' } } }, prDescriptionModel: 'claude-sonnet-5' });
   const seen = [];
-  await generatePrDescription(cx.key, cx.id, { runClaudeImpl: spy(seen, '## Summary\nx') });
+  await generatePrDescription(cx.key, cx.id, { runStepImpl: asLegacyRunner(spy(seen, '## Summary\nx')) });
   assert.equal(seen[0].model, 'gpt-5.5');
   assert.equal(seen[0].engine, 'codex');
   const cl = await seedPipeline(join(whome, 'p-pr-cl'), { engine: 2, status: 'done', title: 't' });
-  await generatePrDescription(cl.key, cl.id, { runClaudeImpl: spy(seen, '## Summary\nx') });
+  await generatePrDescription(cl.key, cl.id, { runStepImpl: asLegacyRunner(spy(seen, '## Summary\nx')) });
   assert.equal(seen[1].model, 'claude-sonnet-5', 'your Settings pick, as today');
   writeProjectSettings({ projectKey: cl.key }, { 'models.claude.utility.prDescription': { model: 'claude-opus-5-5' } });
-  await generatePrDescription(cl.key, cl.id, { runClaudeImpl: spy(seen, '## Summary\nx') });
+  await generatePrDescription(cl.key, cl.id, { runStepImpl: asLegacyRunner(spy(seen, '## Summary\nx')) });
   assert.equal(seen[2].model, 'claude-opus-5-5');
 });
 
@@ -82,12 +83,12 @@ test('overview and PR description of a Cursor run run on Claude, with Claude\'s 
   mkdirSync(ov.dir, { recursive: true });
   writeUser({ prDescriptionModel: 'claude-sonnet-5' });
   const seen = [];
-  await generateOverview(ov.key, ov.id, { force: true, runClaudeImpl: spy(seen) });
+  await generateOverview(ov.key, ov.id, { force: true, runStepImpl: asLegacyRunner(spy(seen)) });
   assert.equal('engine' in seen[0], false, 'no engine: Claude');
   // One shape for every harness (harness/presets.mjs): Claude Code holds it with no built-in tool and a strict MCP config.
   assert.deepEqual([seen[0].tools, seen[0].strictMcpConfig], [[], true]);
   const pr = await seedPipeline(join(whome, 'p-pr-cu'), { engine: 2, runEngine: 'cursor', status: 'done', title: 't' });
-  await generatePrDescription(pr.key, pr.id, { runClaudeImpl: spy(seen, '## Summary\nx') });
+  await generatePrDescription(pr.key, pr.id, { runStepImpl: asLegacyRunner(spy(seen, '## Summary\nx')) });
   assert.equal('engine' in seen[1], false, 'no engine: Claude');
   assert.equal(seen[1].model, 'claude-sonnet-5', 'Claude\'s Settings pick');
 });
