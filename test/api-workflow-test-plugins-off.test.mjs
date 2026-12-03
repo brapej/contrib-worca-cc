@@ -15,6 +15,7 @@ import { templateRepo } from './helpers/git-dir.mjs';
 import { repoSnapshot } from './helpers/repo-snapshot.mjs';
 import { runSettled } from './helpers/run-settled.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 let homeDir, prevHome, prevEnv, srv, base, runs, _testing, artifacts, real, key, pin, copyDir, settled, executor, realRunClaude, stopRun;
@@ -67,13 +68,13 @@ before(async () => {
   writeFileSync(join(rootDir, '.claude', 'skills', 'hooky', 'SKILL.md'), ROOT_SKILL);
   prevRoot = process.env.WORCA_PROJECTS_ROOT;
   process.env.WORCA_PROJECTS_ROOT = rootDir;
-  executor._testing.runClaude = async (o) => {   // every agent spawn's options, and the root skill it found mounted
+  executor._testing.runStep = asLegacyRunner(async (o) => {   // every agent spawn's options, and the root skill it found mounted
     spawns.push(o);
     const f = join(String(o.cwd || ''), '.claude', 'skills', 'hooky', 'SKILL.md');
     mountedSkill.set(o, existsSync(f) ? readFileSync(f, 'utf8') : null);
     setSkill.set(o, setSkillOf(o));
     return realRunClaude(o);
-  };
+  });
   // O3: the library skill through the real import, in General (every target's set unless left out).
   prevManaged = process.env.WORCA_CLAUDE_MANAGED_SETTINGS;
   process.env.WORCA_CLAUDE_MANAGED_SETTINGS = join(homeDir, 'no-managed.json');   // sideloading allowed whatever this machine says
@@ -110,7 +111,7 @@ before(async () => {
   assert.equal((await post('/api/workflows', GRAPH)).status, 201);
 });
 after(async () => {
-  if (executor) executor._testing.runClaude = null;
+  if (executor) executor._testing.runStep = null;
   if (srv) await new Promise((r) => srv.close(r));
   if (prevHome === undefined) delete process.env.WORCA_HOME; else process.env.WORCA_HOME = prevHome;
   if (prevRoot === undefined) delete process.env.WORCA_PROJECTS_ROOT; else process.env.WORCA_PROJECTS_ROOT = prevRoot;

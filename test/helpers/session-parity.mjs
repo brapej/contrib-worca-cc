@@ -10,6 +10,7 @@ import { runClaude } from '../../src/core/claude-runner.mjs';
 import { _testing as execT } from '../../src/core/graph/executor.mjs';
 import { _testing as hostT } from '../../src/core/session-host.mjs';
 import { projectKey } from '../../src/core/store.mjs';
+import { asLegacyRunner } from './legacy-runner.mjs';
 
 /** → { starts, tokens, raw, hostedOk, sharedOk, briefs, rows, deliveries, artifacts }. `raw`/`briefs` hold every brief of the
  *  run as `systemPrompt + BRIEF_DIVIDER + prompt` of the step's own runOpts: a plain spawn's, a hosted member's (its
@@ -21,7 +22,7 @@ export async function runOnce(workflowId) {
   const orch = createOrchestrator({ projectDir, workflowId, prompt: 'demo', auto: true, claude: { mock: true } });
   orch.on('exec', (e) => { if (e.status === 'start') facts.starts.push([e.nodeId, e.executionId]); });
   orch.on('token', (e) => facts.tokens.push([e.from.node, e.from.port]));          // scheduler.mjs:268-279
-  execT.runClaude = async (opts) => { facts.raw.push(opts.systemPrompt + BRIEF_DIVIDER + opts.prompt); return runClaude(opts); };
+  execT.runStep = asLegacyRunner(async (opts) => { facts.raw.push(opts.systemPrompt + BRIEF_DIVIDER + opts.prompt); return runClaude(opts); });
   hostT.onDefinitions = (defs, memberOpts, member) => {
     const [type, def] = Object.entries(defs).find(([k]) => k.startsWith('worca-x-'));
     facts.hostedOk.push([member.executionId, def.prompt === memberOpts.systemPrompt + BRIEF_DIVIDER + memberOpts.prompt, type]);
@@ -32,7 +33,7 @@ export async function runOnce(workflowId) {
       && turnOpts.prompt === `${SHARED_ROLE_HEADING}${memberOpts.systemPrompt}\n\n${memberOpts.prompt}`]);
     facts.raw.push(memberOpts.systemPrompt + BRIEF_DIVIDER + memberOpts.prompt);
   };
-  try { assert.equal((await orch.run()).status, 'done'); } finally { execT.runClaude = null; hostT.onDefinitions = null; hostT.onSharedTurn = null; }
+  try { assert.equal((await orch.run()).status, 'done'); } finally { execT.runStep = null; hostT.onDefinitions = null; hostT.onSharedTurn = null; }
   const st = orch.getState();
   // Run-specific tokens beyond the master's five (Step 3): the project's store key and folder name (the memory block, the
   // store paths) and the run's checkpoint commit (the reviewer's `git diff <ref>` line).

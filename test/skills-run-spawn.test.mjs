@@ -10,11 +10,12 @@ import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
 import { runAgentExecution, _testing } from '../src/core/graph/executor.mjs';
 import { renderContextAudit, renderSkillAudit } from '../src/core/run-context.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const scratch = tmpDir('worca-skills-spawn-');
 after(() => rmSync(scratch, { recursive: true, force: true }));
-afterEach(() => { _testing.runClaude = null; });
+afterEach(() => { _testing.runStep = null; });
 
 const RO = { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] };
 const DIRS = [join(scratch, 'skills', 'billing'), join(scratch, 'skills', 'general')];
@@ -53,7 +54,7 @@ const agentCtx = (over = {}) => ({
 /** A fake runClaude: `script(opts, n)` answers call n (1-based); every call's options are kept. */
 const seam = (script) => {
   const calls = [];
-  _testing.runClaude = async (opts) => { calls.push(opts); return script(opts, calls.length); };
+  _testing.runStep = asLegacyRunner(async (opts) => { calls.push(opts); return script(opts, calls.length); });
   return calls;
 };
 const refused = () => { throw new Error(REFUSAL); };

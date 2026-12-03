@@ -6,7 +6,20 @@
 //   mcp: { servers: [{name, def, required}], grants: [{server, tool?, text}], only: bool, configPath }
 // Until every caller speaks this form, the two older dialects map onto it here: `sandbox` + `askLockdown` (the other
 // harnesses) and Claude Code's tool lists (`allowedTools`, `tools`, `disallowedTools`), which ride along unchanged in
-// `extras.claude.toolLists` for the one harness that reads them. Pure: no fs.
+// `extras.claude.toolLists` for the one harness that reads them. Pure but for `mcpServersOf`, which reads one file.
+import { readFileSync } from 'node:fs';
+
+const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
+/** The servers of an MCP config file, read once; undefined when there is none or it cannot be read (the adapter says why). */
+export function mcpServersOf(path) {
+  if (typeof path !== 'string' || !path) return undefined;
+  try {
+    const doc = JSON.parse(readFileSync(path, 'utf8'));
+    const servers = doc && isPlain(doc.mcpServers) ? doc.mcpServers : null;
+    return servers ? Object.entries(servers).map(([name, def]) => ({ name, def })) : undefined;
+  } catch { return undefined; }
+}
 
 export const ACCESS_LEVELS = Object.freeze(['locked', 'read', 'write']);
 

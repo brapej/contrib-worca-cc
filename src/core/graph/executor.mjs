@@ -43,7 +43,6 @@ import {
 } from '../claude-runner.mjs';
 import { planPath, reviewPath, writeStepQuestions, writeClarify, appendAuditById } from '../artifacts.mjs';
 import { withRequest } from '../harness/request.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { byActor } from '../identity.mjs';
 import { readReview, classifyAskPayload, readAskFile, safeParseJson } from '../protocol.mjs';
@@ -759,8 +758,8 @@ async function prepare(ctx) {
   return { full, ports, meta, outputs, verdict, role, systemPrompt, prompt, allowedTools, pinIgnoredWarning };
 }
 
-/** Test seam: `runClaude` stands in for the runner on every agent spawn (the sideload safety net's tests). */
-export const _testing = { runClaude: null, treeBusy: null };
+/** Test seam: `runStep` stands in for the step runner on every agent spawn (the sideload safety net's tests). */
+export const _testing = { runStep: null, treeBusy: null };
 
 /** The member a SessionHost dispatches (session groups, Task 45): its ids, the label its definition and dispatch line
  *  carry, and its own model and effort (`_nodeModelPair`, through claudeOpts: `null` when the node pins none — C26). */
@@ -773,9 +772,9 @@ export function memberInfo(full) {
 }
 
 /**
- * Spawn through `runOpts` and capture the session id off the `session` event —
- * `runClaude` resolves `{ text, exitCode }` only. The wrapper forwards every event to
- * the caller's `onEvent` unchanged (runOpts already stamps `role` on it).
+ * Spawn the step's request (stepRequest) and capture the session id off the `session` event —
+ * the step runner resolves `{ text, exitCode }` only. The wrapper forwards every event to
+ * the caller's `onEvent` unchanged (stepRequest already stamps `role` on it).
  *
  * Skills registry safety net (design §4.1, §4.3): a spawn that carried set plugins and exited
  * non-zero BEFORE its init, naming `--plugin-dir` / sideloading (in its error, or in a plain line it
@@ -813,10 +812,8 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
     if (typeof inner === 'function') inner(e);
   };
   request = withRequest(request, { control: { signal: modelGuard ? modelGuard.signal : limit.signal }, observe: { onEvent } });
-  // The seam (Task 45): a session member's request goes to its SessionHost, which runs it as one host turn. An injected
-  // test runner still takes the older options (harness/legacy.mjs).
-  const run = full.sessionHost ? (r) => full.sessionHost.run(r, memberInfo(full))
-    : _testing.runClaude ? (r) => _testing.runClaude(legacyFromRequest(r)) : runStep;
+  // The seam (Task 45): a session member's request goes to its SessionHost, which runs it as one host turn.
+  const run = full.sessionHost ? (r) => full.sessionHost.run(r, memberInfo(full)) : (_testing.runStep || runStep);
   try {
     const { text } = await watchSpawns(limit.watch, () => run(request));
     if (modelGuard?.error) throw modelGuard.error;   // a runner that finished despite the abort still pauses
@@ -838,7 +835,7 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
     const { notable: outside, expected: outsideExpected } = scope.result({ sessionId });
     // Telemetry sees the notable outside paths as one event per spawn (the recorder's `outside` record).
     if (outside.length && typeof inner === 'function') { try { inner({ type: 'scope', paths: outside }); } catch { /* listener */ } }
-    await writeExecManifest(full, { opts: legacyFromRequest(request), prompt, systemPrompt, sessionId, initModel, startedAt, outcome, error: failure, outside, outsideExpected });
+    await writeExecManifest(full, { request, prompt, systemPrompt, sessionId, initModel, startedAt, outcome, error: failure, outside, outsideExpected });
   }
 }
 

@@ -33,3 +33,23 @@ test('every key runOpts sets is one the request shim maps, and the request is bu
   assert.deepEqual([...seen].filter((k) => !LEGACY_OPTION_KEYS.includes(k)), []);
   assert.ok(seen.size >= 35, `${seen.size} keys seen`);
 });
+
+test('the run manifest hashes what worca passed a step the same way as when steps spoke the older options (R10)', async () => {
+  const { createHash } = await import('node:crypto');
+  const { worcaSettingsHash } = await import('../src/core/graph/exec-manifest.mjs');
+  const { legacyFromRequest } = await import('../src/core/harness/legacy.mjs');
+  const sha = (t) => createHash('sha256').update(String(t)).digest('hex');
+  for (const c of [{}, CONTEXTS[1], { mcpStrict: true, mcpDisallowed: ['mcp__a__b'] }, { claudeSettingSources: null }, { pluginsOff: true }]) {
+    const ctx = { ...base(), ...c, claudeOpts: { ...base().claudeOpts, ...(c.claudeOpts || {}) } };
+    const request = stepRequest(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read', 'Bash'] });
+    const o = legacyFromRequest(request);
+    const before = sha(JSON.stringify({ tools: o.tools ?? o.allowedTools ?? null, permissionRules: o.permissionRules ?? null,
+      extraSettings: o.extraSettings ?? null, disallowedTools: o.disallowedTools ?? null, settingSources: o.settingSources ?? null }));
+    assert.equal(worcaSettingsHash(request), before, JSON.stringify(c));
+  }
+  // One fixed step, pinned: the hash two runs of the same setup compare by.
+  const fixed = stepRequest({ ...base(), claudeOpts: { mock: true, permissionRules: { deny: ['Bash(curl:*)'] } } },
+    { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read', 'Bash'] });
+  assert.equal(worcaSettingsHash(fixed), sha(JSON.stringify({ tools: ['Read', 'Bash', 'WebFetch', 'ToolSearch'], permissionRules: { deny: ['Bash(curl:*)'] },
+    extraSettings: { autoMemoryEnabled: false }, disallowedTools: null, settingSources: ['project'] })));
+});

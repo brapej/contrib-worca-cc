@@ -21,6 +21,7 @@ import { getTicket } from '../src/core/scheduler.mjs';
 import { slicePrPreamble } from '../src/core/shape/features.mjs';
 import { normalizeDecisions } from '../src/shared/review/decisions.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -34,7 +35,7 @@ before(async () => {
   process.env.USERPROFILE = sandboxHome;
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
 });
-afterEach(() => { delete process.env.WORCA_MOCK_UNCOVERED; delete process.env.WORCA_MOCK_DIFF_UNCOVERED; _testing.runClaude = null; });
+afterEach(() => { delete process.env.WORCA_MOCK_UNCOVERED; delete process.env.WORCA_MOCK_DIFF_UNCOVERED; _testing.runStep = null; });
 after(async () => {
   for (const k of ENV) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
   await rm(sandboxHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -128,12 +129,12 @@ test('a bad pick is refused and writes nothing: 422, the file bytes equal, the a
 
 test('an unreadable decisions file asks with plan.error; Try again after the fix asks with the criteria', async () => {
   let decisionsPath = null;
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUTS: (.+)$/m.exec(o.prompt);
     if (m) { decisionsPath = m[1].split('|')[0]; await writeFile(decisionsPath, '{ not json', 'utf8'); }
     return out;
-  };
+  });
   const seen = [];
   const h = start({}, async (q, orch) => {
     seen.push({ node: q.nodeId, error: q.plan.error?.message || null, criteria: !!q.plan.criteria });
@@ -164,12 +165,12 @@ async function repeatCriterion(file) {
 
 test('a failing criteria check refuses approve; Ask for changes redrafts, and an edit during the hold is checked again at approve', async () => {
   let refined = 0;
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUT: (.+)$/m.exec(o.prompt);
     if (m && (refined += 1) === 1) await repeatCriterion(m[1].trim());
     return out;
-  };
+  });
   const seen = [];
   const h = start({}, async (q, orch) => {
     if (!isReqAsk(q)) return approve(q, orch);
@@ -301,7 +302,7 @@ const isOutlineAsk = (q) => q.kind === 'plan' && !!q.plan?.outline;
 const SLICE1 = ['R-po-1', 'R-po-2', 'R-arch-1', 'R-ux-1'];
 const capturePrompts = () => {
   const prompts = [];
-  _testing.runClaude = (o) => { prompts.push(o.prompt); return runClaude(o); };
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
   return prompts;
 };
 const checklistOf = (prompts, role) => prompts.filter((p) => new RegExp(`^MOCK_PERSPECTIVE: ${role}$`, 'm').test(p))
@@ -361,7 +362,7 @@ test('the slice 2 ticket\'s prompt contains `Satisfies: R-qa-1, R-sec-1, R-sec-2
 });
 
 test('code review: R-arch-1 met by Requirements does not satisfy the plan\'s R-arch-1', async () => {
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     const role = /^MOCK_ROLE: code-review$/m.test(o.prompt) && (/^MOCK_PERSPECTIVE: (\w+)$/m.exec(o.prompt) || [])[1];
     const json = role && /^MOCK_CYCLE: 1$/m.test(o.prompt) && (/^MOCK_JSON: (.+)$/m.exec(o.prompt) || [])[1];
@@ -372,7 +373,7 @@ test('code review: R-arch-1 met by Requirements does not satisfy the plan\'s R-a
       await writeFile(json, JSON.stringify(v), 'utf8');
     }
     return out;
-  };
+  });
   const h = start({ prompt: SLICED });
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -388,7 +389,7 @@ const reviewRounds = (orch) => orch.state.roleReviews.rounds.filter((r) => r.nod
 
 test('code review: a round 2 that re-runs only Requirements keeps the skipped roles\' plan checklist; one fix, then done', async () => {
   process.env.WORCA_MOCK_DIFF_UNCOVERED = 'R-ux-1';
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     const role = /^MOCK_ROLE: code-review$/m.test(o.prompt) && (/^MOCK_PERSPECTIVE: (\w+)$/m.exec(o.prompt) || [])[1];
     const json = role && role !== 'requirements' && /^MOCK_CYCLE: 1$/m.test(o.prompt) && (/^MOCK_JSON: (.+)$/m.exec(o.prompt) || [])[1];
@@ -398,7 +399,7 @@ test('code review: a round 2 that re-runs only Requirements keeps the skipped ro
       await writeFile(json, JSON.stringify(v), 'utf8');
     }
     return out;
-  };
+  });
   const h = start({ prompt: SLICED });
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -802,7 +803,7 @@ test('D7: a marked run\'s requirement picks are the person\'s decision, with eac
 test('slice 13: a long question is stored cut to 200 characters in the pick\'s facts', () => withSmallRuns(true, async () => {
   const long = `Which of these ${'very '.repeat(45)}long choices applies?`;
   assert.ok(long.length > 200 && long.length <= 300, String(long.length));
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUTS: (.+)$/m.exec(o.prompt);
     if (m) {
@@ -811,7 +812,7 @@ test('slice 13: a long question is stored cut to 200 characters in the pick\'s f
       ] }), 'utf8');
     }
     return out;
-  };
+  });
   const h = startSR();
   const res = await h.done;
   assert.equal(res.status, 'done', `${res.error} | ${h.orch.pauseDetail}`);
@@ -1112,7 +1113,7 @@ test('B4: objections every round: thorough challenges 3 times with one refine af
     assert.equal(ask.plan.challenge.open, 1);
     assert.equal(ask.plan.challenge.rounds, want.length / 2);
     assert.ok(auditOf(h.orch).some((x) => x.startsWith('Slice outline **approve** (round 1 · 1 objection kept)')), position);
-    _testing.runClaude = null;
+    _testing.runStep = null;
   }
 });
 

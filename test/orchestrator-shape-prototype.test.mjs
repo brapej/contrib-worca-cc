@@ -33,7 +33,7 @@ before(async () => {
   process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1';
   process.env.WORCA_MOCK = '1';
 });
-afterEach(() => { _testing.runClaude = null; delete process.env.WORCA_MOCK_PROTO_REMARK; delete process.env.WORCA_MOCK_PROTO_REVIEW; });
+afterEach(() => { _testing.runStep = null; delete process.env.WORCA_MOCK_PROTO_REMARK; delete process.env.WORCA_MOCK_PROTO_REVIEW; });
 after(async () => {
   for (const k of ENV) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
   await rm(sandboxHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });

@@ -18,6 +18,7 @@ import { MOCK_OUTLINE } from '../src/core/engines/mock.mjs';
 import { getTicket } from '../src/core/scheduler.mjs';
 import { readNightDecisions } from '../src/core/night/store.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -690,7 +691,7 @@ test('B4: ctx.shapeSlicing.care is the run\'s Care and the Planner prompt names 
   try {
     for (const [position, cap] of [['lean', 3], ['balanced', 3], ['thorough', 2]]) {
       const prompts = [];
-      _testing.runClaude = (o) => { prompts.push(o.prompt); return runClaude(o); };
+      _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
       let care = null;
       const h = start({ position, beforeSpawn: (nc, ctx) => { if (ctx.shapeSlicing && care === null) care = ctx.shapeSlicing.care; } },
         (q, orch) => orch.answer(q.id, { decision: 'stop' }));
@@ -699,7 +700,7 @@ test('B4: ctx.shapeSlicing.care is the run\'s Care and the Planner prompt names 
       assert.ok(prompts.some((p) => p.includes(`each owns 1 to ${cap} agreed requirements`)), position);
     }
   } finally {
-    _testing.runClaude = null;
+    _testing.runStep = null;
     if (prev === undefined) delete process.env.WORCA_FLAGS; else process.env.WORCA_FLAGS = prev;
   }
 });

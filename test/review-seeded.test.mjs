@@ -19,6 +19,7 @@ import { getDb } from '../src/core/db.mjs';
 import { reviewQuality } from '../src/core/stats.mjs';
 import { roleCounts } from '../src/shared/review/findings.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -37,7 +38,7 @@ before(async () => {
   delete process.env.WORCA_MOCK_CONFLICTS;
   process.env.WORCA_MOCK_DISPOSITIONS = JSON.stringify(FIXTURE.dispositions);
 });
-afterEach(() => { _testing.runClaude = null; });
+afterEach(() => { _testing.runStep = null; });
 after(async () => {
   for (const k of ENV) {
     if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k];
@@ -80,18 +81,18 @@ function findPlanted(defects, roleReviews) {
 let orch = null;
 before(async () => {
   const { id: workflowId } = await writeGraphWorkflow({ ...GRAPH });
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     const out = await runClaude(o);
     // The recorded verdict replaces the mock reviewer's: the orchestrator reads it only after every slice has returned.
     const role = marker(o.prompt, 'MOCK_PERSPECTIVE');
     const json = marker(o.prompt, 'MOCK_JSON');
     if (role && json && FIXTURE.verdicts[role]) await writeFile(json, JSON.stringify(FIXTURE.verdicts[role]));
     return out;
-  };
+  });
   orch = createOrchestrator({ projectDir: gitDir('review-seeded'), workflowId, prompt: 'demo', claude: { mock: true } });
   orch.on('question', (q) => setImmediate(() => orch.answer(q.id, q.kind === 'plan' ? { decision: 'approve' } : { answers: [] })));
   const res = await orch.run();
-  _testing.runClaude = null;
+  _testing.runStep = null;
   assert.equal(res.status, 'done', res.error);
 });
 

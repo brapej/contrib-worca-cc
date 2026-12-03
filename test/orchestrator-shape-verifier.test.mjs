@@ -21,6 +21,7 @@ import { createSliceFeature } from '../src/core/shape/features.mjs';
 import { projectKey } from '../src/core/store.mjs';
 import { seedPipelineRow } from './helpers/db-seed.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -36,7 +37,7 @@ before(async () => {
   process.env.WORCA_FLAGS = 'shaperSmallRuns';
 });
 afterEach(async () => {
-  delete process.env.WORCA_MOCK_VERIFY; _testing.runClaude = null;
+  delete process.env.WORCA_MOCK_VERIFY; _testing.runStep = null;
   await setNightMode(null); await setNightModeToggle('auto');   // slice 10: no Away setting leaks into the next case
 });
 after(async () => {
@@ -56,10 +57,10 @@ function start({ round = 1, fixCycles = 1, extra = 0, on = {}, afterSpawn = null
     claude: { mock: true }, ...(auto ? { auto: true } : {}),
     shape: { verify: { featureId: 'feat_x', round, fixCycles, extra, owned: OWNED.map((o) => o.id), head: { index: 3, pipelineId: 'p3' }, ...ref } } });
   const asked = [];
-  _testing.runClaude = async (o) => {
+  _testing.runStep = asLegacyRunner(async (o) => {
     if (afterSpawn) { const r = await afterSpawn(o); if (r !== undefined) return r; }
     return runClaude(o);
-  };
+  });
   orch.on('question', (q) => {
     asked.push(q);
     const own = on[q.kind];

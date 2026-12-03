@@ -18,6 +18,7 @@ import {
 } from '../src/core/graph/executor.mjs';
 import { READ_WRITE_TOOLS, IMPLEMENTER_TOOLS, MEMORY_TOOLS } from '../src/core/phases.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 // `store:'project'` allocations resolve under worcaHome() — MANDATORY isolation:
 // projects.mjs throws under node:test when WORCA_HOME is unset.
@@ -304,14 +305,14 @@ test('8b E1: a verifier that never wrote its verdict PAUSES the node (VERDICT_MI
 
 test('8c a verdict file that EXISTS but is garbage fails the execution', async () => {
   const c = ctx8();
-  _testing.runClaude = async () => { writeFileSync(c.verdict.path, '{"issues": [ truncated', 'utf8'); return { text: 'done' }; };
+  _testing.runStep = asLegacyRunner(async () => { writeFileSync(c.verdict.path, '{"issues": [ truncated', 'utf8'); return { text: 'done' }; });
   try {
     await assert.rejects(() => runAgentExecution(c), (e) => {
       assert.equal(e.code, 'BAD_VERDICT');
       assert.equal(e.message, `verdict file is not a review JSON: ${c.verdict.path} — expected { "issues": [ … ] }`);
       return true;
     });
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('8d E8: an output the verdict fires that the agent never wrote does not publish', async () => {
@@ -326,7 +327,7 @@ test('8d E8: an output the verdict fires that the agent never wrote does not pub
   const c = ctx8({ node: nodeObj, nodeId: 'n_m', meta: PRODUCER, ports: PRODUCER, bindings: { task: { type: 'md', path: '/abs/task.md' } },
     outputs: allocateOutputs({ node: nodeObj, ports: PRODUCER, ordinal: 1, runCtx: rc }), verdict: null });
   let write = '';
-  _testing.runClaude = async () => { if (write !== null) writeFileSync(c.outputs.plan.path, write, 'utf8'); return { text: 'done' }; };
+  _testing.runStep = asLegacyRunner(async () => { if (write !== null) writeFileSync(c.outputs.plan.path, write, 'utf8'); return { text: 'done' }; });
   try {
     write = null;   // never written
     await assert.rejects(() => runAgentExecution(c), (e) => {
@@ -340,7 +341,7 @@ test('8d E8: an output the verdict fires that the agent never wrote does not pub
     write = '# plan\n';   // written: publishes; the unfired blocking `extra` is not required
     const ok = await runAgentExecution(c);
     assert.equal(ok.outputs.plan.path, c.outputs.plan.path);
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('8e E6: a retry never reads the previous attempt\'s output or verdict; a bound input is never cleared', async () => {
@@ -351,11 +352,11 @@ test('8e E6: a retry never reads the previous attempt\'s output or verdict; a bo
   const input = join(pipelineDir, 'in-place.md');
   writeFileSync(input, 'input', 'utf8');
   let sawVerdict = null;
-  _testing.runClaude = async () => {
+  _testing.runStep = asLegacyRunner(async () => {
     let v = true; try { readFileSync(c.verdict.path); } catch { v = false; }
     sawVerdict = v;
     return { text: 'hit its turn cap' };   // writes nothing this time
-  };
+  });
   try {
     await assert.rejects(() => runAgentExecution({ ...c, bindings: { ...c.bindings, inPlace: { type: 'md', path: input } } }),
       (e) => e.code === 'VERDICT_MISSING');
@@ -365,7 +366,7 @@ test('8e E6: a retry never reads the previous attempt\'s output or verdict; a bo
     writeFileSync(c.verdict.path, JSON.stringify({ issues: [], summary: 'own write' }), 'utf8');
     const r = await runAgentExecution({ ...c, resumeSessionId: 'sess-1' });
     assert.equal(r.verdict.summary, 'own write');
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 // ── flow executors ───────────────────────────────────────────────────────────
@@ -706,10 +707,10 @@ test('#1067 E4: the time-limit watchdog never holds the process open — a spawn
   const base = timers();
   let pending = null;
   let late = null;
-  _testing.runClaude = (opts) => {
+  _testing.runStep = asLegacyRunner((opts) => {
     if (!pending) { pending = true; return new Promise(() => {}); }                  // never settles: stop() never runs
     late = opts.onEvent; return Promise.resolve({ text: 'ok' });
-  };
+  });
   // A node has no limit unless it sets one (#1646), so the watchdog under test needs both set.
   const limited = () => ctx8({ node: { id: 'n_c', kind: 'agent', key: 'custom', config: { timeLimitMinutes: 90, idleLimitMinutes: 20 }, agentPrompt: 'x', tools: [] },
     signal: new AbortController().signal });
@@ -720,7 +721,7 @@ test('#1067 E4: the time-limit watchdog never holds the process open — a spawn
     await runAgentExecution(limited()).catch(() => {});   // its outputs check is not the point
     late({ type: 'text', text: 'after the turn' });                                   // a session host's trailing event
     assert.equal(timers(), base, 'an event after the spawn ended re-arms no timer');
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 // ── node time limits: per node, off by default (#1646) ───────────────────────
@@ -755,19 +756,19 @@ async function fakedSpawn(t, config, { pid = null, busy = false, ...ctxOver } = 
   let resolve = null;
   const probed = [];
   _testing.treeBusy = async (p) => { probed.push(p); return busy; };
-  _testing.runClaude = (o) => new Promise((res, rej) => {
+  _testing.runStep = asLegacyRunner((o) => new Promise((res, rej) => {
     opts = o;
     resolve = res;
     if (pid != null) noteSpawned(pid);
     const aborted = () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     if (o.signal.aborted) aborted(); else o.signal.addEventListener('abort', aborted, { once: true });
-  });
+  }));
   const stop = new AbortController();
   let ended = false;
   const done = runAgentExecution(limitCtx(config, { signal: stop.signal, ...ctxOver })).then(() => null, (e) => e)
     .finally(() => { ended = true; });
   // A failed assertion leaves the spawn pending: end it, and only then hand the seams to the next test.
-  t.after(async () => { stop.abort(); await done; _testing.runClaude = null; _testing.treeBusy = null; });
+  t.after(async () => { stop.abort(); await done; _testing.runStep = null; _testing.treeBusy = null; });
   const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r)); };
   while (!opts) {
     if (ended) assert.fail(`the spawn ended before the agent ran: ${(await done)?.message}`);
@@ -813,7 +814,7 @@ test('E4 a node with no limit schedules no watchdog (R-arch-2, R-qa-1, R-qa-6)',
   const spawn = async (config) => {
     let release;
     let started = false;
-    _testing.runClaude = () => new Promise((resolve) => { noteSpawned(4242); started = true; release = () => resolve({ text: 'ok' }); });
+    _testing.runStep = asLegacyRunner(() => new Promise((resolve) => { noteSpawned(4242); started = true; release = () => resolve({ text: 'ok' }); }));
     delays.length = 0;
     const done = runAgentExecution(limitCtx(config)).then(() => null, (e) => e);
     while (!started) await new Promise((r) => setImmediate(r));
@@ -829,7 +830,7 @@ test('E4 a node with no limit schedules no watchdog (R-arch-2, R-qa-1, R-qa-6)',
     // Positive control: the same spawn with an idle limit does arm its timer, so the spy sees the engine's timers.
     const idle = await spawn({ idleLimitMinutes: 600 });
     assert.deepEqual(idle.long, [36_000_000], 'one idle timer, no wall timer beside it');
-  } finally { _testing.runClaude = null; _testing.treeBusy = null; }
+  } finally { _testing.runStep = null; _testing.treeBusy = null; }
 });
 
 test('R-po-1: with no limit set, a node quiet for 45 min and running for 12 hours is never stopped by time (faked timers)', async (t) => {
@@ -946,10 +947,10 @@ test('E4 a limit past setTimeout\'s 32-bit maximum is clamped, not fired at once
   t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => { delays.push(ms); return real(fn, ms, ...args); });
   let opts = null;
   let release;
-  _testing.runClaude = (o) => new Promise((resolve, reject) => {
+  _testing.runStep = asLegacyRunner((o) => new Promise((resolve, reject) => {
     opts = o; release = () => resolve({ text: 'ok' });
     o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
-  });
+  }));
   try {
     const done = runAgentExecution(limitCtx({ timeLimitMinutes: 100000, idleLimitMinutes: 100000 })).then(() => null, (e) => e);
     while (!opts) await new Promise((r) => setImmediate(r));
@@ -958,13 +959,13 @@ test('E4 a limit past setTimeout\'s 32-bit maximum is clamped, not fired at once
     assert.ok(delays.length >= 2 && delays.every((ms) => ms <= 2 ** 31 - 1), `no delay above the maximum: ${delays}`);
     release();
     assert.notEqual((await done)?.errorClass, 'time_limit');
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('E4 two nodes, own limits: each hit names its node, limit and value; the node without one runs on (R-qa-7)', async () => {
   const run = async (id, config, fake) => {
-    _testing.runClaude = fake;
-    try { return await runAgentExecution(limitCtx(config, { id })).then(() => null, (e) => e); } finally { _testing.runClaude = null; }
+    _testing.runStep = asLegacyRunner(fake);
+    try { return await runAgentExecution(limitCtx(config, { id })).then(() => null, (e) => e); } finally { _testing.runStep = null; }
   };
   const wall = await run('n_plan', { timeLimitMinutes: 0.002 }, hang(10));          // chatty, but too long
   assert.equal(wall?.code, 'NODE_TIME_LIMIT');
@@ -986,12 +987,12 @@ test('E4 two nodes, own limits: each hit names its node, limit and value; the no
 
 test('E4: a real abort (Stop/Pause) stays an abort, never a time limit', async () => {
   const ac = new AbortController();
-  _testing.runClaude = hang(0);
+  _testing.runStep = asLegacyRunner(hang(0));
   try {
     const p = runAgentExecution(ctx8({ signal: ac.signal })).then(() => null, (e) => e);
     setTimeout(() => ac.abort(), 5);
     assert.equal((await p).name, 'AbortError');
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('#1450 init guard: a premium [init] model nobody chose stops the spawn with model_confirm; no modelGuard → no guard', async () => {
@@ -1007,8 +1008,8 @@ test('#1450 init guard: a premium [init] model nobody chose stops the spawn with
   const run = async (claudeOpts, model) => {
     const c = ctx8({ node: { id: 'n_c', kind: 'agent', key: 'custom', config: {}, agentPrompt: 'x', tools: [] }, signal: new AbortController().signal,
       claudeOpts: { mock: true, ...claudeOpts }, onEvent: (e) => seenEvents.push(e) });
-    _testing.runClaude = initThenHang(model);
-    try { return await runAgentExecution(c).then(() => null, (e) => e); } finally { _testing.runClaude = null; }
+    _testing.runStep = asLegacyRunner(initThenHang(model));
+    try { return await runAgentExecution(c).then(() => null, (e) => e); } finally { _testing.runStep = null; }
   };
   const err = await run({ modelGuard: guard() }, 'claude-fable-5-2');
   assert.equal(err?.errorClass, 'model_confirm');
@@ -1038,9 +1039,9 @@ test('E4: a silent agent whose process tree is still working gets another idle w
   const run = async (spawn, busy) => {
     const c = ctx8({ node: { id: 'n_c', kind: 'agent', key: 'custom', config: { idleLimitMinutes: 0.0005, timeLimitMinutes: 1 }, agentPrompt: 'x', tools: [] }, signal: new AbortController().signal });
     const probed = [];
-    _testing.runClaude = spawn;
+    _testing.runStep = asLegacyRunner(spawn);
     _testing.treeBusy = async (pid) => { probed.push(pid); return busy(); };
-    try { return { err: await runAgentExecution(c).then(() => null, (e) => e), probed }; } finally { _testing.runClaude = null; _testing.treeBusy = null; }
+    try { return { err: await runAgentExecution(c).then(() => null, (e) => e), probed }; } finally { _testing.runStep = null; _testing.treeBusy = null; }
   };
   // Busy for the whole spawn: never an idle stop (the outputs check after it is not the point).
   const kept = await run(silent(200), () => true);
@@ -1061,10 +1062,10 @@ test('E4: output during the busy probe wins over its answer; a spawn that ends d
     let release;
     const gate = new Promise((r) => { release = r; });
     const probes = [];
-    _testing.runClaude = (opts) => spawn(opts, release);
+    _testing.runStep = asLegacyRunner((opts) => spawn(opts, release));
     _testing.treeBusy = async (pid, o) => { probes.push(o); await gate; return false; };
     try { return { err: await runAgentExecution(ctx8({ node, signal: new AbortController().signal })).then(() => null, (e) => e), probes }; }
-    finally { _testing.runClaude = null; _testing.treeBusy = null; }
+    finally { _testing.runStep = null; _testing.treeBusy = null; }
   };
   // Speaks once the probe started, then finishes: the stale "idle" never stops it.
   const spoke = await run((opts, release) => new Promise((resolve) => {
@@ -1094,7 +1095,7 @@ test('E9/E10: each spawn appends a manifest line (prompt hashes, model, effort, 
     onEvent: (e) => events.push(e) });
   // A Bash path counts only when its first segment exists: /private on macOS, /tmp elsewhere.
   const scratch = `${existsSync('/private/tmp') ? '/private/tmp' : '/tmp'}/claude-501/other-session/scratchpad/tree/a.mjs`;
-  _testing.runClaude = async (opts) => {
+  _testing.runStep = asLegacyRunner(async (opts) => {
     opts.onEvent({ type: 'session', sessionId: 's-1', model: 'claude-opus-5-5-20261001', init: true });
     opts.onEvent({ type: 'tool', parentId: null, calls: [
       { name: 'Read', input: { file_path: join(projectDir, 'src/in.mjs') } },          // inside: not recorded
@@ -1103,7 +1104,7 @@ test('E9/E10: each spawn appends a manifest line (prompt hashes, model, effort, 
     ] });
     writeFileSync(c.verdict.path, JSON.stringify({ issues: [], summary: 'ok' }), 'utf8');
     return { text: 'done' };
-  };
+  });
   try {
     const r = await runAgentExecution(c);
     assert.ok(!r.warnings.some((w) => w.includes('outside its checkout')), 'no banner text: ' + JSON.stringify(r.warnings));
@@ -1128,7 +1129,7 @@ test('E9/E10: each spawn appends a manifest line (prompt hashes, model, effort, 
     assert.deepEqual(m.outsideExpected, []);
     assert.equal(m.outcome, 'ok');
     assert.ok(events.some((e) => e.type === 'scope' && e.paths.length === 1), 'telemetry gets the outside paths');
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('E9: the node\'s own port files and Bash words that are not paths are not "outside"; real outside paths still are', async () => {
@@ -1145,16 +1146,16 @@ test('E9: the node\'s own port files and Bash words that are not paths are not "
   const run = async (calls) => {
     const c = ctx8({ outputs: { review: { path: planOut, store: 'project' } }, verdict: { path: verdictFile },
       bindings: { plan: { type: 'md', path: planIn } }, questionsFile: asks, shapeSlicing: { file: slices } });
-    _testing.runClaude = async (opts) => {
+    _testing.runStep = asLegacyRunner(async (opts) => {
       opts.onEvent({ type: 'tool', parentId: null, calls });
       writeFileSync(verdictFile, JSON.stringify({ issues: [], summary: 'ok' }), 'utf8');
       return { text: 'done' };
-    };
+    });
     try {
       const r = await runAgentExecution(c);
       assert.ok(!r.warnings.some((w) => w.includes('outside its checkout')), JSON.stringify(r.warnings));
       return r.scope ? r.scope.notable.map((p) => p.path) : [];
-    } finally { _testing.runClaude = null; }
+    } finally { _testing.runStep = null; }
   };
   // (a) its output, input, verdict, questions and slicing files are its own, wherever worca put them
   assert.deepEqual(await run([
@@ -1287,20 +1288,20 @@ test('E9: createScopeWatch splits the paths into expected (own run, own session,
 
 test('E10: the run\'s frozen memory manifest wins over listing the rules copy', async () => {
   const c = ctx8({ memoryMode: 'frozen', memoryManifest: { set: 'abc', files: [{ path: 'project/a.md', sha256: 'h1', bytes: 3, roles: ['x'] }] } });
-  _testing.runClaude = async () => { writeFileSync(c.verdict.path, JSON.stringify({ issues: [] }), 'utf8'); return { text: 'ok' }; };
+  _testing.runStep = asLegacyRunner(async () => { writeFileSync(c.verdict.path, JSON.stringify({ issues: [] }), 'utf8'); return { text: 'ok' }; });
   try {
     await runAgentExecution(c);
     const m = readFileSync(join(pipelineDir, 'executions.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1);
     assert.deepEqual(m.memory, { mode: 'frozen', set: 'abc', files: [{ path: 'project/a.md', sha256: 'h1' }] });
-  } finally { _testing.runClaude = null; }
+  } finally { _testing.runStep = null; }
 });
 
 test('E1/E8: a spawn that stopped to ask questions is not checked yet — the resumed spawn is', async () => {
   const qf = join(pipelineDir, 'asked-questions.json');
   const c = ctx8({ questionsFile: qf });
-  _testing.runClaude = async () => { writeFileSync(qf, JSON.stringify({ questions: [{ id: 'q1', question: 'Which?', options: ['a', 'b'] }] }), 'utf8'); return { text: 'asking' }; };
+  _testing.runStep = asLegacyRunner(async () => { writeFileSync(qf, JSON.stringify({ questions: [{ id: 'q1', question: 'Which?', options: ['a', 'b'] }] }), 'utf8'); return { text: 'asking' }; });
   try {
     const r = await runAgentExecution(c);
     assert.equal(r.verdict.missing, true, 'no verdict yet, and no throw');
-  } finally { _testing.runClaude = null; rmSync(qf, { force: true }); }
+  } finally { _testing.runStep = null; rmSync(qf, { force: true }); }
 });

@@ -33,6 +33,7 @@ import { shapeRequirementsEligible } from '../src/shared/shape/requirements.mjs'
 import { criterionIds } from '../src/shared/review/coverage.mjs';
 import { getTicket } from '../src/core/scheduler.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -51,7 +52,7 @@ before(async () => {
   // The default starter has had their once-only sentence, so the stories below carry no `intro`, whatever the order.
   seedPerson('ana', { storyIntroSeen: true });
 });
-afterEach(() => { _setGuideCheckForTest(null); STORY_READ._setStoryReadForTest?.(null); _testing.runClaude = null; });
+afterEach(() => { _setGuideCheckForTest(null); STORY_READ._setStoryReadForTest?.(null); _testing.runStep = null; });
 after(async () => {
   for (const k of ENV) { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k]; }
   await rm(sandboxHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
@@ -1726,7 +1727,7 @@ const SMALL_ROLES = ['clarify', 'planner-plan'];
 /** Every agent prompt of the runs this test starts, in spawn order. */
 function capturePrompts() {
   const prompts = [];
-  _testing.runClaude = (o) => { prompts.push(o.prompt); return runClaude(o); };
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
   return prompts;
 }
 const mockRoleOf = (p) => (/^MOCK_ROLE: (\S+)$/m.exec(p) || [])[1] || null;
