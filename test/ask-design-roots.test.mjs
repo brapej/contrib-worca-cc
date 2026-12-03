@@ -15,6 +15,7 @@ import { askFileRoots, defaultFileDeps, createAskFileReader } from '../src/core/
 import { buildMcpConfig } from '../src/core/ask/spawn.mjs';
 import { buildSystemPrompt, DESIGN_CHAT_RULES, DESIGN_LOCKED_FILES } from '../src/core/ask/prompt.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 // settings.json lives under $HOME/.worca-cc (the Ask slot, the Ask caps): HOME is a scratch dir too.
@@ -221,13 +222,13 @@ const mcpEnv = (o) => JSON.parse(readFileSync(o.mcpConfigPath, 'utf8')).mcpServe
 
 test('the wiring: a Codex turn keeps designRoots and hands them to its MCP config, or to the relay that runs its tools', async () => {
   const seen = [];
-  const turn = codexTurn(seed(), { designRoots: { workDir: WORK, projectDir: P } }, { runClaudeImpl: async (o) => { seen.push(mcpEnv(o)); return reply(o); } });
+  const turn = codexTurn(seed(), { designRoots: { workDir: WORK, projectDir: P } }, { runStepImpl: asLegacyRunner(async (o) => { seen.push(mcpEnv(o)); return reply(o); }) });
   assert.deepEqual(turn.designRoots, { workDir: WORK, projectDir: P }, 'createAskTurn takes the option');
   assert.equal((await turn.run()).status, 'done');
   assert.deepEqual(JSON.parse(seen[0].WORCA_ASK_DESIGN_ROOTS), { workDir: WORK, projectDir: P });
   // Without design roots the config is what it was.
   const plain = [];
-  const without = codexTurn(seed(), {}, { runClaudeImpl: async (o) => { plain.push(mcpEnv(o)); return reply(o); } });
+  const without = codexTurn(seed(), {}, { runStepImpl: asLegacyRunner(async (o) => { plain.push(mcpEnv(o)); return reply(o); }) });
   assert.equal(without.designRoots, null);
   await without.run();
   assert.equal('WORCA_ASK_DESIGN_ROOTS' in plain[0], false);
@@ -237,7 +238,7 @@ test('the wiring: a Codex turn keeps designRoots and hands them to its MCP confi
   await codexTurn(seed(), { designRoots: { workDir: WORK } }, {
     claimAgentFile: () => {},
     agentRelay: (a) => { relayArgs = a; return { url: 'http://127.0.0.1:1/api/ask/relay', token: 't', dispose() {} }; },
-    runClaudeImpl: async (o) => { relayed.push(mcpEnv(o)); return reply(o); },
+    runStepImpl: asLegacyRunner(async (o) => { relayed.push(mcpEnv(o)); return reply(o); }),
   }).run();
   assert.deepEqual(relayArgs.designRoots, { workDir: WORK });
   assert.equal('WORCA_ASK_DESIGN_ROOTS' in relayed[0], false, 'the relay\'s child holds no roots');

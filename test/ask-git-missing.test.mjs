@@ -16,6 +16,7 @@ import { createThread, appendMessage } from '../src/core/ask/store.mjs';
 import { defaultActionsDeps } from '../src/core/ask/actions-deps.mjs';
 import { _testing as cap } from '../src/core/git-available.mjs';
 import { buildSystemPrompt, noGitSystemRules, ASK_SYSTEM_RULES, ASK_HOSTING_RULE, ASK_NO_GIT_RULE_7 } from '../src/core/ask/prompt.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -103,10 +104,10 @@ test('Ask without git: the wiring (tool server, turn, child main)', async () => 
           model: 'claude-opus-5-5', effort: 'high', resumeSessionId: null, firstTurn: false, firstText: 'hi', deterministicTitle: null, mock: null, attachmentNames: {},
           deps: { gitAvailable: () => git, onFrame: () => {}, onOutOfTurn: () => {}, generateTitle: async () => '', failedBecauseSignedOut: async () => false,
             claudeAuthState: async () => 'unknown', suggestionsEnabled: () => false,
-            runClaudeImpl: async (opts) => {
+            runStepImpl: asLegacyRunner(async (opts) => {
               seen[git] = { env: JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')).mcpServers.worca.env, note: opts.appendSubagentSystemPrompt };
               throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-            } } });
+            }) } });
         await turn.run();
       }
       assert.equal(seen.true.env.WORCA_GIT, '1'); assert.match(seen.true.note, /read-only detached worktrees/);
@@ -145,10 +146,10 @@ test('Ask without git: the turn default', async () => {
           model: 'claude-opus-5-5', effort: 'high', resumeSessionId: null, firstTurn: false, firstText: 'hi', deterministicTitle: null, mock: null, attachmentNames: {},
           deps: { onFrame: () => {}, onOutOfTurn: () => {}, generateTitle: async () => '', failedBecauseSignedOut: async () => false,
             claudeAuthState: async () => 'unknown', suggestionsEnabled: () => false,
-            runClaudeImpl: async (opts) => {
+            runStepImpl: asLegacyRunner(async (opts) => {
               seen = { env: JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')).mcpServers.worca.env, note: opts.appendSubagentSystemPrompt };
               throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-            } } });
+            }) } });
         await turn.run();
         assert.equal(seen.env.WORCA_GIT, '0'); assert.doesNotMatch(seen.note, /worktree/);
       } finally { restore(); }

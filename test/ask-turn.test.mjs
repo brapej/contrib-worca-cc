@@ -1,4 +1,4 @@
-// AskTurn over the REAL store (temp home) with an injected runClaudeImpl —
+// AskTurn over the REAL store (temp home) with an injected runStepImpl —
 // every R-A/R-C/R-F/R-G branch, plus session capture, totals, title, timer,
 // stop. Frames asserted BARE (the server stamps threadId/messageId/seq).
 import { test, after } from 'node:test';
@@ -20,6 +20,7 @@ import {
 import { proposalFor } from './helpers/auto-proposal-fixture.mjs';
 import { scopeRefusalText } from '../src/core/ask/scope.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -33,7 +34,7 @@ const say = (onEvent, id, text) => {
   push(onEvent, { type: 'assistant', message: { id, content: [{ type: 'text', text }] }, parent_tool_use_id: null });
 };
 // B-4: the REAL runClaude pre-checks the signal and throws synchronously before
-// any init. run() only reaches runClaudeImpl after two awaited fs calls
+// any init. run() only reaches runStepImpl after two awaited fs calls
 // (mkdir + the mcp-json write), so a stop() scheduled by the test can already
 // have fired — a fake that only LISTENS for 'abort' would then wait forever.
 // Mirror the runner's pre-check.
@@ -77,16 +78,16 @@ test('happy path: frames ordered, session stored immediately, row + totals persi
   const s = seed();
   let rowStatusAtDoneFrame = null;
   let sessionAtEvent = null;   // observed inside the impl, ASSERTED after run()
-  // (an assert thrown inside runClaudeImpl is caught by turn.mjs's own catch and
+  // (an assert thrown inside runStepImpl is caught by turn.mjs's own catch and
   // reclassified as a turn failure — the real message would never surface)
   const { turn, frames } = makeTurn(s, {}, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       opts.onEvent({ type: 'session', sessionId: 'sess-1' });
       sessionAtEvent = getThread(s.thread.id).sessionId;
       say(opts.onEvent, 'msg_1', 'partial answer');
       push(opts.onEvent, RESULT());
       return { text: 'partial answer', exitCode: 0 };
-    },
+    }),
   });
   // wrap the default onFrame to observe persistence order at the terminal frame
   const baseOnFrame = turn.deps.onFrame;
@@ -123,12 +124,12 @@ test('a resumed turn books what it added to the session\'s running total, not th
     const asst = appendMessage(thread.id, { role: 'assistant', text: '', status: 'streaming' });
     const { turn, frames } = makeTurn({ thread, user, asst }, { resumeSessionId }, {
       recordAskCost: (row) => booked.push(row.amountUsd),
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         opts.onEvent({ type: 'session', sessionId: results[0].session_id });
         say(opts.onEvent, 'msg_1', 'answer');
         for (const r of results) push(opts.onEvent, RESULT(r));
         return { text: 'answer', exitCode: 0 };
-      },
+      }),
     });
     await turn.run();
     return { row: getMessage(asst.id), done: frames.find((f) => f.type === 'ask-done') };
@@ -161,7 +162,7 @@ test('--max-budget-usd on a resumed session is the per-turn cap plus the session
     const flags = [];
     const { turn } = makeTurn({ thread, user, asst }, { resumeSessionId }, {
       askLimits: () => ({ maxTurns: 7, maxBudgetUsd: 0.5 }),
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         flags.push(opts.maxBudgetUsd);
         if (dead && flags.length === 1) {
           push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, total_cost_usd: 0, errors: [`No conversation found with session ID: ${resumeSessionId}`] }));
@@ -171,7 +172,7 @@ test('--max-budget-usd on a resumed session is the per-turn cap plus the session
         say(opts.onEvent, 'msg_1', 'answer');
         push(opts.onEvent, RESULT({ session_id: 'fresh-sid', total_cost_usd: 0.01 }));
         return { text: 'answer', exitCode: 0 };
-      },
+      }),
     });
     await turn.run();
     return flags;
@@ -188,7 +189,7 @@ test('hands-free <spoken> block: the stored row and ask-done carry the clean tex
   const delta = (text) => push(opts0.onEvent, { type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, parent_tool_use_id: null });
   let opts0 = null;
   const { turn, frames } = makeTurn(s, {}, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       opts0 = opts;
       opts.onEvent({ type: 'session', sessionId: 'sess-1' });
       push(opts.onEvent, { type: 'stream_event', event: { type: 'message_start', message: { id: 'msg_1', role: 'assistant', content: [], usage: { input_tokens: 1, output_tokens: 1 } } }, parent_tool_use_id: null });
@@ -197,7 +198,7 @@ test('hands-free <spoken> block: the stored row and ask-done carry the clean tex
       say(opts.onEvent, 'msg_1', raw);
       push(opts.onEvent, RESULT());
       return { text: raw, exitCode: 0 };
-    },
+    }),
   });
   const out = await turn.run();
   assert.equal(out.status, 'done');
@@ -217,14 +218,14 @@ test('session: the init frame\'s session event does not store the id a second ti
   const writes = [];
   const { turn } = makeTurn(s, {}, {
     store: { updateThread: (id, patch) => { if ('sessionId' in patch) writes.push(patch.sessionId); updateThread(id, patch); } },
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       // What the Claude adapter delivers per spawn: its own session event, then the init frame's.
       opts.onEvent({ type: 'session', sessionId: 'sess-1' });
       opts.onEvent({ type: 'session', sessionId: 'sess-1', model: 'claude-opus-5-5', init: true });
       say(opts.onEvent, 'msg_1', 'answer');
       push(opts.onEvent, RESULT());
       return { text: 'answer', exitCode: 0 };
-    },
+    }),
   });
   await turn.run();
   assert.deepEqual(writes, ['sess-1']);
@@ -237,11 +238,11 @@ test('conversation chips: refs resolved and merged as chat chips on ask-done; a 
       const s = seed();
       let seen = null;
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           say(opts.onEvent, 'msg_1', 'See [Fix login](#history/demo-00000001/1a2b3c4d).');
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
         resolveMentions: async (refs) => {
           seen = refs;
           return [{ kind: 'run', id: '1a2b3c4d', label: 'Fix login', home: 'demo-00000001', source: 'chat' }];
@@ -260,11 +261,11 @@ test('conversation chips: refs resolved and merged as chat chips on ask-done; a 
       console.warn = (m) => warned.push(String(m));
       try {
         const { turn, frames } = makeTurn(s, {}, {
-          runClaudeImpl: async (opts) => {
+          runStepImpl: asLegacyRunner(async (opts) => {
             say(opts.onEvent, 'msg_1', 'See #projects/demo-00000001');
             push(opts.onEvent, RESULT());
             return { text: '', exitCode: 0 };
-          },
+          }),
           resolveMentions: async () => { throw new Error('db gone'); },
         });
         const out = await turn.run();
@@ -286,12 +287,12 @@ test('web access: on hands WORCA_ASK_WEB to the child (config 0600, web sub-agen
       const s = seed();
       let cfg = null; let mode = null; let note = null;
       const { turn } = makeTurn(s, { web: { enabled: true, allowedDomains: ['docs.example.com'], search: null } }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8'));
           mode = statSync(opts.mcpConfigPath).mode & 0o777;
           note = opts.appendSubagentSystemPrompt;
           throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(JSON.parse(cfg.mcpServers.worca.env.WORCA_ASK_WEB), { allowedDomains: ['docs.example.com'] });
@@ -302,10 +303,10 @@ test('web access: on hands WORCA_ASK_WEB to the child (config 0600, web sub-agen
       const s = seed();
       let cfg = null;
       const { turn } = makeTurn(s, { web: { enabled: false, allowedDomains: [], search: null } }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8'));
           throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-        },
+        }),
       });
       await turn.run();
       assert.ok(!('WORCA_ASK_WEB' in cfg.mcpServers.worca.env));
@@ -319,11 +320,11 @@ test('web search key: the value never lands in the written mcp json; its var rid
   let raw = null; let allow = null;
   const { turn } = makeTurn(s, { web: { enabled: true, allowedDomains: ['docs.example.com'],
     search: { url: 'https://s.example/?q={query}', keyVar: 'ASKTEST_SEARCH_KEY', keyHeader: 'X-K', keyPrefix: '' } } }, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       raw = readFileSync(opts.mcpConfigPath, 'utf8');
       allow = opts.envAllowlist;
       throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-    },
+    }),
   });
   try { await turn.run(); } finally { delete process.env.ASKTEST_SEARCH_KEY; }
   assert.ok(!raw.includes('sekrit-key-value-123'));
@@ -335,12 +336,12 @@ test('R-G: mcp config written (resolved home, argv twins), deleted in finally ev
   let sawPath = null;
   let cfg = null;
   const { turn } = makeTurn(s, {}, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       sawPath = opts.mcpConfigPath;
       assert.ok(existsSync(sawPath), 'config exists while the turn runs');
       cfg = JSON.parse(readFileSync(sawPath, 'utf8'));
       throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-    },
+    }),
   });
   await turn.run();
   const base = pathResolve(process.env.WORCA_HOME);
@@ -365,7 +366,7 @@ test('R-A: a valid proposal persists a card mid-turn before ask-done; an invalid
           proposalArgs = { input, cardId };
           return { ok: true, card };
         },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__worca__propose_run', input: { brief: 'do it' } }] } });
           push(opts.onEvent, { type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: '{"ok":true}' }] }, tool_use_result: '{"ok":true}' });
           await new Promise((r) => setImmediate(r));
@@ -373,7 +374,7 @@ test('R-A: a valid proposal persists a card mid-turn before ask-done; an invalid
           midBlocks = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.match(proposalArgs.cardId, /^card_[0-9a-f]{8}$/);
@@ -391,12 +392,12 @@ test('R-A: a valid proposal persists a card mid-turn before ask-done; an invalid
       const s = seed();
       const { turn, frames } = makeTurn(s, {}, {
         validateProposal: async () => ({ ok: false, errors: ['unknown projectKey "nope"'] }),
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__worca__propose_run', input: { brief: 'x' } }] } });
           push(opts.onEvent, { type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: '{"ok":false}' }] }, tool_use_result: '{"ok":false}' });
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.ok(!frames.some((f) => f.type === 'ask-card'));
@@ -423,12 +424,12 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       const card = { type: 'metrics', kind: 'record', projectKey: 'demo-00000001', projectName: 'Demo', record: false, summary: 'Turn "Include my runs" off for Demo', effects: [] };
       const { turn, frames } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateMetricsChange: async (input) => { seen.push(input); return input.kind === 'record' ? { ok: true, card } : { ok: false, errors: ['gateway already records team metrics on its own branch'] }; },
-        runClaudeImpl: runner([
+        runStepImpl: asLegacyRunner(runner([
           ['toolu_1', 'mcp__worca__propose_metrics_change', { kind: 'record', record: false }, '{"ok":true,"card":{}}', false],
           ['toolu_2', 'mcp__worca__propose_metrics_change', { kind: 'enable', projectKey: 'gw-00000002' }, '{"ok":true,"card":{}}', false],
           ['toolu_3', 'mcp__worca__propose_metrics_change', { kind: 'record' }, 'error: propose_metrics_change: unavailable', true],
           ['toolu_4', 'mcp__worca__propose_metrics_change', { kind: 'record' }, '{"ok":false,"errors":["x"]}', false],
-        ]),
+        ])),
       });
       await turn.run();
       assert.deepEqual(seen, [{ kind: 'record', record: false, projectKey: 'demo-00000001' }, { kind: 'enable', projectKey: 'gw-00000002' }], 'the pin fills the target; child refusals and errors never reach the validator');
@@ -453,11 +454,11 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       const card = { type: 'workspace', kind: 'add_members', summary: 'Add docs to Shop', workspaceId: 'wks-shop-0000abcd', effects: [], warnings: [], followUps: [] };
       const { turn, frames } = makeTurn(s, { pinnedScope: { workspaceId: 'wks-shop-0000abcd' } }, {
         validateWorkspaceChange: async (input) => { seen.push(input); return input.kind === 'add_members' ? { ok: true, card } : { ok: false, errors: ['a workspace over this exact project set already exists'] }; },
-        runClaudeImpl: runner([
+        runStepImpl: asLegacyRunner(runner([
           ['toolu_1', 'mcp__worca__propose_workspace_change', { kind: 'add_members', projectKeys: ['kc'] }, '{"ok":true,"card":{}}', false],
           ['toolu_2', 'mcp__worca__propose_workspace_change', { kind: 'create', name: 'X', projectKeys: ['ka', 'kb'] }, '{"ok":true,"card":{}}', false],
           ['toolu_3', 'mcp__worca__propose_workspace_change', { kind: 'rename' }, '{"ok":false,"errors":["x"]}', false],
-        ]),
+        ])),
       });
       await turn.run();
       assert.deepEqual(seen, [
@@ -484,11 +485,11 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       const card = { type: 'project', kind: 'create', summary: 'Create site', name: 'site', path: '/p/site', vcs: 'none', change: { kind: 'create', name: 'site', useGit: false } };
       const { turn, frames } = makeTurn(s, {}, {
         validateProjectProposal: async (input) => { seen.push(input); return input.name === 'site' ? { ok: true, card } : { ok: false, errors: ['a project named "taken" already exists'] }; },
-        runClaudeImpl: runner([
+        runStepImpl: asLegacyRunner(runner([
           ['toolu_1', 'mcp__worca__propose_project_change', { kind: 'create', name: 'site' }, '{"ok":true,"card":{}}'],
           ['toolu_2', 'mcp__worca__propose_project_change', { kind: 'create', name: 'taken' }, '{"ok":true,"card":{}}'],
           ['toolu_3', 'mcp__worca__propose_project_change', { kind: 'create', name: '../x' }, '{"ok":false,"errors":["x"]}'],
-        ]),
+        ])),
       });
       await turn.run();
       assert.deepEqual(seen, [{ kind: 'create', name: 'site' }, { kind: 'create', name: 'taken' }]);
@@ -501,7 +502,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
     { name: 'web card: the parent re-validates against the turn\'s access — a host inside the team cap mints a card, one outside becomes a notice', run: async () => {
       const s = seed();
       const { turn } = makeTurn(s, { web: { enabled: true, allowedDomains: ['a.team.com'], search: null, teamCap: ['*.team.com'] } }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           // the child said ok to both (it never sees the team cap); the parent decides
           toolUse(opts.onEvent, 'msg_1', 'toolu_w1', 'mcp__worca__propose_web_access', { url: 'https://docs.team.com/x', reason: 'docs' });
           toolResult(opts.onEvent, 'toolu_w1', '{"ok":true,"card":{}}');
@@ -509,7 +510,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
           toolResult(opts.onEvent, 'toolu_w2', '{"ok":true,"card":{}}');
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const blocks = getMessage(s.asst.id).blocks;
@@ -524,14 +525,14 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       let mid = null;
       const { turn } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateAwayChange: async (inp) => { seen.push(inp); return inp.set?.enabled ? { ok: true, card: { type: 'away', summary: 'Which runs: All runs' } } : { ok: false, errors: ['nothing to change'] }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           awayCall(opts.onEvent, 1, 'mcp__worca__propose_away_mode_change', { level: 'project', set: { enabled: true } }, '{"ok":true}');
           awayCall(opts.onEvent, 2, 'mcp__worca__propose_away_mode_change', { level: 'user' }, '{"ok":true}');
           for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
           mid = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(seen[0].projectKey, 'demo-00000001', 'the pinned project is replayed');
@@ -545,7 +546,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       const { turn } = makeTurn(s, {}, {
         validateProxyChange: async (inp) => { seen.change.push(inp); return inp.upstream ? { ok: true, card: { type: 'proxy', kind: 'settings', summary: 'Proxy: p.acme.test:3128' } } : { ok: false, errors: ['nothing to change'] }; },
         validateProxyFlagOn: async (inp) => { seen.flag.push(inp); return { ok: true, card: { type: 'proxy', kind: 'flag', summary: 'Corporate proxy (Labs): On' } }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           awayCall(opts.onEvent, 1, 'mcp__worca__propose_network_proxy_change', { upstream: 'p.acme.test:3128' }, '{"ok":true}');
           awayCall(opts.onEvent, 2, 'mcp__worca__propose_network_proxy_change', { auth: null }, '{"ok":true}');
           awayCall(opts.onEvent, 3, 'mcp__worca__propose_corporate_proxy_on', { note: 'office' }, '{"ok":true}');
@@ -553,7 +554,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
           mid = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(seen.flag, [{ note: 'office' }]);
@@ -566,12 +567,12 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
       const opts = [];
       const { turn } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateMcpChange: async (inp, o) => { opts.push(o); return { ok: true, card: { type: 'mcp', kind: 'import', summary: 'p' } }; },
-        runClaudeImpl: async (o) => {
+        runStepImpl: asLegacyRunner(async (o) => {
           awayCall(o.onEvent, 1, 'mcp__worca__propose_mcp_change', { kind: 'import', servers: ['cursor:user:x'] }, '{"ok":true,"card":{"type":"mcp"}}');
           for (let i = 0; i < 2; i++) await new Promise((r) => setImmediate(r));
           push(o.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(opts, [{ pin: { projectKey: 'demo-00000001' } }]);
@@ -587,7 +588,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
           if (inp.name === 'boom') throw new Error('read failed ' + TOKEN);
           return inp.name === 'github' ? { ok: true, card: { type: 'mcp', summary: 'parent' } } : { ok: false, errors: ['the name "x" is taken'] };
         },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           const child = '{"ok":true,"card":{"type":"mcp","summary":"child"}}';
           awayCall(opts.onEvent, 1, 'mcp__worca__propose_mcp_change', { kind: 'add', name: 'github' }, child);
           awayCall(opts.onEvent, 2, 'mcp__worca__propose_mcp_change', { kind: 'add', name: 'x' }, child);
@@ -597,7 +598,7 @@ test('card proposals (metrics, workspace, away, web): the parent re-validates th
           mid = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(seen.length, 3, 'a child {ok:false} is never re-validated');
@@ -618,13 +619,13 @@ test('R-A settle race: a hook still pending when the user stops does not hang th
   const gate = new Promise((r) => { release = r; });
   const { turn } = makeTurn(s, {}, {
     validateProposal: () => gate.then(() => ({ ok: false, errors: ['late'] })),
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__worca__propose_run', input: {} }] } });
       push(opts.onEvent, { type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'x' }] }, tool_use_result: 'x' });
       await waitAbort(opts.signal);
       const err = new Error('aborted'); err.name = 'AbortError';
       throw err;
-    },
+    }),
   });
   const done = turn.run();
   setImmediate(() => turn.stop());
@@ -646,12 +647,12 @@ test('R-C terminations: user stop (stopped/user, null cost, partial text), the 3
     { name: 'R-C user stop: ask-done stopped/user, costUsd null without a result, partial text kept', run: async () => {
       const s = seed();
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           say(opts.onEvent, 'msg_1', 'half an ans');
           await waitAbort(opts.signal);
           const err = new Error('aborted'); err.name = 'AbortError';
           throw err;
-        },
+        }),
       });
       const p = turn.run();
       setImmediate(() => { turn.stop(); turn.stop(); });   // idempotent
@@ -677,11 +678,11 @@ test('R-C terminations: user stop (stopped/user, null cost, partial text), the 3
         // fire those inline and capture ONLY the 30-minute wall clock.
         setTimeout: (fn, ms) => { if (ms === 1800000) { fireTimer = fn; return 1; } fn(); return 2; },
         clearTimeout: () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           await waitAbort(opts.signal);
           const err = new Error('aborted'); err.name = 'AbortError';
           throw err;
-        },
+        }),
       });
       const p = turn.run();
       // run() installs the wall clock only after two awaited fs calls — poll for it.
@@ -698,10 +699,10 @@ test('R-C terminations: user stop (stopped/user, null cost, partial text), the 3
       const s = seed();
       const { turn, frames } = makeTurn(s, {}, {
         askLimits: () => ({ maxTurns: 7, maxBudgetUsd: 2 }),
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           push(opts.onEvent, RESULT({ subtype: 'error_max_turns', is_error: true, errors: ['Reached maximum number of turns (7)'] }));
           throw new Error('claude exited with code 1: no stderr');   // F5 shape — never parsed
-        },
+        }),
       });
       await turn.run();
       const done = frames.at(-1);
@@ -720,7 +721,7 @@ test('R-C resume fallback: retry once without --resume (restored prompt, notice,
       const s = seed();
       const calls = [];
       const { turn, frames } = makeTurn(s, { resumeSessionId: 'dead-sid', mock: { card: { a: 1 } } }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           calls.push({ resume: opts.resumeSessionId, prompt: opts.prompt, sys: opts.systemPrompt });
           if (calls.length === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, total_cost_usd: 0, errors: ['No conversation found with session ID: dead-sid'] }));
@@ -730,7 +731,7 @@ test('R-C resume fallback: retry once without --resume (restored prompt, notice,
           say(opts.onEvent, 'msg_2', 'restored answer');
           push(opts.onEvent, RESULT({ session_id: 'fresh-sid' }));
           return { text: 'restored answer', exitCode: 0 };
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'done');
@@ -751,11 +752,11 @@ test('R-C resume fallback: retry once without --resume (restored prompt, notice,
       updateThread(s.thread.id, { sessionId: 'dead-sid' });   // observable clear
       let n = 0;
       const { turn, frames } = makeTurn(s, { resumeSessionId: 'dead-sid' }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) throw new Error('claude exited with code 1: no stderr'); // no init at all → predicate hits
           throw Object.assign(new Error('claude exited with code 1: auth'), { errorClass: 'auth' });
-        },
+        }),
       });
       await turn.run();
       assert.equal(n, 2);
@@ -775,7 +776,7 @@ test('a failure on a signed-out CLI ends the turn with ask-error code claude-sig
   // Signed out, the CLI can fail a first-party id as unrecognized_model, not "Not logged in".
   const message = 'claude exited with code 1: [claude-code:unrecognized_model] {"model":"claude-opus-5-5","query_source":"sdk"}';
   const { turn, frames } = makeTurn(s, {}, {
-    runClaudeImpl: async () => { throw new Error(message); },
+    runStepImpl: asLegacyRunner(async () => { throw new Error(message); }),
     failedBecauseSignedOut: async (o) => { asked.push(o); return true; },
   });
   await turn.run();
@@ -792,9 +793,9 @@ test('a classified error persists a human notice (errorClass + detail, on the as
       const s = seed();
       const raw = 'claude exited with code 1: [claude-code:unrecognized_model] {"model":"claude-opus-5-5","query_source":"sdk"}';
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async () => {
+        runStepImpl: asLegacyRunner(async () => {
           throw Object.assign(new Error(raw), { errorClass: 'model' });
-        },
+        }),
       });
       await turn.run();
       const last = frames.at(-1);
@@ -816,7 +817,7 @@ test('a classified error persists a human notice (errorClass + detail, on the as
       const why = 'Claude Code is not installed: /nowhere/claude was not found. Install it, or set WORCA_CLAUDE_BIN to its path.';
       const raw = '/nowhere/claude error: spawn /nowhere/claude ENOENT';
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async () => { throw Object.assign(new Error(raw), { errorClass: 'network', notInstalled: why }); },
+        runStepImpl: asLegacyRunner(async () => { throw Object.assign(new Error(raw), { errorClass: 'network', notInstalled: why }); }),
       });
       await turn.run();
       assert.equal(frames.at(-1).errorClass, 'network', 'the class is unchanged');
@@ -828,9 +829,9 @@ test('a classified error persists a human notice (errorClass + detail, on the as
     { name: 'an unclassified error persists NO notice block (raw message stays the only evidence)', run: async () => {
       const s = seed();
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async () => {
+        runStepImpl: asLegacyRunner(async () => {
           throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: undefined });
-        },
+        }),
       });
       await turn.run();
       const blocks = getMessage(s.asst.id).blocks;
@@ -846,13 +847,13 @@ test('a CLI synthetic error line never becomes the answer text; it rides the not
   const apiLine = 'Failed to authenticate. API Error: 403 No access to this model: claude-opus-5-5';
   const stderr = 'claude exited with code 1: [claude-code:unrecognized_model] {"model":"claude-opus-5-5","query_source":"sdk"}';
   const { turn, frames } = makeTurn(s, {}, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       const onEvent = opts.onEvent;
       push(onEvent, { type: 'system', subtype: 'init', session_id: 'sess-x', tools: [] });
       push(onEvent, { type: 'assistant', message: { id: 'synth-1', model: '<synthetic>', content: [{ type: 'text', text: apiLine }] }, parent_tool_use_id: null });
       push(onEvent, { type: 'result', subtype: 'success', is_error: true, result: apiLine, total_cost_usd: 0, usage: {}, session_id: 'sess-x' });
       throw Object.assign(new Error(stderr), { errorClass: 'model' });
-    },
+    }),
   });
   await turn.run();
   const msg = getMessage(s.asst.id);
@@ -872,11 +873,11 @@ test('resume predicate is narrow: an abort never enters the fallback, a healthy-
       const s = seed();
       let n = 0;
       const { turn } = makeTurn(s, { resumeSessionId: 'live-sid' }, {
-        runClaudeImpl: async () => {
+        runStepImpl: asLegacyRunner(async () => {
           n += 1;
           const err = new Error('aborted'); err.name = 'AbortError';
           throw err;                                   // pre-aborted shape: no init seen either
-        },
+        }),
       });
       turn.stop();
       const out = await turn.run();
@@ -888,11 +889,11 @@ test('resume predicate is narrow: an abort never enters the fallback, a healthy-
       updateThread(s.thread.id, { sessionId: 'live-sid' });   // observable non-clear
       let n = 0;
       const { turn } = makeTurn(s, { resumeSessionId: 'live-sid' }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           opts.onEvent({ type: 'system', raw: { type: 'system', subtype: 'init', session_id: 'live-sid' } });
           throw new Error('claude exited with code 1: network blip');
-        },
+        }),
       });
       await turn.run();
       assert.equal(n, 1, 'sawInit && no no-conversation error → plain failure, session kept');
@@ -908,7 +909,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const titleCalls = [];
       const { turn, outOfTurn } = makeTurn(s, { firstTurn: true, firstText: 'hello there', deterministicTitle: 'hello there' }, {
         generateTitle: async (text, opts) => { titleCalls.push({ text, opts }); return 'Fable Title'; },
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       // The route stamps NOTHING before the 202: the row's title IS NULL while haiku runs.
       await turn.run();
@@ -936,7 +937,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const gate = new Promise((r) => { release = r; });
       const { turn, outOfTurn } = makeTurn(s, { firstTurn: true, firstText: 'hi', deterministicTitle: 'hi' }, {
         generateTitle: () => gate.then(() => 'Late Title'),
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       await turn.run();
       assert.equal(getThread(s.thread.id).title, null, 'nothing is stamped while haiku runs — the header stays "New chat"');
@@ -950,7 +951,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const calls = [];
       const { turn: t2 } = makeTurn(s2, { firstTurn: false }, {
         generateTitle: async () => { calls.push(1); return 'X'; },
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       await t2.run();
       await t2.titlePromise;
@@ -965,7 +966,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const s = seed();
       const { turn, outOfTurn } = makeTurn(s, { firstTurn: true, firstText: 'hello there', deterministicTitle: 'hello there' }, {
         generateTitle: async () => '',
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       await turn.run();
       await turn.titlePromise;
@@ -978,7 +979,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const gate = new Promise((r) => { release = r; });
       const { turn: t2, outOfTurn: o2 } = makeTurn(s2, { firstTurn: true, firstText: 'hi', deterministicTitle: 'hi' }, {
         generateTitle: () => gate.then(() => ''),
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       await t2.run();
       setThreadTitle(s2.thread.id, 'User Named It');      // PATCH landed while haiku ran
@@ -991,7 +992,7 @@ test('title: the first turn titles with the hardened option set; a mid-generatio
       const s3 = seed();
       const { turn: t3, outOfTurn: o3 } = makeTurn(s3, { firstTurn: true, firstText: 'x', deterministicTitle: null }, {
         generateTitle: async () => '',
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       await t3.run();
       await t3.titlePromise;
@@ -1026,7 +1027,7 @@ test('contract: run() never rejects (terminal error with no listener resolves); 
       const s = seed();
       const events = [];
       const { turn } = makeTurn(s, {}, {
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: 'x', exitCode: 0 }; }),
       });
       turn.on('done', (e) => events.push(['done', e]));
       turn.on('error', (e) => events.push(['error', e]));
@@ -1036,7 +1037,7 @@ test('contract: run() never rejects (terminal error with no listener resolves); 
       const s2 = seed();
       const events2 = [];
       const { turn: t2 } = makeTurn(s2, {}, {
-        runClaudeImpl: async () => { throw new Error('claude exited with code 1: boom'); },
+        runStepImpl: asLegacyRunner(async () => { throw new Error('claude exited with code 1: boom'); }),
       });
       t2.on('done', (e) => events2.push(['done', e]));
       t2.on('error', (e) => events2.push(['error', e]));
@@ -1051,12 +1052,12 @@ test('thread deleted mid-turn: run() still resolves done and the ledger row is s
   clearAskLedger();
   const s = seed();
   const { turn } = makeTurn(s, {}, {
-    runClaudeImpl: async ({ onEvent }) => {
+    runStepImpl: asLegacyRunner(async ({ onEvent }) => {
       deleteThread(s.thread.id);               // user deletes the chat while the turn runs
       say(onEvent, 'm1', 'answer');
       push(onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   const out = await turn.run();
   await checkRows([
@@ -1076,12 +1077,12 @@ test('done turn appends one ask_cost_ledger row that survives thread deletion', 
   clearAskLedger();
   const s = seed();
   const { turn } = makeTurn(s, {}, {
-    runClaudeImpl: async ({ onEvent }) => {
+    runStepImpl: asLegacyRunner(async ({ onEvent }) => {
       say(onEvent, 'm1', 'answer');
       push(onEvent, RESULT({ usage: { input_tokens: 10, output_tokens: 20,
         cache_read_input_tokens: 3, cache_creation_input_tokens: 4 } }));
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   // D12 ordering: the row must be committed BEFORE the ask-done broadcast, so
   // a stats refetch triggered by the frame reads fresh data.
@@ -1110,11 +1111,11 @@ test('ledger: a turn with no result writes no row; an error turn that saw a resu
       clearAskLedger();
       const s = seed();
       const { turn } = makeTurn(s, {}, {
-        runClaudeImpl: async ({ signal, onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ signal, onEvent }) => {
           say(onEvent, 'm1', 'partial');
           await waitAbort(signal);
           const err = new Error('aborted'); err.name = 'AbortError'; throw err;
-        },
+        }),
       });
       const p = turn.run();
       setImmediate(() => { turn.stop(); });
@@ -1126,11 +1127,11 @@ test('ledger: a turn with no result writes no row; an error turn that saw a resu
       clearAskLedger();
       const s = seed();
       const { turn } = makeTurn(s, {}, {
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           say(onEvent, 'm1', 'partial');
           push(onEvent, RESULT());                 // cost landed…
           throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'error');
@@ -1148,12 +1149,12 @@ test('ledger writer: an injected recordAskCost replaces the real writer with the
       const calls = []; const s = seed();
       const { turn } = makeTurn(s, {}, {
         recordAskCost: (a) => calls.push(a),
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           say(onEvent, 'm1', 'answer');
           push(onEvent, RESULT({ usage: { input_tokens: 10, output_tokens: 20,
             cache_read_input_tokens: 5, cache_creation_input_tokens: 7 } }));
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(calls.length, 1);
@@ -1170,11 +1171,11 @@ test('ledger writer: an injected recordAskCost replaces the real writer with the
       const s = seed();
       const { turn } = makeTurn(s, {}, {
         store: { addThreadTotals: () => { throw new Error('db hiccup'); } },
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           say(onEvent, 'm1', 'answer');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(getDb().prepare('SELECT COUNT(*) AS n FROM ask_cost_ledger').get().n, 1,
@@ -1199,7 +1200,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       let seen = null;
       const { turn } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateProposal: async (input) => { seen = input; return { ok: true, card: { target: 'project', projectKey: input.projectKey, workspaceId: null } }; },
-        runClaudeImpl: proposeRun({ brief: 'do it' }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it' })),
       });
       await turn.run();
       assert.equal(seen.projectKey, 'demo-00000001', 'the pin fills the missing target before validation');
@@ -1212,7 +1213,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       let called = false;
       const { turn, frames } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateProposal: async (input) => { called = true; return { ok: true, card: { target: 'project', projectKey: input.projectKey, workspaceId: null } }; },
-        runClaudeImpl: proposeRun({ brief: 'do it', projectKey: 'other-00000003' }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it', projectKey: 'other-00000003' })),
       });
       await turn.run();
       assert.equal(called, false, 'never validated');
@@ -1225,7 +1226,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       const s2 = seed();
       const { turn: t2 } = makeTurn(s2, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         validateProposal: async (input) => ({ ok: true, card: { target: 'project', projectKey: input.projectKey, workspaceId: null } }),
-        runClaudeImpl: proposeRun({ brief: 'do it', projectKey: 'other-00000003' }, '{"ok":false,"errors":["x"]}'),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it', projectKey: 'other-00000003' }, '{"ok":false,"errors":["x"]}')),
       });
       await t2.run();
       assert.deepEqual(getMessage(s2.asst.id).blocks.filter((b) => b.kind === 'card' || b.kind === 'notice'), [],
@@ -1236,7 +1237,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       const { turn } = makeTurn(s, { pinnedScope: { workspaceId: 'wks-team-0000abcd' } }, {
         workspaceMemberKeys: async () => ['demo-00000001'],
         validateProposal: async (input) => ({ ok: true, card: { target: 'project', projectKey: input.projectKey ?? null, workspaceId: input.workspaceId ?? null } }),
-        runClaudeImpl: proposeRun({ brief: 'do it', projectKey: 'demo-00000001' }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it', projectKey: 'demo-00000001' })),
       });
       await turn.run();
       const block = getMessage(s.asst.id).blocks.find((b) => b.kind === 'card');
@@ -1247,7 +1248,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       const { turn: t3 } = makeTurn(s3, { pinnedScope: { workspaceId: 'wks-team-0000abcd' } }, {
         workspaceMemberKeys: async () => [],
         validateProposal: async (input) => ({ ok: true, card: { target: 'project', projectKey: input.projectKey ?? null, workspaceId: null } }),
-        runClaudeImpl: proposeRun({ brief: 'do it', projectKey: 'demo-00000001' }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it', projectKey: 'demo-00000001' })),
       });
       await t3.run();
       const b3 = getMessage(s3.asst.id).blocks;
@@ -1260,7 +1261,7 @@ test('P4 chat scope (#397): a target-less proposal takes the scope (No project �
       let seen = null;
       const { turn: t2 } = makeTurn(s2, { pinnedScope: null }, {
         validateProposal: async (i) => { seen = i; return { ok: true, card: { target: 'none', projectKey: null, workspaceId: null } }; },
-        runClaudeImpl: proposeRun({ brief: 'do it' }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it' })),
       });
       await t2.run();
       assert.deepEqual(seen, { brief: 'do it', noProject: true });
@@ -1281,7 +1282,7 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
       const s = seed(); const pokes = [];
       const { turn } = makeTurn(s, {}, {
         onWorktreeMutation: (e) => pokes.push(e),
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           toolUse(onEvent, 'm1', 'toolu_1', 'mcp__worca__open_worktree', { projectKey: 'p', ref: 'main' });
           toolResult(onEvent, 'toolu_1', JSON.stringify({ worktreeId: 'wt_00000001' }));
           toolUse(onEvent, 'm1', 'toolu_2', 'mcp__worca__git', { worktreeId: 'wt_00000001', args: ['status'] });
@@ -1289,7 +1290,7 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
           say(onEvent, 'm2', 'done');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(pokes, [{ tool: 'open_worktree' }], 'the reducer hook is wired to the dep; read-only git filtered');
@@ -1297,12 +1298,12 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
       const s2 = seed();
       const { turn: t2, frames } = makeTurn(s2, {}, {
         onWorktreeMutation: () => { throw new Error('sink down'); },
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           toolUse(onEvent, 'm1', 'toolu_1', 'mcp__worca__open_worktree', {});
           toolResult(onEvent, 'toolu_1', '{}');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await t2.run();
       assert.equal(frames.at(-1).type, 'ask-done');
@@ -1312,13 +1313,13 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
       const s = seed(); const pokes = [];
       const { turn } = makeTurn(s, {}, {
         onMemoryMutation: (e) => pokes.push(e),
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           toolUse(onEvent, 'm1', 'toolu_1', 'mcp__worca__remember', { scope: 'global', name: 'style', body: 'x' });
           toolResult(onEvent, 'toolu_1', JSON.stringify({ scope: 'global', projectKey: null, scopeKey: 'global', name: 'style', bytes: 1, created: true, mode: 'replace' }));
           say(onEvent, 'm2', 'saved');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(pokes, [{ scope: 'global', tool: 'remember', name: 'style' }]);
@@ -1327,7 +1328,7 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
       const s = seed(); const calls = [];
       const { turn, frames } = makeTurn(s, {}, {
         recordMemoryUsage: async (events) => { calls.push(events); throw new Error('disk full'); },
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           const body = (o) => JSON.stringify({ description: 'SECRET', body: 'SECRET BODY', ...o });
           toolUse(onEvent, 'm1', 'toolu_1', 'mcp__worca__read_memory', { scope: 'global', name: 'style' });
           toolResult(onEvent, 'toolu_1', body({ scope: 'global', projectKey: null, name: 'style' }));
@@ -1338,7 +1339,7 @@ test('mutation sinks: worktree and memory writes in the stream reach their injec
           say(onEvent, 'm4', 'read');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(calls.length, 1, 'one merge per turn');
@@ -1360,12 +1361,12 @@ test('liveCostRates: ask-usage carries a display estimate (injected or list-pric
       const { turn, frames } = makeTurn(s, {}, {
         liveCostRates: (model) => (model === 'claude-opus-5-5' ? { input: 2, output: 4 } : null),
         recordAskCost: (a) => costs.push(a),
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           mainUsage(onEvent, 'm1', { input_tokens: 10, output_tokens: 20 });
           say(onEvent, 'm1', 'answer');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const usage = frames.filter((f) => f.type === 'ask-usage');
@@ -1384,24 +1385,24 @@ test('liveCostRates: ask-usage carries a display estimate (injected or list-pric
     { name: 'liveCostRates default: a built-in id prices from the list table; an unknown id → estimatedCostUsd null', run: async () => {
       const s = seed();   // makeTurn's model is claude-opus-5-5 → PREDEFINED_LIST_PRICES row ($4 / $20)
       const { turn, frames } = makeTurn(s, {}, {
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           mainUsage(onEvent, 'm1', { input_tokens: 1_000_000, output_tokens: 1_000_000 });
           say(onEvent, 'm1', 'answer');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(frames.filter((f) => f.type === 'ask-usage')[0].estimatedCostUsd, 24, '1M in @ $4 + 1M out @ $20');
 
       const s2 = seed();
       const { turn: t2, frames: f2 } = makeTurn(s2, { model: 'onprem-llama' }, {
-        runClaudeImpl: async ({ onEvent }) => {
+        runStepImpl: asLegacyRunner(async ({ onEvent }) => {
           mainUsage(onEvent, 'm1', { input_tokens: 5, output_tokens: 5 });
           say(onEvent, 'm1', 'answer');
           push(onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await t2.run();
       assert.equal(f2.filter((f) => f.type === 'ask-usage')[0].estimatedCostUsd, null, 'no rates: today\'s behaviour');
@@ -1423,12 +1424,12 @@ test('title: kicked off at the START of the first turn (ask-title before ask-don
         onFrame: (f) => order.push(f.type),
         onOutOfTurn: (f) => order.push(f.type),
         generateTitle: async () => 'Fast Title',
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           runnerStarted();                 // the runner is spawned AFTER mkdir → the title was already kicked off
           await turnGate;                  // …and the turn outlives the title call
           push(opts.onEvent, RESULT());
           return { text: 'x', exitCode: 0 };
-        },
+        }),
       });
       const running = turn.run();
       await started;
@@ -1473,7 +1474,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
         // v4: the stub resolves the project the way the real revalidate does; the tool result below carries projectName:null
         // (what the MOCK child returns), so the card's name must come from r.project.
         revalidateWorkflow: async (o) => { revalArgs = o; return { proposal: fixture, template: {}, match: null, tunables: {}, shape: o.shape, summary: 'stages: x', project: { key: 'demo-00000001', name: 'Demo', path: '/tmp/demo' } }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           wfStart(opts.onEvent, 'toolu_wf', { task: 'Add a settings page', note: 'A note', thenRun: true });
           await drain();
           midBlocks = getMessage(s.asst.id).blocks;
@@ -1482,7 +1483,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
           await drain();
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const building = (midBlocks || []).find((b) => b.kind === 'card');
@@ -1511,7 +1512,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
       let midBlocks = null; let revalArgs = null;
       const { turn } = makeTurn(s, { pinnedScope: { workspaceId: 'ws_00000001' } }, {
         revalidateWorkflow: async (o) => { revalArgs = o; return { proposal: { ...proposalFor(), target: 'workspace', members: [] }, shape: o.shape, summary: 's', workspace: { id: 'ws_00000001', name: 'Fleet' } }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           wfStart(opts.onEvent, 'toolu_ws', { task: 'Add a settings page' });
           await drain();
           midBlocks = getMessage(s.asst.id).blocks;
@@ -1520,7 +1521,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
           await drain();
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const building = (midBlocks || []).find((b) => b.kind === 'card');
@@ -1541,13 +1542,13 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
       let midBlocks = null;
       const { turn } = makeTurn(s, { pinnedScope: { workspaceId: 'ws_00000001' } }, {
         revalidateWorkflow: async (o) => ({ proposal: proposalFor(), shape: o.shape, summary: 's', project: { key: 'demo-00000001', name: 'Demo' } }),
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           wfStart(opts.onEvent, 'toolu_p', { task: 'Add a settings page', projectKey: 'demo-00000001' });
           await drain();
           midBlocks = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const building = (midBlocks || []).find((b) => b.kind === 'card');
@@ -1558,7 +1559,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
       const s = seed();
       const { turn, frames } = makeTurn(s, {}, {
         revalidateWorkflow: async () => { throw new Error('invalid workflow shape: stage "s1": unknown agent "e2e-tester"'); },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           wfStart(opts.onEvent, 'toolu_a', { shape: { stages: [] }, projectKey: 'p' });
           wfResult(opts.onEvent, 'toolu_a', 'error: propose_workflow: the workflow classifier timed out: no reply after 90s', true);
           wfStart(opts.onEvent, 'toolu_b', { shape: { stages: [] }, projectKey: 'p' });
@@ -1570,7 +1571,7 @@ test('workflow card: building at START, proposed at RESULT (cost booked); a tool
           await drain();
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
@@ -1626,7 +1627,7 @@ test('propose_run re-validation gets the owning thread\'s attachment ledger + ca
       const { turn } = makeTurn(s, {}, {
         store: { listAttachments: (tid) => { seenTid = tid; return rows; } },
         validateProposal: async (input, o) => { seenOpts = o; return { ok: true, card: { target: 'project', projectKey: 'demo-00000001', workspaceId: null } }; },
-        runClaudeImpl: proposeRun({ projectKey: 'demo-00000001', brief: 'x', attachmentIds: ['att_00000001'] }),
+        runStepImpl: asLegacyRunner(proposeRun({ projectKey: 'demo-00000001', brief: 'x', attachmentIds: ['att_00000001'] })),
       });
       await turn.run();
       assert.ok(seenOpts, 'the validator ran');
@@ -1640,7 +1641,7 @@ test('propose_run re-validation gets the owning thread\'s attachment ledger + ca
       const { turn } = makeTurn(s, {}, {
         store: { listAttachments: () => { throw new Error('db gone'); } },
         validateProposal: async (input, o) => { seenOpts = o; return { ok: true, card: { target: 'project', projectKey: 'demo-00000001', workspaceId: null } }; },
-        runClaudeImpl: proposeRun({ projectKey: 'demo-00000001', brief: 'x' }),
+        runStepImpl: asLegacyRunner(proposeRun({ projectKey: 'demo-00000001', brief: 'x' })),
       });
       await turn.run();
       assert.deepEqual(seenOpts.attachments, []);
@@ -1662,13 +1663,13 @@ test('track_run: one progress card per pipeline per reply, failure → notice; a
       };
       const { turn, frames } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
         trackRun: async (input, { threadId, pin }) => { tracked.push({ input, threadId, pin }); return input.id === 'bad' ? { ok: false, error: 'run not found' } : { ok: true, card: CARD }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           call(opts.onEvent, 1, 'abcd1234'); call(opts.onEvent, 2, 'abcd1234'); call(opts.onEvent, 3, 'bad');
           for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
           midBlocks = getMessage(s.asst.id).blocks;
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(tracked.length, 3);
@@ -1688,13 +1689,13 @@ test('track_run: one progress card per pipeline per reply, failure → notice; a
       let calls = 0;
       const { turn } = makeTurn(s, {}, {
         trackRun: async () => { calls += 1; return { ok: true, card: {} }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__worca__track_run', input: { id: 'zz' } }] } });
           push(opts.onEvent, { type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'error: track_run: run not found', is_error: true }] } });
           await new Promise((r) => setImmediate(r));
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(calls, 0);
@@ -1715,7 +1716,7 @@ test('memory: the turn refreshes the mount for its project before spawning and h
     return { text: 'ok', exitCode: 0 };
   };
   const { turn } = makeTurn(s, { memoryProject: { key: 'proj-00000001', name: 'Proj' } }, {
-    runClaudeImpl: impl,
+    runStepImpl: asLegacyRunner(impl),
     memoryMount: async (arg) => { calls.push(arg); return '/m/proj-00000001'; },
   });
   assert.equal((await turn.run()).status, 'done');
@@ -1725,13 +1726,13 @@ test('memory: the turn refreshes the mount for its project before spawning and h
   assert.equal(seenOpts.modelEnv.CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD, '1');
   // No project in the context ⇒ the global-only mount is still refreshed; null ⇒ no flag, no override.
   const calls2 = [];
-  const { turn: global } = makeTurn(seed(), {}, { runClaudeImpl: impl, memoryMount: async (arg) => { calls2.push(arg); return null; } });
+  const { turn: global } = makeTurn(seed(), {}, { runStepImpl: asLegacyRunner(impl), memoryMount: async (arg) => { calls2.push(arg); return null; } });
   assert.equal((await global.run()).status, 'done');
   assert.deepEqual(calls2, [{ projectKey: null, projectName: null }]);
   assert.equal(seenOpts.addDirs, undefined, 'null ⇒ no --add-dir');
   assert.equal('CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD' in seenOpts.modelEnv, false, 'and no override');
   // A store failure never breaks a turn.
-  const { turn: broken } = makeTurn(seed(), {}, { runClaudeImpl: impl, memoryMount: async () => { throw new Error('store down'); } });
+  const { turn: broken } = makeTurn(seed(), {}, { runStepImpl: asLegacyRunner(impl), memoryMount: async () => { throw new Error('store down'); } });
   assert.equal((await broken.run()).status, 'done');
   assert.equal(broken.memoryDir, null);
   assert.equal(seenOpts.addDirs, undefined);
@@ -1745,10 +1746,10 @@ test('relay: the turn hands its web access to the relay, marks the spawn relayed
       let relayArgs = null; let relayed = null;
       const { turn } = makeTurn(s, { web }, {
         agentRelay: (a) => { relayArgs = a; return { url: 'http://127.0.0.1:1/api/ask/relay', token: 't', dispose: () => {} }; },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           relayed = opts.asAgent;
           throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-        },
+        }),
       });
       await turn.run();
       assert.deepEqual(relayArgs.web, web);
@@ -1761,9 +1762,9 @@ test('relay: the turn hands its web access to the relay, marks the spawn relayed
       const fs = { mkdir: async () => {}, writeFile: async (p, _d, o) => { if (/mcp-.*\.json$/.test(p)) modes.push(o.mode); }, unlink: async () => {} };
       const fail = async () => { throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' }); };
       const claimed = [];
-      const relayedTurn = makeTurn(seed(), {}, { fs, claimAgentFile: (p) => claimed.push(p), agentRelay: () => ({ url: 'http://127.0.0.1:1/api/ask/relay', token: 't', dispose: () => {} }), runClaudeImpl: fail }).turn;
+      const relayedTurn = makeTurn(seed(), {}, { fs, claimAgentFile: (p) => claimed.push(p), agentRelay: () => ({ url: 'http://127.0.0.1:1/api/ask/relay', token: 't', dispose: () => {} }), runStepImpl: asLegacyRunner(fail) }).turn;
       await relayedTurn.run();
-      const plainTurn = makeTurn(seed(), {}, { fs, claimAgentFile: (p) => claimed.push(p), runClaudeImpl: fail }).turn;
+      const plainTurn = makeTurn(seed(), {}, { fs, claimAgentFile: (p) => claimed.push(p), runStepImpl: asLegacyRunner(fail) }).turn;
       await plainTurn.run();
       assert.deepEqual(modes, [0o640, 0o600]);
       // V10: the relayed file goes to the turn's agent user's own group, never left to all of worca-share.
@@ -1791,7 +1792,7 @@ test('1.3: a pre-made relay MCP config (a file or a link) is never written into,
     const { turn } = makeTurn(s, {}, {
       claimAgentFile: (p) => claimed.push(p),
       agentRelay: () => ({ url: 'http://127.0.0.1:1/api/ask/relay', token: 'RELAY-TOKEN', dispose: () => {} }),
-      runClaudeImpl: async () => { spawned = true; throw new Error('never'); },
+      runStepImpl: asLegacyRunner(async () => { spawned = true; throw new Error('never'); }),
     });
     await turn.run();
     assert.equal(readFileSync(aimed, 'utf8'), 'PLANTED', `${plant}: the token never lands in it`);
@@ -1808,14 +1809,14 @@ test('1.4: the turn claims its thread folder first; a refused claim never spawns
   const order = [];
   await makeTurn(s, {}, {
     claimThreadDir: (id) => order.push(`claim:${id}`),
-    runClaudeImpl: async () => { order.push('spawn'); throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' }); },
+    runStepImpl: asLegacyRunner(async () => { order.push('spawn'); throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' }); }),
   }).turn.run();
   assert.deepEqual(order.slice(0, 2), [`claim:${s.thread.id}`, 'spawn']);
   const s2 = seed();
   let spawned = false;
   await makeTurn(s2, {}, {
     claimThreadDir: () => { throw new Error('ask/x belongs to uid 1, not worca'); },
-    runClaudeImpl: async () => { spawned = true; throw new Error('never'); },
+    runStepImpl: asLegacyRunner(async () => { spawned = true; throw new Error('never'); }),
   }).turn.run();
   assert.equal(spawned, false);
   assert.equal(getMessage(s2.asst.id).status, 'error');
@@ -1830,13 +1831,13 @@ async function runAway(s, awaySwitch, calls) {
   let mid = null;
   const { turn } = makeTurn(s, {}, {
     awaySwitch,
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       calls.forEach((c, i) => awayCall(opts.onEvent, i + 1, ...c));
       for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
       mid = getMessage(s.asst.id).blocks;
       push(opts.onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   await turn.run();
   return (mid || []).filter((b) => b.kind === 'notice').map((b) => b.text);
@@ -1891,7 +1892,7 @@ test('MCP §9.2: both attempts (and the relay) carry the registry; the per-turn 
       const seen = [];
       let cfgText = null;
       const { turn } = makeTurn(s, { mcp: MCP(), resumeSessionId: 'dead-sid' }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           cfgText ??= readFileSync(opts.mcpConfigPath, 'utf8');
           seen.push(opts);
           if (seen.length === 1) {
@@ -1900,7 +1901,7 @@ test('MCP §9.2: both attempts (and the relay) carry the registry; the per-turn 
           }
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(seen.length, 2, 'the resume-fallback retry ran');
@@ -1921,7 +1922,7 @@ test('MCP §9.2: both attempts (and the relay) carry the registry; the per-turn 
       let cfg = null; let o = null;
       const { turn } = makeTurn(s, { mcp: MCP() }, {
         agentRelay: () => ({ url: 'http://127.0.0.1:1/api/ask/relay', token: 't', dispose: () => {} }),
-        runClaudeImpl: async (opts) => { cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')); o = opts; throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' }); },
+        runStepImpl: asLegacyRunner(async (opts) => { cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')); o = opts; throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' }); }),
       });
       await turn.run();
       assert.equal(o.asAgent, true);
@@ -1940,7 +1941,7 @@ test('MCP §10 Ask notices: one muted line per copy the CLI could not start (onc
       // linear: absent from init; odd: a status that is no own key of the table (never a prototype lookup) says nothing
       const statuses = { sentry_billing: 'failed', jira: 'connected', pg: 'needs-auth', gh: 'disabled', slow: 'pending', odd: 'toString' };
       const { turn } = makeTurn(s, { mcp: MCP(['jira', 'pg', 'gh', 'linear', 'slow', 'odd']), resumeSessionId: 'dead-sid' }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           // What runClaude delivers: the adapter's normalized events, one normalizer per spawn.
           const emit = normalizingOnEvent(opts.onEvent);
@@ -1954,7 +1955,7 @@ test('MCP §10 Ask notices: one muted line per copy the CLI could not start (onc
           }
           push(emit, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(n, 2);
@@ -1971,18 +1972,18 @@ test('MCP §10 Ask notices: one muted line per copy the CLI could not start (onc
       const tooLong = async () => {
         throw Object.assign(new Error('claude exited with code 1: API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"tools.12.custom.name: String should have at most 128 characters"}}'), { errorClass: 'api' });
       };
-      const { turn } = makeTurn(s, { mcp: MCP(['jira_shop']) }, { runClaudeImpl: tooLong });
+      const { turn } = makeTurn(s, { mcp: MCP(['jira_shop']) }, { runStepImpl: asLegacyRunner(tooLong) });
       await turn.run();
       const lines = (id) => getMessage(id).blocks.filter((b) => b.kind === 'notice' && /too long for this model/.test(b.text)).map((b) => b.text);
       assert.deepEqual(lines(s.asst.id), ['an MCP tool name is too long for this model — Test the servers in Billing (sentry_billing)']);
       const tested = seed();
       const allTested = MCP(['jira_shop']);
       allTested.copies[0].untested = false;
-      await makeTurn(tested, { mcp: allTested }, { runClaudeImpl: tooLong }).turn.run();
+      await makeTurn(tested, { mcp: allTested }, { runStepImpl: asLegacyRunner(tooLong) }).turn.run();
       assert.deepEqual(lines(tested.asst.id), ['an MCP tool name is too long for this model — Test the servers in Billing, Shop'], 'none untested ⇒ every copy\'s set');
       const other = seed();
       // another 400 in the same "at most 128" words, about a message instead of a tool name
-      const plain = makeTurn(other, { mcp: MCP() }, { runClaudeImpl: async () => { throw Object.assign(new Error('claude exited with code 1: API Error: 400 {"message":"messages.3.content.0.text: String should have at most 128 characters"}'), { errorClass: 'api' }); } }).turn;
+      const plain = makeTurn(other, { mcp: MCP() }, { runStepImpl: asLegacyRunner(async () => { throw Object.assign(new Error('claude exited with code 1: API Error: 400 {"message":"messages.3.content.0.text: String should have at most 128 characters"}'), { errorClass: 'api' }); }) }).turn;
       await plain.run();
       assert.ok(!getMessage(other.asst.id).blocks.some((b) => b.kind === 'notice' && /too long/.test(b.text)), 'any other failure adds nothing');
     } },
@@ -2000,18 +2001,18 @@ test('MCP §9.1 D17: a worktree change ends with the join notice; no change no r
         return { text: '', exitCode: 0 };
       };
       const s = seed();
-      await makeTurn(s, { mcp: MCP() }, { mcpJoinNotice: async () => text, runClaudeImpl: opened }).turn.run();
+      await makeTurn(s, { mcp: MCP() }, { mcpJoinNotice: async () => text, runStepImpl: asLegacyRunner(opened) }).turn.run();
       assert.deepEqual(getMessage(s.asst.id).blocks.filter((b) => b.kind === 'notice'), [{ kind: 'notice', text, mcp: true }]);
       let asked = 0;
       await makeTurn(seed(), { mcp: MCP() }, {
         mcpJoinNotice: async () => { asked += 1; return text; },
-        runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       }).turn.run();
       assert.equal(asked, 0, 'no worktree change: no second resolve at turn end');
       const quiet = seed();
       const q = makeTurn(quiet, {}, {
         mcpJoinNotice: async () => { throw new Error('store unreadable'); },
-        runClaudeImpl: opened,
+        runStepImpl: asLegacyRunner(opened),
       }).turn;
       assert.equal((await q.run()).status, 'done', 'a failing notice never breaks the turn');
       assert.ok(!(getMessage(quiet.asst.id).blocks || []).some((b) => b.kind === 'notice'));
@@ -2020,12 +2021,12 @@ test('MCP §9.1 D17: a worktree change ends with the join notice; no change no r
       const s = seed();
       const { turn } = makeTurn(s, { mcp: MCP() }, {
         mcpJoinNotice: () => new Promise(() => {}), mcpJoinNoticeMs: 20,
-        runClaudeImpl: (opts) => {
+        runStepImpl: asLegacyRunner((opts) => {
           toolUse(opts.onEvent, 'm1', 'toolu_1', 'mcp__worca__open_worktree', { projectKey: 'shop-00000002', ref: 'main' });
           toolResult(opts.onEvent, 'toolu_1', '{}');
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.ok(!(getMessage(s.asst.id).blocks || []).some((b) => b.kind === 'notice'));
@@ -2036,7 +2037,7 @@ test('MCP §9.1 D17: a worktree change ends with the join notice; no change no r
 test('MCP §15 global: a turn with copies writes only its per-turn MCP file — never ~/.claude.json or a .mcp.json', async () => {
   const writes = [];
   const fs = { mkdir: async () => {}, writeFile: async (p, d) => { writes.push({ p, d }); }, unlink: async () => {} };
-  const { turn } = makeTurn(seed(), { mcp: MCP() }, { fs, runClaudeImpl: async (opts) => { push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; } });
+  const { turn } = makeTurn(seed(), { mcp: MCP() }, { fs, runStepImpl: asLegacyRunner(async (opts) => { push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }) });
   await turn.run();
   assert.equal(writes.length, 1);
   assert.match(writes[0].p, /[\\/]tmp[\\/]ask[\\/]mcp-askm_[0-9a-f]{8}\.json$/);
@@ -2048,11 +2049,11 @@ test('MCP §5.5.3: the persisted answer is redacted whole with the turn\'s regis
   const s = seed();
   const mcp = { ...MCP(), env: { MCPSECRET_2EB4507A: 'plainvalue9f3k2x7q' }, secretValues: ['plainvalue9f3k2x7q'] };   // no token shape: patterns miss it
   await makeTurn(s, { mcp }, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       say(opts.onEvent, 'msg_1', 'we found plainvalue9f3k2x7q in the reply');
       push(opts.onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   }).turn.run();
   const text = getMessage(s.asst.id).text;
   assert.ok(!text.includes('plainvalue9f3k2x7q'), 'the runner redacts per event; the persisted text is redacted whole here');
@@ -2065,11 +2066,11 @@ test('agent mode: the bridge URL rides the mcp json, the token only spawnEnv; di
   let raw = null; let spawnEnv = null; let note = null; const asked = []; let disposed = 0;
   const { turn } = makeTurn(s, { agentMode: true }, {
     commandBridge: (o) => { asked.push(o); return { url: 'http://127.0.0.1:4317/api/ask/commands', token: 'TOKEN-574-xyz', dispose: () => { disposed += 1; } }; },
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       raw = readFileSync(opts.mcpConfigPath, 'utf8');
       spawnEnv = opts.spawnEnv; note = opts.appendSubagentSystemPrompt;
       throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-    },
+    }),
   });
   await turn.run();
   assert.deepEqual(asked, [{ threadId: s.thread.id }]);
@@ -2088,10 +2089,10 @@ test('agent mode off, or relay mode: the bridge is never asked and the mcp json 
     const { turn } = makeTurn(s, over, {
       ...deps,
       commandBridge: () => { called += 1; return { url: 'u', token: 't', dispose() {} }; },
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8'));
         throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-      },
+      }),
     });
     await turn.run();
     assert.equal(called, 0);
@@ -2105,11 +2106,11 @@ test('tab tools: the bridge URL rides the mcp json, the token only spawnEnv; dis
   let raw = null; let spawnEnv = null; const asked = []; let disposed = 0;
   const { turn } = makeTurn(s, {}, {
     tabsBridge: (o) => { asked.push(o); return { url: 'http://127.0.0.1:4317/api/ask/tabs', token: 'TOKEN-1064-tabs', dispose: () => { disposed += 1; } }; },
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       raw = readFileSync(opts.mcpConfigPath, 'utf8');
       spawnEnv = opts.spawnEnv;
       throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-    },
+    }),
   });
   await turn.run();
   assert.deepEqual(asked, [{ threadId: s.thread.id }]);
@@ -2127,10 +2128,10 @@ test('tab tools: no bridge dep, or relay mode: the bridge is never asked and the
     const { turn } = makeTurn(s, {}, {
       ...deps,
       ...('agentRelay' in deps ? { tabsBridge: () => { called += 1; return { url: 'u', token: 't', dispose() {} }; } } : {}),
-      runClaudeImpl: async (opts) => {
+      runStepImpl: asLegacyRunner(async (opts) => {
         cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8'));
         throw Object.assign(new Error('claude exited with code 1: boom'), { errorClass: 'api' });
-      },
+      }),
     });
     await turn.run();
     assert.equal(called, 0);
@@ -2151,10 +2152,10 @@ test('run_command result mints one command card; an error result mints nothing',
   };
   const ok = JSON.stringify({ ok: true, blockId: 't-0000000001:1', sessionId: 't-0000000001', seq: 1, command: 'npm test', cwd: '/w/p', folder: 'p · main', warning: null });
   const { turn, frames } = makeTurn(s, {}, {
-    runClaudeImpl: runner([
+    runStepImpl: asLegacyRunner(runner([
       ['toolu_1', 'mcp__worca__run_command', { command: 'npm test' }, ok, false],
       ['toolu_2', 'mcp__worca__run_command', { command: 'git push --force' }, 'error: run_command: blocked', true],
-    ]),
+    ])),
   });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
@@ -2178,7 +2179,7 @@ test('run_command result: the card keeps the summary, clipped; a non-string summ
     push(opts.onEvent, RESULT());
     return { text: '', exitCode: 0 };
   };
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: runner });
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(runner) });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
   assert.deepEqual(cards.map((b) => b.card.summary && b.card.summary.length), [17, 120, null]);
@@ -2199,7 +2200,7 @@ test('run_command with no summary asks the helper job once per card; a chat-give
     push(opts.onEvent, RESULT());
     return { text: '', exitCode: 0 };
   };
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: runner, summariseCommand: (c) => { asked.push(c); throw new Error('ignored'); } });
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(runner), summariseCommand: (c) => { asked.push(c); throw new Error('ignored'); } });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
   assert.equal(asked.length, 1, 'only the card without a summary');
@@ -2218,7 +2219,7 @@ test('a command card records where in the answer it ran (textAt), so the chat sh
     push(opts.onEvent, RESULT());
     return { text: '', exitCode: 0 };
   };
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: runner });
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(runner) });
   await turn.run();
   const msg = getMessage(s.asst.id);
   const card = msg.blocks.find((b) => b.kind === 'card');
@@ -2244,7 +2245,7 @@ test("show_files result: a files card from THIS thread's attachment rows (forged
   const result = JSON.stringify({ ok: true, caption: 'Home page',
     items: [{ attId: att.id, name: 'LIES.png', kind: 'image', bytes: 9, width: 640, height: 480 }, { attId: 'att_deadbeef', name: 'x', kind: 'image', bytes: 1 }],
     refused: [{ source: '/abs/secret/.env', reason: '.env looks like a credential file; credential files are never shown' }] });
-  const { turn, frames } = makeTurn(s, {}, { runClaudeImpl: filesRunner([result]) });
+  const { turn, frames } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(filesRunner([result])) });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
   assert.equal(cards.length, 1);
@@ -2261,7 +2262,7 @@ test('show_files result: an item gets `source` (Show in folder) from its row, ne
   const copy = addAttachment(s.thread.id, null, { name: 'home.png', kind: 'image', mime: 'image/png', data: PNG, sourcePath: '/w/out/home.png' });
   const upload = addAttachment(s.thread.id, null, { name: 'up.png', kind: 'image', mime: 'image/png', data: PNG });
   const result = JSON.stringify({ ok: true, items: [{ attId: copy.id, kind: 'image' }, { attId: upload.id, kind: 'image', source: true }] });
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: filesRunner([result]) });
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(filesRunner([result])) });
   await turn.run();
   const [card] = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
   assert.deepEqual(card.card.items.map((i) => [i.name, i.source]), [['home.png', true], ['up.png', undefined]]);
@@ -2272,11 +2273,11 @@ test('show_files result: ok:false, only forged ids, or another thread\'s attachm
   const s = seed();
   const other = seed();
   const foreign = addAttachment(other.thread.id, null, { name: 'x.png', kind: 'image', mime: 'image/png', data: PNG });
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: filesRunner([
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(filesRunner([
     JSON.stringify({ ok: false, errors: ['a: refused'], refused: [] }),
     JSON.stringify({ ok: true, items: [{ attId: 'att_deadbeef', name: 'x', kind: 'image', bytes: 1 }] }),
     JSON.stringify({ ok: true, items: [{ attId: foreign.id, name: 'x.png', kind: 'image', bytes: PNG.length }] }),
-  ]) });
+  ])) });
   await turn.run();
   assert.equal(getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card').length, 0);
 });
@@ -2300,7 +2301,7 @@ test('show_files result: an is_error result and a non-ok body mint nothing; junk
     push(opts.onEvent, RESULT());
     return { text: '', exitCode: 0 };
   };
-  const { turn } = makeTurn(s, {}, { runClaudeImpl: runner });
+  const { turn } = makeTurn(s, {}, { runStepImpl: asLegacyRunner(runner) });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
   assert.equal(cards.length, 1, 'the is_error and the ok:false results mint nothing');
@@ -2320,7 +2321,7 @@ test('composer: an edit_canvas RESULT persists one proposed canvas-edit card sta
   const s = seed();
   let spawned = null;
   const { turn, frames } = makeTurn(s, { composer: { sessionId: 'cs_ab12cd34', docToken: 'd_ab12cd34' } }, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       spawned = { tools: opts.tools, allowedTools: opts.allowedTools };
       ceStart(opts.onEvent, 'toolu_ce');
       wfResult(opts.onEvent, 'toolu_ce', JSON.stringify({ ok: true, summary: 'Add Plan', ops: [{ op: 'layout', positions: {} }], added: [], removed: [], todo: 0, warnings: [] }));
@@ -2329,7 +2330,7 @@ test('composer: an edit_canvas RESULT persists one proposed canvas-edit card sta
       await drain();
       push(opts.onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
@@ -2349,7 +2350,7 @@ test('composer: Ask\'s run, workflow, track and away hooks stand down — a hall
     validateProposal: async () => { calls.validate += 1; return { ok: false, errors: ['unknown projectKey "x"'] }; },
     trackRun: async () => { calls.track += 1; return { ok: true, card: { type: 'progress' } }; },
     awaySwitch: async () => { calls.away += 1; return { ok: true, line: 'Right now you count as away.' }; },
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       // The composer child lists none of these tools, so the CLI answers each with an is_error result…
       use(opts.onEvent, 'toolu_pr', 'mcp__worca__propose_run', { projectKey: 'x', prompt: 'p' });
       wfResult(opts.onEvent, 'toolu_pr', 'Error: No such tool available: mcp__worca__propose_run', true);
@@ -2363,7 +2364,7 @@ test('composer: Ask\'s run, workflow, track and away hooks stand down — a hall
       await drain();
       push(opts.onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   await turn.run();
   const blocks = getMessage(s.asst.id).blocks;
@@ -2385,7 +2386,7 @@ test('suggestion: a finished user turn writes one ask-suggestion out of turn; st
       const s = seed();
       const calls = []; const ledger = [];
       const { turn, outOfTurn } = makeTurn(s, { suggest: true, firstText: 'summarize the diff' }, {
-        ...sugDeps(calls), recordAskCost: (r) => ledger.push(r), runClaudeImpl: async (opts) => ok(opts),
+        ...sugDeps(calls), recordAskCost: (r) => ledger.push(r), runStepImpl: asLegacyRunner(async (opts) => ok(opts)),
       });
       await turn.run();
       await turn.suggestionPromise;
@@ -2407,14 +2408,14 @@ test('suggestion: a finished user turn writes one ask-suggestion out of turn; st
     } },
     { name: 'stopped / error turns, off switch, blocked budget, no model, mock, composer, suggest:false → no call', run: async () => {
       const cases = [
-        [{ suggest: true }, { runClaudeImpl: async (opts) => { await waitAbort(opts.signal); const e = new Error('aborted'); e.name = 'AbortError'; throw e; } }, (t) => t.stop()],
-        [{ suggest: true }, { runClaudeImpl: async () => { throw new Error('boom'); } }],
-        [{ suggest: true }, { suggestionsEnabled: () => false, runClaudeImpl: async (opts) => ok(opts) }],
-        [{ suggest: true }, { budgetStatus: () => ({ blocked: true }), runClaudeImpl: async (opts) => ok(opts) }],
-        [{ suggest: true }, { suggestionModel: () => null, runClaudeImpl: async (opts) => ok(opts) }],
-        [{ suggest: true, mock: { card: null } }, { runClaudeImpl: async (opts) => ok(opts) }],
-        [{ suggest: true, composer: { sessionId: 's', docToken: 'd' } }, { runClaudeImpl: async (opts) => ok(opts) }],
-        [{ suggest: false }, { runClaudeImpl: async (opts) => ok(opts) }],
+        [{ suggest: true }, { runStepImpl: asLegacyRunner(async (opts) => { await waitAbort(opts.signal); const e = new Error('aborted'); e.name = 'AbortError'; throw e; }) }, (t) => t.stop()],
+        [{ suggest: true }, { runStepImpl: asLegacyRunner(async () => { throw new Error('boom'); }) }],
+        [{ suggest: true }, { suggestionsEnabled: () => false, runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
+        [{ suggest: true }, { budgetStatus: () => ({ blocked: true }), runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
+        [{ suggest: true }, { suggestionModel: () => null, runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
+        [{ suggest: true, mock: { card: null } }, { runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
+        [{ suggest: true, composer: { sessionId: 's', docToken: 'd' } }, { runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
+        [{ suggest: false }, { runStepImpl: asLegacyRunner(async (opts) => ok(opts)) }],
       ];
       for (const [over, deps, act] of cases) {
         const s = seed();
@@ -2435,12 +2436,12 @@ test('suggestion: a finished user turn writes one ask-suggestion out of turn; st
       const cancelled = [];
       const { turn, outOfTurn } = makeTurn(s, { suggest: true }, {
         ...sugDeps([], { generateSuggestion: async (_i, opts) => { await gate; return opts.signal.aborted ? '' : 'Late'; } }),
-        runClaudeImpl: async (opts) => ok(opts),
+        runStepImpl: asLegacyRunner(async (opts) => ok(opts)),
       });
       await turn.run();
       // The next message's turn starts: its run() cancels the thread's pending suggestion (real claim/cancel registry).
       const s2 = { thread: s.thread, user: appendMessage(s.thread.id, { role: 'user', text: 'next' }), asst: appendMessage(s.thread.id, { role: 'assistant', text: '', status: 'streaming' }) };
-      const { turn: t2 } = makeTurn(s2, {}, { runClaudeImpl: async (opts) => ok(opts), cancelSuggestion: (id) => { cancelled.push(id); turn.deps.cancelSuggestion(id); } });
+      const { turn: t2 } = makeTurn(s2, {}, { runStepImpl: asLegacyRunner(async (opts) => ok(opts)), cancelSuggestion: (id) => { cancelled.push(id); turn.deps.cancelSuggestion(id); } });
       await t2.run();
       release();
       await turn.suggestionPromise;
@@ -2458,10 +2459,10 @@ test('R-G: one Claude sign-in answer per turn — handed to the MCP child and to
   const { turn } = makeTurn(s, {}, {
     claudeAuthState: async () => { asked += 1; return 'signed-out'; },
     validateProposal: async (input, o) => { seen = o; return { ok: true, card: { target: 'project', projectKey: 'demo-00000001', workspaceId: null } }; },
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       cfg = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8'));
       return proposeRun({ projectKey: 'demo-00000001', brief: 'x' })(opts);
-    },
+    }),
   });
   await turn.run();
   assert.equal(cfg.mcpServers.worca.env.WORCA_ASK_CLAUDE_AUTH, 'signed-out');
@@ -2472,7 +2473,7 @@ test('R-G: one Claude sign-in answer per turn — handed to the MCP child and to
   let asked2 = 0;
   const c = makeTurn(s2, { composer: { sessionId: 'cs_ab12cd34', docToken: 'd_ab12cd34' } }, {
     claudeAuthState: async () => { asked2 += 1; return 'signed-out'; },
-    runClaudeImpl: async (opts) => { cfg2 = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+    runStepImpl: asLegacyRunner(async (opts) => { cfg2 = JSON.parse(readFileSync(opts.mcpConfigPath, 'utf8')); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
   });
   await c.turn.run();
   assert.equal(asked2, 0, 'the Workflows chat proposes no runs');
@@ -2482,14 +2483,14 @@ test('R-G: one Claude sign-in answer per turn — handed to the MCP child and to
 test('Ask: a build_workflow RESULT becomes a proposed workflow-build card stamped with the pinned target (no composer session)', async () => {
   const s = seed();
   const { turn } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
-    runClaudeImpl: async (opts) => {
+    runStepImpl: asLegacyRunner(async (opts) => {
       push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_bw', name: 'mcp__worca__build_workflow', input: { name: 'G' } }] } });
       wfResult(opts.onEvent, 'toolu_bw', JSON.stringify({ ok: true, name: 'G', workflow: { nodes: [], wires: [] }, counts: {}, thenRun: true,
         manifest: { version: 2, graph: { nodes: [], wires: [] } } }));
       await drain();
       push(opts.onEvent, RESULT());
       return { text: '', exitCode: 0 };
-    },
+    }),
   });
   await turn.run();
   const cards = getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card');
@@ -2507,7 +2508,7 @@ test('P3: a noProject proposal in a pinned chat is validated without the pin and
         ? { target: 'none', projectKey: null, workspaceId: null }
         : { target: 'project', projectKey: input.projectKey, workspaceId: null } };
     },
-    runClaudeImpl: proposeRun({ brief: 'make a deck', noProject: true }),
+    runStepImpl: asLegacyRunner(proposeRun({ brief: 'make a deck', noProject: true })),
   });
   await turn.run();
   assert.equal('projectKey' in seen, false, 'the pin never fills a noProject proposal');
@@ -2529,7 +2530,7 @@ test('P4: the default workspaceMemberKeys reads the real workspace registry (a m
       const s = seed();
       const { turn } = makeTurn(s, { pinnedScope: { workspaceId: WS } }, {
         validateProposal: async (input) => ({ ok: true, card: { target: 'project', projectKey: input.projectKey ?? null, workspaceId: null } }),
-        runClaudeImpl: proposeRun({ brief: 'do it', projectKey: key }),
+        runStepImpl: asLegacyRunner(proposeRun({ brief: 'do it', projectKey: key })),
       });
       await turn.run();
       assert.equal(getMessage(s.asst.id).blocks.some((b) => b.kind === 'card'), lands, key);
@@ -2551,7 +2552,7 @@ test('P4 propose_scope_switch RESULT: a child ok mints ONE proposed scope-switch
       const s = seed(); let seen = null;
       const { turn, frames } = makeTurn(s, { pinnedScope: null }, {
         validateScopeSwitch: async (input, o) => { seen = { input, o }; return { ok: true, card: CARD }; },
-        runClaudeImpl: scopeCall({ candidates: ['shop-android-0000aaaa'], reason: 'r' }, '{"ok":true}'),
+        runStepImpl: asLegacyRunner(scopeCall({ candidates: ['shop-android-0000aaaa'], reason: 'r' }, '{"ok":true}')),
       });
       await turn.run();
       assert.deepEqual(seen, { input: { candidates: ['shop-android-0000aaaa'], reason: 'r' }, o: { scope: null, threadId: s.thread.id } });
@@ -2564,14 +2565,14 @@ test('P4 propose_scope_switch RESULT: a child ok mints ONE proposed scope-switch
     { name: 'a child refusal (ok:false, isError) never reaches the parent check; a parent refusal is silent', run: async () => {
       for (const [text, isError] of [['{"ok":false,"errors":["x"]}', false], ['error: propose_scope_switch: boom', true]]) {
         const s = seed(); let called = false;
-        const { turn } = makeTurn(s, { pinnedScope: null }, { validateScopeSwitch: async () => { called = true; return { ok: true, card: CARD }; }, runClaudeImpl: scopeCall({ candidates: ['x'] }, text, isError) });
+        const { turn } = makeTurn(s, { pinnedScope: null }, { validateScopeSwitch: async () => { called = true; return { ok: true, card: CARD }; }, runStepImpl: asLegacyRunner(scopeCall({ candidates: ['x'] }, text, isError)) });
         await turn.run();
         assert.equal(called, false);
         assert.ok(!(getMessage(s.asst.id).blocks || []).some((b) => b.kind === 'card' || b.kind === 'notice'));
       }
       const s = seed();
       const { turn } = makeTurn(s, { pinnedScope: { projectKey: 'demo-00000001' } }, {
-        validateScopeSwitch: async () => ({ ok: false, errors: ['this chat already has a scope'] }), runClaudeImpl: scopeCall({ candidates: ['x'], reason: 'r' }, '{"ok":true}') });
+        validateScopeSwitch: async () => ({ ok: false, errors: ['this chat already has a scope'] }), runStepImpl: asLegacyRunner(scopeCall({ candidates: ['x'], reason: 'r' }, '{"ok":true}')) });
       await turn.run();
       assert.ok(!(getMessage(s.asst.id).blocks || []).some((b) => b.kind === 'card' || b.kind === 'notice'));
     } },
@@ -2580,7 +2581,7 @@ test('P4 propose_scope_switch RESULT: a child ok mints ONE proposed scope-switch
       try {
         const p = (await addProject({ name: 'scopeturn', path: dir })).find((x) => x.name === 'scopeturn');
         const s = seed();
-        const { turn } = makeTurn(s, { pinnedScope: null }, { runClaudeImpl: scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}') });
+        const { turn } = makeTurn(s, { pinnedScope: null }, { runStepImpl: asLegacyRunner(scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}')) });
         await turn.run();
         const card = getMessage(s.asst.id).blocks.find((b) => b.kind === 'card');
         assert.deepEqual(card.card.candidates.map((c) => [c.projectKey, c.displayPath]), [[p.key, displayPath(p.path)]]);
@@ -2591,12 +2592,12 @@ test('P4 propose_scope_switch RESULT: a child ok mints ONE proposed scope-switch
       try {
         const p = (await addProject({ name: 'scopeturn2', path: dir })).find((x) => x.name === 'scopeturn2');
         const scoped = seed();
-        await makeTurn(scoped, { pinnedScope: { projectKey: 'demo-00000001' } }, { runClaudeImpl: scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}') }).turn.run();
+        await makeTurn(scoped, { pinnedScope: { projectKey: 'demo-00000001' } }, { runStepImpl: asLegacyRunner(scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}')) }).turn.run();
         assert.ok(!(getMessage(scoped.asst.id).blocks || []).some((b) => b.kind === 'card'), 'D6: the turn scope is re-checked');
         const thread = createThread();
         appendMessage(thread.id, { role: 'assistant', text: '', status: 'done', blocks: [{ kind: 'card', id: 'card_0000ab0c', state: 'answered', card: { type: 'scope-switch', reason: 'r', summary: 'scopeturn2', candidates: [{ projectKey: p.key }], choice: 'none' } }] });
         const asked = { thread, user: appendMessage(thread.id, { role: 'user', text: 'hello there' }), asst: appendMessage(thread.id, { role: 'assistant', text: '', status: 'streaming' }) };
-        await makeTurn(asked, { pinnedScope: null }, { runClaudeImpl: scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}') }).turn.run();
+        await makeTurn(asked, { pinnedScope: null }, { runStepImpl: asLegacyRunner(scopeCall({ candidates: [p.key], reason: 'r' }, '{"ok":true}')) }).turn.run();
         assert.ok(!(getMessage(asked.asst.id).blocks || []).some((b) => b.kind === 'card'), 'U14: the thread\'s earlier scope cards are re-checked');
       } finally { rmSync(dir, { recursive: true, force: true }); }
     } },
@@ -2605,13 +2606,13 @@ test('P4 propose_scope_switch RESULT: a child ok mints ONE proposed scope-switch
       const input = { candidates: ['shop-android-0000aaaa'], reason: 'r' };
       const { turn } = makeTurn(s, { pinnedScope: null }, {
         validateScopeSwitch: async () => ({ ok: true, card: CARD }),
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           push(opts.onEvent, { type: 'assistant', parent_tool_use_id: null, message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_a', name: 'mcp__worca__propose_scope_switch', input }, { type: 'tool_use', id: 'toolu_b', name: 'mcp__worca__propose_scope_switch', input }] } });
           wfResult(opts.onEvent, 'toolu_a', '{"ok":true}');
           wfResult(opts.onEvent, 'toolu_b', '{"ok":true}');
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       assert.equal(getMessage(s.asst.id).blocks.filter((b) => b.kind === 'card').length, 1);

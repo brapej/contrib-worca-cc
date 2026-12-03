@@ -30,6 +30,10 @@ import { ASK_DENY_RULES } from './deny-rules.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { chatSignInEnv } from '../engines/chat-descriptor.mjs';
 import { homeConfigsAllowed } from '../mcp/discover.mjs';
+import { makeRequest } from '../harness/request.mjs';
+import { accessFromLegacy } from '../harness/access.mjs';
+import { rulesFromClaude } from '../harness/rules.mjs';
+import { legacyFromRequest } from '../harness/legacy.mjs';
 
 /** Absolute path of the worca MCP server script — the `serverPath` of buildMcpConfig (P2 never guesses it). */
 export const ASK_MCP_SERVER_PATH = fileURLToPath(new URL('./mcp-stdio.mjs', import.meta.url));
@@ -144,6 +148,9 @@ function bridgeTokens({ commands = null, proxy = null, tabs = null } = {}) {
 }
 
 /**
+ * A chat turn's step request, as its parts (harness/request.mjs makeRequest builds it; chat-request.mjs chatRequest adds
+ * the MCP config's servers and a relayed chat's agent user). The default harness holds read access and sub-agents
+ * itself; a harness with a chat descriptor (engines/chat.mjs) runs the chat locked down (lockedAskRequestParts).
  * @param {object} o
  * @param {{id?:string, sessionId?:string|null}} o.thread
  * @param {{prompt:string, systemPrompt:string, model?:string, effort?:string, modelEnv?:object, signal?:AbortSignal, onEvent?:Function, mock?:{card:object}|null}} o.turn
@@ -160,14 +167,14 @@ function bridgeTokens({ commands = null, proxy = null, tabs = null } = {}) {
  * @param {{pluginDirs:string[], names:string[]}|null} [o.skills]  this turn's set-skill mount (skills registry §4.4); no plugin dir ⇒ ignored
  * @param {boolean} [o.composer]  a Workflows-chat turn: no Task built-in
  * @param {boolean} [o.git]  false = this machine has no git: the sub-agent note promises no worktree
- * @returns {object} runClaude options
+ * @returns {object} the request's parts (plain sections, not yet a request)
  */
-export function buildAskSpawnOptions({ thread = {}, turn = {}, limits = {}, mcpConfigPath, scratchDir, memoryDir = null, web = null, relayed = false, registry = null, commands = null, proxy = null, tabs = null, skills = null, engine = 'claude', composer = false, git = true, env = process.env } = {}) {
+export function askRequestParts({ thread = {}, turn = {}, limits = {}, mcpConfigPath, scratchDir, memoryDir = null, web = null, relayed = false, registry = null, commands = null, proxy = null, tabs = null, skills = null, engine = 'claude', composer = false, git = true, env = process.env } = {}) {
   if (!scratchDir) throw new Error('buildAskSpawnOptions: scratchDir is required');
   if (!mcpConfigPath) throw new Error('buildAskSpawnOptions: mcpConfigPath is required');
   const chat = engine !== 'claude' ? chatDescriptor(engine) : null;
   if (engine !== 'claude' && !chat) throw new Error(`buildAskSpawnOptions: Chat does not run on ${engine}`);
-  if (chat) return buildLockedAskOptions({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands, proxy, tabs, env, registry });
+  if (chat) return lockedAskRequestParts({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands, proxy, tabs, env, registry });
   const systemPrompt = String(turn.systemPrompt ?? '') + (turn.mock ? buildMockMarkers(turn.mock.card) : '');
   const reg = registry && Array.isArray(registry.copies) && registry.copies.length ? registry : null;
   // Skills registry §4.4 (P3 probe 6): --disable-slash-commands hides the Skill tool AND every plugin skill, so a turn
@@ -188,94 +195,107 @@ export function buildAskSpawnOptions({ thread = {}, turn = {}, limits = {}, mcpC
   const builtins = reg ? [...own, 'ToolSearch'] : own;
   // A stdio copy starts through the launcher, which reads the keep-list from the scrubbed claude env (§5.5.1).
   const stdio = !!reg && Object.values(reg.servers).some((srv) => srv && typeof srv.command === 'string');
+  const allowed = [...builtins, ...skillAllows];
+  const offered = [...builtins, ...(sk ? ['Skill'] : [])];
+  const r = rulesFromClaude({
+    allow: [...askWorktreeAllowRules(thread.id), ...(sk ? askSkillsAllowRules(thread.id) : [])],
+    deny: sk ? ASK_DENY_RULES.filter((x) => x !== 'Skill') : [...ASK_DENY_RULES],
+  });
   return {
-    cwd: scratchDir,
-    prompt: String(turn.prompt ?? ''),
-    systemPrompt,
-    model: turn.model,
-    effort: turn.effort,
-    modelEnv: { ...(turn.modelEnv || {}), ...ASK_SPAWN_ENV, ...(memoryDir ? ASK_MEMORY_ENV : {}) },
-    permissionMode: ASK_PERMISSION_MODE,
-    allowedTools: [...builtins, ...skillAllows],
-    mcpServerGrants: [...ASK_MCP_GRANTS, ...(reg ? reg.grants : [])],
-    mcpConfigPath,
-    permissionRules: {
-      allow: [...askWorktreeAllowRules(thread.id), ...(sk ? askSkillsAllowRules(thread.id) : [])],
-      deny: sk ? ASK_DENY_RULES.filter((r) => r !== 'Skill') : [...ASK_DENY_RULES],
+    task: { instructions: systemPrompt, prompt: String(turn.prompt ?? '') },
+    workspace: { cwd: scratchDir, dirs: memoryDir ? [memoryDir] : undefined },
+    access: accessFromLegacy({ allowedTools: allowed, tools: offered, mcpConfigPath, mcpServerGrants: [...ASK_MCP_GRANTS, ...(reg ? reg.grants : [])], strictMcpConfig: true }),
+    rules: r.rules,
+    model: { id: turn.model, effort: turn.effort, env: { ...(turn.modelEnv || {}), ...ASK_SPAWN_ENV, ...(memoryDir ? ASK_MEMORY_ENV : {}) } },
+    session: { resume: thread.sessionId || undefined },
+    limits: { turns: limits.maxTurns, spendUsd: limits.maxBudgetUsd ?? null },
+    delegation: {
+      sharedInstructions: sandboxNote({ web: !!web && web.enabled === true, copies: reg ? reg.copies.map((c) => c.name) : [], commands: !!commands,
+        skills: sk && Array.isArray(sk.names) ? sk.names : [], git }),
     },
-    extraSettings: { ...ASK_SKILL_SETTINGS, ...(sk ? ASK_SKILL_MOUNT_SETTINGS : {}) },
-    envScrub: true,
-    // P4 §12 E3 (locked D12): ssh-remote `git fetch` needs the agent socket. The
-    // spec said "the MCP child only"; granting it on the whole claude process is
-    // acceptable because there is no Bash/sub-shell to leak it to.
-    // Relayed (the chat runs as an agent user): the web tools run in the worca server, which already has the key.
-    envAllowlist: ['SSH_AUTH_SOCK', ...(!relayed && webKeyVar(web) ? [webKeyVar(web)] : []), ...(stdio ? keepListNames() : [])],
-    resumeSessionId: thread.sessionId || undefined,
-    tools: [...builtins, ...(sk ? ['Skill'] : [])],
-    strictMcpConfig: true,
-    settingSources: ['project'],
-    ...(sk ? { pluginDirs: [...sk.pluginDirs] } : { disableSlashCommands: true }),
-    includePartialMessages: true,
-    maxTurns: limits.maxTurns,
-    maxBudgetUsd: limits.maxBudgetUsd ?? null,
-    appendSubagentSystemPrompt: sandboxNote({ web: !!web && web.enabled === true, copies: reg ? reg.copies.map((c) => c.name) : [], commands: !!commands,
-      skills: sk && Array.isArray(sk.names) ? sk.names : [], git }),
-    addDirs: memoryDir ? [memoryDir] : undefined,
-    signal: turn.signal,
-    onEvent: turn.onEvent,
-    // The copies' secrets + MCP_TIMEOUT (spawnEnv survives the scrub; never envAllowlist, which only copies names
-    // present in worca's own env), their values for the redactor, and over-long tool names withheld (§5.6).
-    // Agent mode (#574): the command bridge token. Never on disk (the mcp json is model-readable): spawnEnv
-    // survives the scrub, and Claude Code hands its env to the stdio MCP child (command-deps.mjs reads it).
-    ...((reg || commands?.token || proxy?.token || tabs?.token) ? { spawnEnv: { ...(reg ? reg.env : {}), ...bridgeTokens({ commands, proxy, tabs }) } } : {}),
-    ...(reg ? { redactValues: [...reg.secretValues], disallowedTools: [...reg.disallowedTools] } : {}),
+    context: { skills: sk ? [...sk.pluginDirs] : undefined },
+    isolation: {
+      cleanEnv: true,
+      // P4 §12 E3 (locked D12): ssh-remote `git fetch` needs the agent socket. The
+      // spec said "the MCP child only"; granting it on the whole claude process is
+      // acceptable because there is no Bash/sub-shell to leak it to.
+      // Relayed (the chat runs as an agent user): the web tools run in the worca server, which already has the key.
+      envAllow: ['SSH_AUTH_SOCK', ...(!relayed && webKeyVar(web) ? [webKeyVar(web)] : []), ...(stdio ? keepListNames() : [])],
+      // The copies' secrets + MCP_TIMEOUT (the spawn env survives the scrub; never the allow list, which only copies names
+      // present in worca's own env). Agent mode (#574): the command bridge token. Never on disk (the mcp json is
+      // model-readable): the spawn env survives the scrub, and Claude Code hands its env to the stdio MCP child
+      // (command-deps.mjs reads it).
+      env: reg || commands?.token || proxy?.token || tabs?.token ? { ...(reg ? reg.env : {}), ...bridgeTokens({ commands, proxy, tabs }) } : undefined,
+    },
+    // The copies' secret values for the redactor (§5.6).
+    observe: { onEvent: turn.onEvent, redact: reg ? [...reg.secretValues] : undefined, partialText: true },
+    control: { signal: turn.signal },
+    extras: {
+      claude: {
+        permissionMode: ASK_PERMISSION_MODE,
+        // Over-long tool names withheld (§5.6).
+        toolLists: { allowed, offered, ...(reg ? { withheld: [...reg.disallowedTools] } : {}) },
+        extraSettings: { ...ASK_SKILL_SETTINGS, ...(sk ? ASK_SKILL_MOUNT_SETTINGS : {}) },
+        settingSources: ['project'],
+        ...(sk ? {} : { disableSlashCommands: true }),
+        ...(r.claude !== undefined ? { permissionRules: r.claude } : {}),
+      },
+    },
   };
 }
 
 /**
- * A locked-down chat's spawn (cascading-settings-design.md D13, §4.6) on the engine of `chat` (its chat descriptor,
- * engines/chat.mjs): the adapter's Ask lockdown (askLockdown — Codex: CODEX_ASK_LOCKDOWN; Copilot: no built-in tool,
- * only the worca MCP server, no custom instructions; Gemini CLI and Qwen Code: plans/ask-on-qwen-gemini-spike.md), the
- * worca MCP server from the same per-turn config file, a scrubbed env, and NO writable dir: memory is read through
- * read_file, never an --add-dir root. This turn's images ride along only on an engine that takes them (Codex, `-i`).
- * An engine that keeps its sessions and settings per folder (`ownFolder`: Gemini CLI) runs in the chat's own folder under
- * the scratch dir, the same every turn. Claude's levers (tool lists, permission rules, --max-turns/--max-budget-usd,
- * routing env) do not exist there; the caps are turn.mjs's watchdog (D14). The host-guard preamble is prepended by the
- * adapter.
+ * The runner's older options of a chat turn (tests read them): the request of `askRequestParts`, read back.
+ * @returns {object}
  */
-function buildLockedAskOptions({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands = null, proxy = null, tabs = null, env = process.env, registry = null }) {
+export function buildAskSpawnOptions(o = {}) {
+  return legacyFromRequest(makeRequest(askRequestParts(o)));
+}
+
+/**
+ * A locked-down chat's request parts (cascading-settings-design.md D13, §4.6) on the engine of `chat` (its chat
+ * descriptor, engines/chat.mjs): the adapter's Ask lockdown (access level `locked` — Codex: CODEX_ASK_LOCKDOWN; Copilot:
+ * no built-in tool, only the worca MCP server, no custom instructions; Gemini CLI and Qwen Code:
+ * plans/ask-on-qwen-gemini-spike.md), the worca MCP server from the same per-turn config file, a clean env, and NO
+ * writable dir: memory is read through read_file, never an added folder. This turn's images ride along only on an engine
+ * that takes them (Codex, `-i`). An engine that keeps its sessions and settings per folder (`ownFolder`: Gemini CLI) runs
+ * in the chat's own folder under the scratch dir, the same every turn. Claude's levers (tool lists, permission rules,
+ * turn and spend caps, routing env) do not exist there; the caps are turn.mjs's watchdog (D14). The host-guard preamble
+ * is prepended by the adapter.
+ */
+function lockedAskRequestParts({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands = null, proxy = null, tabs = null, env = process.env, registry = null }) {
   const keyVar = !relayed ? webKeyVar(web) : null;
   // MCP registry §9.2 on a locked-down chat: the copies ride the per-turn config beside `worca` (the adapter's lockdown
-  // allows each by name), their secrets in spawnEnv (never on disk), their values redacted; a stdio copy's launcher
-  // reads the keep-list from the engine's scrubbed env, as on Claude.
+  // allows each by name), their secrets in the spawn env (never on disk), their values redacted; a stdio copy's launcher
+  // reads the keep-list from the engine's clean env, as on Claude.
   const reg = registry && Array.isArray(registry.copies) && registry.copies.length ? registry : null;
   const stdio = !!reg && Object.values(reg.servers).some((srv) => srv && typeof srv.command === 'string');
   return {
-    engine: chat.engine,
-    cwd: chat.ownFolder && thread.id ? join(scratchDir, chat.engine, String(thread.id)) : scratchDir,
-    prompt: String(turn.prompt ?? ''),
-    systemPrompt: String(turn.systemPrompt ?? '') + (turn.mock ? buildMockMarkers(turn.mock.card) : ''),
-    model: turn.model,
-    effort: turn.effort,
-    sandbox: 'read-only',
-    askLockdown: true,
-    mcpConfigPath,
-    envScrub: true,
+    harness: chat.engine,
+    task: {
+      instructions: String(turn.systemPrompt ?? '') + (turn.mock ? buildMockMarkers(turn.mock.card) : ''),
+      prompt: String(turn.prompt ?? ''),
+      attachments: chat.turnImages && Array.isArray(turn.images) && turn.images.length ? turn.images.map((path) => ({ kind: 'image', path })) : undefined,
+    },
+    workspace: { cwd: chat.ownFolder && thread.id ? join(scratchDir, chat.engine, String(thread.id)) : scratchDir },
+    access: { level: 'locked', mcp: { configPath: mcpConfigPath } },
+    model: { id: turn.model, effort: turn.effort },
+    session: { resume: thread.sessionId || undefined },
+    isolation: {
+      cleanEnv: true,
+      // The MCP child needs them (ssh-remote git fetch; the web search key; the engine's own sign-in, for the Auto
+      // classifier it runs on this engine): the adapter hands them on (codex through env_vars, copilot's MCP children inherit its env —
+      // all but its BYOK COPILOT_PROVIDER_* names —, Gemini CLI, Qwen Code, Goose and OpenCode by ${VAR} reference).
+      envAllow: ['SSH_AUTH_SOCK', ...(keyVar ? [keyVar] : []), ...(relayed ? [] : chatSignInEnv(chat, turn.model, env)), ...(stdio ? keepListNames() : [])],
+      // Agent mode (#574): the command bridge token, as a Claude chat gets it — never on disk; the adapter hands an Ask
+      // chat's spawn env to its MCP servers. The registry copies' secrets and MCP_TIMEOUT ride the same way.
+      env: reg || commands?.token || proxy?.token || tabs?.token ? { ...(reg ? reg.env : {}), ...bridgeTokens({ commands, proxy, tabs }) } : undefined,
+    },
+    observe: { onEvent: turn.onEvent, redact: reg && reg.secretValues.length ? [...reg.secretValues] : undefined },
+    control: { signal: turn.signal },
     // An engine that names MCP tools by the server's per-spawn alias (`threadServerAlias`: OpenCode) keeps that alias
     // stable per thread, so a resumed session's learned `<alias>_<tool>` names stay callable across spawns.
-    ...(chat.threadServerAlias && thread.id ? { serverAliasSeed: String(thread.id) } : {}),
-    // The MCP child needs them (ssh-remote git fetch; the web search key; the engine's own sign-in, for the Auto
-    // classifier it runs on this engine): the adapter hands them on (codex through env_vars, copilot's MCP children inherit its env —
-    // all but its BYOK COPILOT_PROVIDER_* names —, Gemini CLI, Qwen Code, Goose and OpenCode by ${VAR} reference).
-    envAllowlist: ['SSH_AUTH_SOCK', ...(keyVar ? [keyVar] : []), ...(relayed ? [] : chatSignInEnv(chat, turn.model, env)), ...(stdio ? keepListNames() : [])],
-    ...(thread.sessionId ? { resumeSessionId: thread.sessionId } : {}),
-    ...(chat.turnImages && Array.isArray(turn.images) && turn.images.length ? { images: [...turn.images] } : {}),
-    // Agent mode (#574): the command bridge token, as a Claude chat gets it — never on disk; the adapter hands an Ask
-    // chat's spawn env to its MCP servers. The registry copies' secrets and MCP_TIMEOUT ride the same way.
-    ...(reg || commands?.token || proxy?.token || tabs?.token ? { spawnEnv: { ...(reg ? reg.env : {}), ...bridgeTokens({ commands, proxy, tabs }) } } : {}),
-    ...(reg && reg.secretValues.length ? { redactValues: [...reg.secretValues] } : {}),
-    signal: turn.signal,
-    onEvent: turn.onEvent,
+    extras: chat.threadServerAlias && thread.id ? { opencode: { serverAliasSeed: String(thread.id) } } : undefined,
   };
 }
 

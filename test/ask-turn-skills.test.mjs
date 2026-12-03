@@ -2,7 +2,7 @@
 // thread's folder (one generated plugin per set, the real P3 materializeSkillMount in the first row), names exactly what
 // the mount wrote (prompt section appended last, sub-agent note, allow rules), hands every attempt the plugin dirs,
 // removes the mount in finally, and survives a host whose Claude Code refuses --plugin-dir (the sideload safety net runs
-// the same attempt again without the layer). AskTurn over the REAL store (temp home) with an injected runClaudeImpl.
+// the same attempt again without the layer). AskTurn over the REAL store (temp home) with an injected runStepImpl.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { checkRows } from './helpers/rows.mjs';
 import { createAskTurn } from '../src/core/ask/turn.mjs';
 import { createThread, appendMessage, getMessage, deleteThread } from '../src/core/ask/store.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const home = useTempHome(after);
 
@@ -84,13 +85,13 @@ test('a mount: per message under the thread, one plugin per set, both attempts c
       const base = join(worcaHome(), 'ask', s.thread.id, 'skills', s.asst.id);
       const seen = [];
       const turn = makeTurn(s, { skills: SKILLS() }, {
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           seen.push({ dirs: opts.pluginDirs, tools: opts.tools, slash: opts.disableSlashCommands, sys: opts.systemPrompt, allowed: opts.allowedTools,
             manifest: JSON.parse(readFileSync(join(opts.pluginDirs[0], '.claude-plugin', 'plugin.json'), 'utf8')),
             skill: existsSync(join(opts.pluginDirs[0], 'skills', 'deploy-checklist', 'SKILL.md')) });
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'done');
@@ -109,7 +110,7 @@ test('a mount: per message under the thread, one plugin per set, both attempts c
       const turn = makeTurn(s, { skills: SKILLS(), resumeSessionId: 'dead-sid' }, {
         materializeSkillMount: async ({ result, base }) => { calls.mat.push({ result, base }); return WROTE(base); },
         removeSkillMount: async (base) => { calls.rm.push(base); },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           calls.spawn.push(opts);
           if (calls.spawn.length === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: dead-sid'] }));
@@ -117,7 +118,7 @@ test('a mount: per message under the thread, one plugin per set, both attempts c
           }
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       await turn.run();
       const base = join(worcaHome(), 'ask', s.thread.id, 'skills', s.asst.id);
@@ -141,7 +142,7 @@ test('a mount: per message under the thread, one plugin per set, both attempts c
       mkdirSync(other, { recursive: true });
       let during = null;
       const turn = makeTurn(s, { skills: SKILLS() }, {
-        runClaudeImpl: async (opts) => { during = existsSync(stale); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { during = existsSync(stale); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.equal(during, false, 'gone before the spawn');
@@ -163,7 +164,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
       const turn = makeTurn(s, { skills: sk }, {
         materializeSkillMount: async ({ base }) => ({ ...WROTE(base), failed: [{ setId: 'billing', pluginName: 'billing', name: 'release-notes', error: 'a link leaves the skill folder' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => { o = opts; o.during = notices(s.asst.id); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; o.during = notices(s.asst.id); push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.deepEqual(o.during, ['skills from sets not loaded: billing:release-notes (they could not be copied for this turn)'], 'persisted before the spawn');
@@ -180,7 +181,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
           plugins: [{ setId: 'general', pluginName: 'general', dir: join(base, 'general'), skills: ['graphify'] }],
           failed: [{ setId: 'billing', pluginName: 'billing', name: 'deploy-checklist', error: 'a link leaves the skill folder' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.deepEqual(o.pluginDirs, [join(worcaHome(), 'ask', s.thread.id, 'skills', s.asst.id, 'general')]);
@@ -197,7 +198,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
           plugins: [{ setId: 'general', pluginName: 'general', dir: join(base, 'general'), skills: ['graphify'] }],
           failed: [{ setId: 'billing', pluginName: 'billing', name: null, error: 'not a usable plugin name' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.ok(o.systemPrompt.startsWith(SECTION('general:graphify')));
@@ -210,7 +211,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
         materializeSkillMount: async ({ base }) => ({ base, pluginDirs: [], plugins: [],
           failed: [{ setId: 'billing', pluginName: 'billing', name: 'deploy-checklist', error: 'x' }, { setId: 'general', pluginName: 'general', name: 'graphify', error: 'x' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.equal(o.systemPrompt, 'SYS');
@@ -225,7 +226,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
           plugins: [{ setId: 'general', pluginName: 'general', dir: join(base, 'general'), skills: ['graphify'] }],
           failed: [{ setId: 'billing', pluginName: 'billing', name: 'deploy-checklist', error: 'a link leaves the skill folder' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: dead-sid'] }));
@@ -233,7 +234,7 @@ test('a skill the mount could not copy is named nowhere: not in the prompt, the 
           }
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.equal(n, 2);
@@ -249,7 +250,7 @@ test('no mount: null, a blocked layer or no plugin never materializes; the spawn
     const turn = makeTurn(s, { skills }, {
       materializeSkillMount: async () => { mat += 1; return { base: 'x', pluginDirs: ['x'], plugins: [] }; },
       removeSkillMount: async () => { rm += 1; },
-      runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+      runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
     });
     await turn.run();
     assert.equal(turn.skills, null);
@@ -270,7 +271,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       const turn = makeTurn(s, { skills: SKILLS() }, {
         materializeSkillMount: async () => { throw new Error('ENOSPC'); },
         removeSkillMount: async (base) => { rm.push(base); },
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'done');
@@ -286,7 +287,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       const turn = makeTurn(s, { skills: SKILLS(), resumeSessionId: 'dead-sid' }, {
         materializeSkillMount: async () => { throw new Error('ENOSPC'); },
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: dead-sid'] }));
@@ -294,7 +295,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
           }
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.equal(n, 2);
@@ -305,7 +306,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       let mat = 0; let o = null;
       const turn = makeTurn(s, { skills: SKILLS(), assistantMessageId: '../../etc' }, {
         materializeSkillMount: async () => { mat += 1; return { base: 'x', pluginDirs: ['x'], plugins: [] }; },
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.equal(mat, 0);
@@ -319,7 +320,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       let mat = 0; let o = null;
       const turn = makeTurn(s, { skills: SKILLS(), threadId: '..' }, {
         materializeSkillMount: async () => { mat += 1; return { base: 'x', pluginDirs: ['x'], plugins: [] }; },
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       await turn.run();
       assert.equal(mat, 0);
@@ -335,7 +336,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       symlinkSync(target, join(worcaHome(), 'ask', s.thread.id, 'skills'), DIR_LINK);
       let o = null;
       const turn = makeTurn(s, { skills: SKILLS() }, {
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.deepEqual(readdirSync(target), ['askm_0000beef'], 'nothing swept and nothing written there');
@@ -352,7 +353,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       symlinkSync(target, join(worcaHome(), 'ask', s.thread.id), DIR_LINK);
       let o = null;
       const turn = makeTurn(s, { skills: SKILLS() }, {
-        runClaudeImpl: async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; },
+        runStepImpl: asLegacyRunner(async (opts) => { o = opts; push(opts.onEvent, RESULT()); return { text: '', exitCode: 0 }; }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.deepEqual(readdirSync(join(target, 'skills')), ['askm_0000beef'], 'nothing swept and nothing written there');
@@ -365,7 +366,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       turn = makeTurn(s, { skills: SKILLS() }, {
         memoryMount: async () => { turn.stop(); return null; },
         materializeSkillMount: async () => { mat += 1; return { base: 'x', pluginDirs: ['x'], plugins: [] }; },
-        runClaudeImpl: async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); },
+        runStepImpl: asLegacyRunner(async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'stopped');
@@ -377,7 +378,7 @@ test('a failed mount never breaks the turn: no skills this turn, a notice, the p
       mkdirSync(join(worcaHome(), 'ask', s.thread.id, 'skills', 'askm_0000f00d'), { recursive: true });   // a crashed turn's folder: swept
       let turn = null;
       turn = makeTurn(s, { skills: SKILLS() }, {
-        runClaudeImpl: async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); },
+        runStepImpl: asLegacyRunner(async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }),
       });
       // The delete lands inside the sweep's own rm: after the folder checks, before the mount.
       onSweepRm = () => { turn.stop(); deleteThread(s.thread.id); };
@@ -398,14 +399,14 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
       const seen = []; const rm = [];
       const turn = makeTurn(s, { skills: SKILLS(), resumeSessionId: 'live-sid' }, {
         removeSkillMount: async (base) => { rm.push(base); },
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           seen.push(opts);
           if (seen.length === 1) throw new Error(REFUSED);
           seen.during = notices(s.asst.id);
           push(opts.onEvent, INIT);
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'done');
@@ -427,7 +428,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
       const seen = [];
       const turn = makeTurn(s, { skills: SKILLS(), resumeSessionId: 'dead-sid' }, {
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           seen.push(opts);
           if (seen.length === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, errors: ["error: unknown option '--plugin-dir'"] }));
@@ -439,7 +440,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
           }
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'done');
@@ -452,7 +453,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
       const seen = [];
       const turn = makeTurn(s, { skills: SKILLS() }, {
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           seen.push(opts);
           if (seen.length === 1) {
             const text = REFUSED.replace('claude exited with code 1: ', '');
@@ -463,7 +464,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
           push(opts.onEvent, INIT);
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.deepEqual(seen.map((o) => Object.hasOwn(o, 'pluginDirs')), [true, false]);
@@ -477,13 +478,13 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
           plugins: [{ setId: 'general', pluginName: 'general', dir: join(base, 'general'), skills: ['graphify'] }],
           failed: [{ setId: 'billing', pluginName: 'billing', name: 'deploy-checklist', error: 'a link leaves the skill folder' }] }),
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) throw new Error(REFUSED);
           push(opts.onEvent, INIT);
           push(opts.onEvent, RESULT());
           return { text: '', exitCode: 0 };
-        },
+        }),
       });
       assert.equal((await turn.run()).status, 'done');
       assert.equal(n, 2);
@@ -494,7 +495,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
       let n = 0;
       const turn = makeTurn(s, { skills: SKILLS() }, {
         removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, total_cost_usd: 0.42, errors: ["error: unknown option '--plugin-dir'"] }));
@@ -502,7 +503,7 @@ test('sideload safety net: a refusal before init runs the same attempt again wit
           }
           push(opts.onEvent, INIT);
           throw new Error('claude exited with code 1: API Error: 500');
-        },
+        }),
       });
       const out = await turn.run();
       assert.equal(out.status, 'error');
@@ -518,41 +519,41 @@ test('sideload safety net is narrow: after init, another error, or a spawn witho
     { name: 'a refusal text after init is a turn failure', run: async () => {
       const s = seed(); let n = 0;
       const turn = makeTurn(s, { skills: SKILLS() }, { removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => { n += 1; push(opts.onEvent, INIT); throw new Error(REFUSED); } });
+        runStepImpl: asLegacyRunner(async (opts) => { n += 1; push(opts.onEvent, INIT); throw new Error(REFUSED); }) });
       const out = await turn.run();
       assert.equal(n, 1); assert.equal(out.status, 'error');
     } },
     { name: 'another error before init is a turn failure', run: async () => {
       const s = seed(); let n = 0;
       const turn = makeTurn(s, { skills: SKILLS() }, { removeSkillMount: async () => {},
-        runClaudeImpl: async () => { n += 1; throw new Error('claude exited with code 1: API Error: 500'); } });
+        runStepImpl: asLegacyRunner(async () => { n += 1; throw new Error('claude exited with code 1: API Error: 500'); }) });
       assert.equal((await turn.run()).status, 'error');
       assert.equal(n, 1);
     } },
     { name: 'a spawn that carried no --plugin-dir never matches', run: async () => {
       const s = seed(); let n = 0;
-      const turn = makeTurn(s, { skills: null }, { runClaudeImpl: async () => { n += 1; throw new Error(REFUSED); } });
+      const turn = makeTurn(s, { skills: null }, { runStepImpl: asLegacyRunner(async () => { n += 1; throw new Error(REFUSED); }) });
       assert.equal((await turn.run()).status, 'error');
       assert.equal(n, 1);
     } },
     { name: 'only the first attempt re-runs: a refusal on the resume-fallback retry is a turn failure (at most one spawn more)', run: async () => {
       const s = seed(); let n = 0;
       const turn = makeTurn(s, { skills: SKILLS(), resumeSessionId: 'dead-sid' }, { removeSkillMount: async () => {},
-        runClaudeImpl: async (opts) => {
+        runStepImpl: asLegacyRunner(async (opts) => {
           n += 1;
           if (n === 1) {
             push(opts.onEvent, RESULT({ subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: dead-sid'] }));
             throw new Error('claude exited with code 1: No conversation found with session ID: dead-sid');
           }
           throw new Error(REFUSED);
-        } });
+        }) });
       assert.equal((await turn.run()).status, 'error');
       assert.equal(n, 2);
     } },
     { name: 'an abort before init is a stop, not a re-run', run: async () => {
       const s = seed(); let n = 0;
       const turn = makeTurn(s, { skills: SKILLS() }, { removeSkillMount: async () => {},
-        runClaudeImpl: async () => { n += 1; throw Object.assign(new Error(REFUSED), { name: 'AbortError' }); } });
+        runStepImpl: asLegacyRunner(async () => { n += 1; throw Object.assign(new Error(REFUSED), { name: 'AbortError' }); }) });
       const out = await turn.run();
       assert.equal(n, 1); assert.equal(out.status, 'stopped');
     } },

@@ -17,6 +17,7 @@ import { ASK_ENGINES } from '../src/core/model-env.mjs';
 import { ASK_CHAT_ENGINES, attachRefusal, pickerGroups, isEngineSetupNotice } from '../ui/public/ask-engine.mjs';
 import { chatDescriptor } from '../src/core/engines/chat.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const prevHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
@@ -168,7 +169,7 @@ function makeTurn(E, s, over = {}, deps = {}) {
       memoryMount: async () => null,
       askLimits: () => ({ maxTurns: 40, maxBudgetUsd: null }),
       ...deps,
-      runClaudeImpl: deps.runClaudeImpl ? (o) => { calls.push(o); return deps.runClaudeImpl(o); } : undefined,
+      runStepImpl: deps.runStepImpl ? (r) => { calls.push(legacyOptionsOf(r)); return deps.runStepImpl(r); } : undefined,
     },
   });
   return { turn, frames, calls, order, titles };
@@ -185,7 +186,7 @@ const reply = (E, o, { text = 'Answer', calls = null } = {}) => {
 for (const E of ENGINES_UNDER_TEST) {
   test(`a ${E.label} turn: support check, self-test, preflight, then the locked-down spawn; the reply and session land`, async () => {
     const s = seed();
-    const { turn, frames, calls, order } = makeTurn(E, s, {}, { runClaudeImpl: async (o) => { order.push('spawn'); return reply(E, o); } });
+    const { turn, frames, calls, order } = makeTurn(E, s, {}, { runStepImpl: asLegacyRunner(async (o) => { order.push('spawn'); return reply(E, o); }) });
     await turn.run();
     assert.deepEqual(order, ['support', 'selfTest', 'preflight', 'spawn']);
     assert.equal(calls[0].engine, E.engine);
@@ -204,7 +205,7 @@ for (const E of ENGINES_UNDER_TEST) {
     Object.assign(process.env, { HOME: home, USERPROFILE: home });
     try {
       const s = seed();
-      const { turn, frames, calls } = makeTurn(E, s, {}, { runClaudeImpl: async (o) => reply(E, o) });
+      const { turn, frames, calls } = makeTurn(E, s, {}, { runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
       await turn.run();
       assert.equal(calls.length, 1);
       assert.equal('execEnv' in calls[0], false, 'a chat spawns on this machine');
@@ -219,7 +220,7 @@ for (const E of ENGINES_UNDER_TEST) {
     const s = seed();
     const { turn, frames, calls, order } = makeTurn(E, s, {}, {
       [`${E.engine}SelfTest`]: async () => { order.push('selfTest'); return { refusal: `${E.label} offered tools a chat must not have (run_shell_command)` }; },
-      runClaudeImpl: async (o) => reply(E, o),
+      runStepImpl: asLegacyRunner(async (o) => reply(E, o)),
     });
     await turn.run();
     assert.equal(calls.length, 0);
@@ -236,7 +237,7 @@ for (const E of ENGINES_UNDER_TEST) {
     const s = seed();
     const { turn, calls, order } = makeTurn(E, s, {}, {
       [`${E.engine}AskSupport`]: async () => { order.push('support'); return { refusal: 'too old' }; },
-      runClaudeImpl: async (o) => reply(E, o),
+      runStepImpl: asLegacyRunner(async (o) => reply(E, o)),
     });
     await turn.run();
     assert.equal(calls.length, 0);
@@ -245,7 +246,7 @@ for (const E of ENGINES_UNDER_TEST) {
 
   test(`a per-turn cost cap refuses a ${E.label} model worca has no price for; nothing spawns`, async () => {
     const s = seed();
-    const { turn, frames, calls, order } = makeTurn(E, s, {}, { askLimits: () => ({ maxTurns: 40, maxBudgetUsd: 1 }), chatModelRates: () => null, runClaudeImpl: async (o) => reply(E, o) });
+    const { turn, frames, calls, order } = makeTurn(E, s, {}, { askLimits: () => ({ maxTurns: 40, maxBudgetUsd: 1 }), chatModelRates: () => null, runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
     await turn.run();
     assert.equal(calls.length, 0);
     assert.deepEqual(order, []);
@@ -256,7 +257,7 @@ for (const E of ENGINES_UNDER_TEST) {
     const s = seed();
     const rates = [];
     const { turn, frames } = makeTurn(E, s, {}, { askLimits: () => ({ maxTurns: 40, maxBudgetUsd: 0.01 }),
-      chatModelRates: (d, m) => { rates.push([d.engine, m]); return { input: 1000, output: 1000 }; }, runClaudeImpl: async (o) => reply(E, o) });
+      chatModelRates: (d, m) => { rates.push([d.engine, m]); return { input: 1000, output: 1000 }; }, runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
     await turn.run();
     assert.deepEqual(rates[0], [E.engine, E.model]);
     const done = frames.find((f) => f.type === 'ask-done');
@@ -266,7 +267,7 @@ for (const E of ENGINES_UNDER_TEST) {
 
   test(`the mock: no ${E.label} binary is asked`, async () => {
     const s = seed();
-    const { turn, order, calls } = makeTurn(E, s, { mock: { card: null } }, { runClaudeImpl: async (o) => reply(E, o) });
+    const { turn, order, calls } = makeTurn(E, s, { mock: { card: null } }, { runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
     await turn.run();
     assert.deepEqual(order, []);
     assert.equal(calls.length, 1);
@@ -275,11 +276,11 @@ for (const E of ENGINES_UNDER_TEST) {
   test(`the watchdog: a shell call or a tool that is not worca's ends a ${E.label} turn as an error`, async () => {
     for (const [name, re] of [['Bash', new RegExp(`^${E.label} tried to run a shell command`)], ['WebFetch', new RegExp(`^${E.label} used WebFetch, which a chat must not have`)]]) {
       const s = seed();
-      const { turn, frames } = makeTurn(E, s, {}, { runClaudeImpl: async (o) => {
+      const { turn, frames } = makeTurn(E, s, {}, { runStepImpl: asLegacyRunner(async (o) => {
         reply(E, o, { calls: [{ id: 't1', name, input: {} }] });
         if (o.signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
         return { text: '', exitCode: 0 };
-      } });
+      }) });
       await turn.run();
       assert.match(frames.find((f) => f.type === 'ask-error').message, re);
     }
@@ -297,11 +298,11 @@ for (const E of ENGINES_UNDER_TEST) {
     assert.deepEqual(Object.keys(doc.mcpServers), ['worca', 'gh_work']);
     for (const [name, ok] of [['mcp__gh_work__search', true], ['mcp__evil__list_projects', false]]) {
       const s = seed();
-      const { turn, frames } = makeTurn(E, s, { mcp: REG }, { runClaudeImpl: async (oo) => {
+      const { turn, frames } = makeTurn(E, s, { mcp: REG }, { runStepImpl: asLegacyRunner(async (oo) => {
         reply(E, oo, { calls: [{ id: 't1', name, input: {} }] });
         if (oo.signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
         return { text: 'Answer', exitCode: 0 };
-      } });
+      }) });
       await turn.run();
       if (ok) assert.equal(frames.at(-1).type, 'ask-done', name);
       else assert.match(frames.find((f) => f.type === 'ask-error').message, new RegExp(`${E.label} used mcp__evil__list_projects`));
@@ -311,11 +312,11 @@ for (const E of ENGINES_UNDER_TEST) {
   test(`a stored ${E.label} session the CLI no longer knows: one retry from history, no resume`, async () => {
     const s = seed();
     let n = 0;
-    const { turn, calls } = makeTurn(E, s, { resumeSessionId: E.session }, { runClaudeImpl: async (o) => {
+    const { turn, calls } = makeTurn(E, s, { resumeSessionId: E.session }, { runStepImpl: asLegacyRunner(async (o) => {
       n += 1;
       if (n === 1) { o.onEvent({ type: 'session', sessionId: E.session }); o.onEvent({ type: 'stderr', stream: 'err', text: 'x' }); throw new Error(E.resumeGone); }
       return reply(E, o);
-    } });
+    }) });
     await turn.run();
     assert.equal(calls.length, 2);
     assert.equal(calls[0].resumeSessionId, E.session);
@@ -326,7 +327,7 @@ for (const E of ENGINES_UNDER_TEST) {
 
   test(`a ${E.label} chat titles itself on its own engine, locked down with no MCP server, after the gate`, async () => {
     const s = seed();
-    const { turn, titles } = makeTurn(E, s, { firstTurn: true, deterministicTitle: 'hello there' }, { runClaudeImpl: async (o) => reply(E, o),
+    const { turn, titles } = makeTurn(E, s, { firstTurn: true, deterministicTitle: 'hello there' }, { runStepImpl: asLegacyRunner(async (o) => reply(E, o)),
       generateTitle: async (...a) => { titles.push(a); return 'A Real Title'; }, askSlot: () => undefined });
     await turn.run();
     await turn.titlePromise;
@@ -342,7 +343,7 @@ for (const E of ENGINES_UNDER_TEST) {
   test(`a refused ${E.label} turn makes no title call: the title is the prompt's own words`, async () => {
     const s = seed();
     const { turn, titles } = makeTurn(E, s, { firstTurn: true, deterministicTitle: 'hello there' }, {
-      [`${E.engine}SelfTest`]: async () => ({ refusal: 'no' }), runClaudeImpl: async (o) => reply(E, o) });
+      [`${E.engine}SelfTest`]: async () => ({ refusal: 'no' }), runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
     await turn.run();
     await turn.titlePromise;
     assert.equal(titles.length, 0);
@@ -352,7 +353,7 @@ for (const E of ENGINES_UNDER_TEST) {
   test(`a ${E.label} chat's next-prompt suggestion runs on the chat's own model, locked down`, async () => {
     const s = seed();
     const got = [];
-    const { turn, frames } = makeTurn(E, s, { suggest: true }, { runClaudeImpl: async (o) => reply(E, o),
+    const { turn, frames } = makeTurn(E, s, { suggest: true }, { runStepImpl: asLegacyRunner(async (o) => reply(E, o)),
       suggestionsEnabled: () => true, budgetStatus: () => ({ blocked: false }),
       generateSuggestion: async (io, o) => { got.push(o); return 'Show the diff'; }, onOutOfTurn: (f) => frames.push(f) });
     await turn.run();
@@ -369,7 +370,7 @@ test('a model its engine rules out never starts a chat (OpenCode Zen, a Goose ag
   for (const [engine, model, re] of [['opencode', 'opencode/big-pickle', /OpenCode Zen's free models/], ['goose', 'claude-acp/default', /claude-acp is an agent CLI/]]) {
     const E = ENGINES_UNDER_TEST.find((x) => x.engine === engine);
     const s = seed();
-    const { turn, frames, calls, order } = makeTurn({ ...E, model }, s, {}, { runClaudeImpl: async (o) => reply(E, o) });
+    const { turn, frames, calls, order } = makeTurn({ ...E, model }, s, {}, { runStepImpl: asLegacyRunner(async (o) => reply(E, o)) });
     await turn.run();
     assert.equal(calls.length, 0);
     assert.deepEqual(order, []);
@@ -385,16 +386,16 @@ test('a model its engine rules out never starts a chat (OpenCode Zen, a Goose ag
 test('the watchdog keeps Goose\'s one named meta tool (load_skill); any other foreign tool still stops the turn', async () => {
   const E = ENGINES_UNDER_TEST.find((x) => x.engine === 'goose');
   const s = seed();
-  const { turn, frames } = makeTurn(E, s, {}, { runClaudeImpl: async (o) => reply(E, o, { calls: [{ id: 't1', name: 'load_skill', input: { name: 'web-search' } }] }) });
+  const { turn, frames } = makeTurn(E, s, {}, { runStepImpl: asLegacyRunner(async (o) => reply(E, o, { calls: [{ id: 't1', name: 'load_skill', input: { name: 'web-search' } }] })) });
   await turn.run();
   assert.equal(frames.at(-1).type, 'ask-done');
   const q = ENGINES_UNDER_TEST.find((x) => x.engine === 'qwen');
   const s2 = seed();
-  const { turn: t2, frames: f2 } = makeTurn(q, s2, {}, { runClaudeImpl: async (o) => {
+  const { turn: t2, frames: f2 } = makeTurn(q, s2, {}, { runStepImpl: asLegacyRunner(async (o) => {
     reply(q, o, { calls: [{ id: 't1', name: 'load_skill', input: {} }] });
     if (o.signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
     return { text: '', exitCode: 0 };
-  } });
+  }) });
   await t2.run();
   assert.match(f2.find((f) => f.type === 'ask-error').message, /^Qwen Code used load_skill/, 'only the engine that names it keeps it');
 });

@@ -17,7 +17,6 @@ import { mkdir, writeFile, unlink, rm, readdir, lstat } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 
 import { runStep } from '../harness/run-step.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 import { CLAUDE_SIGNED_OUT_CODE } from '../preflight.mjs';
 import { failedBecauseSignedOut } from '../claude-auth.mjs';
 import { resolveModelEnv, resolveModelCost, estimateCost, isPriceableUsage, liveCostRates as defaultLiveCostRates } from '../config.mjs';
@@ -250,8 +249,8 @@ class AskTurn extends EventEmitter {
     this._tracked = new Set();        // pipeline ids minted as progress cards in THIS reply (one card per pipeline)
     this.extraCostUsd = 0;            // PD2: money the MCP child spent on the workflow classifier, booked by this turn
     this.deps = {
-      // A test's runner gets the older options (harness/legacy.mjs legacyFromRequest); otherwise the request runs as is.
-      runClaudeImpl: deps.runClaudeImpl ?? null,
+      // A test's step runner in place of runStep: it gets the turn's request.
+      runStepImpl: deps.runStepImpl ?? null,
       failedBecauseSignedOut: deps.failedBecauseSignedOut ?? failedBecauseSignedOut,
       ...engineDeps(deps),
       askSlot: deps.askSlot ?? askSlotOf,
@@ -1770,7 +1769,7 @@ class AskTurn extends EventEmitter {
         skills: this.skills && this.skillMount ? { pluginDirs: this.skillMount.pluginDirs, names: this.skillNames } : null,
       });
       try {
-        await (d.runClaudeImpl ? d.runClaudeImpl(legacyFromRequest(request)) : runStep(request));
+        await (d.runStepImpl ? d.runStepImpl(request) : runStep(request));
         // Resolve path. Future-proofing: if a later CLI exits 0 on a limit,
         // the reducer still computed status/reason from the result subtype.
         await this._settle();
