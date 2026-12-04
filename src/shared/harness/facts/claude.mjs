@@ -18,6 +18,7 @@ export default Object.freeze({
   signInProbe: true,
   ownJobKeys: true,
   modelEfforts: true,
+  ownModelNames: false,
   chat: Object.freeze({ images: true, pdfs: true }),
   sandbox: true,
   design: true,

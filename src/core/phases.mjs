@@ -14,6 +14,7 @@
 // prompt so the system prompt is never empty. Interface is locked by docs/ARCHITECTURE.md §3.5.
 
 import { makeRequest } from './harness/request.mjs';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';
 import { rulesFromClaude } from './harness/rules.mjs';
 import { resolveModelEnv, bridgedModelInfo } from './config.mjs';
@@ -409,7 +410,7 @@ export function fanOutDirective(fanOut, { omitProjectAgents = false, subagentMod
   // Codex, Copilot and OpenCode have their own sub-agent tools; Cursor has none (fan-out never reaches it: _engineNodeOpts), so nothing.
   if (engine === 'copilot') return copilotFanOutDirective();
   if (engine === 'opencode') return opencodeFanOutDirective();
-  if (engine && engine !== 'claude') return engine === 'codex' ? codexFanOutDirective() : '';
+  if (engine && !isDefaultHarness(engine)) return engine === 'codex' ? codexFanOutDirective() : '';
   // Endpoint-routed: the usual "prefer a purpose-built agent" steering would
   // walk the agent straight into frontmatter-pinned definitions whose model the
   // custom endpoint cannot serve — swap the sentence AND the model block.
@@ -1200,7 +1201,7 @@ export function taskHeader(ctx, title) {
     ? `Project, root, set and your personal skills are mounted at .agents/skills for this run and are listed for ` +
       `you — read a skill's SKILL.md and use any that fit (e.g. design, framework-pattern, or knowledge-graph ` +
       `skills) rather than guessing conventions.\n\n`
-    : nodeEngine !== 'claude'
+    : !isDefaultHarness(nodeEngine)
     ? `Project, root, set and your personal skills are mounted at .agents/skills for this run — each folder's SKILL.md ` +
       `describes one skill; read any that fit (e.g. design, framework-pattern, or knowledge-graph skills) rather ` +
       `than guessing conventions.\n\n`
