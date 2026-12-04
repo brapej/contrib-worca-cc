@@ -6,6 +6,7 @@
 // of today's two mappers only its own ids: role ids to rolesPatchToSettingsBody (which reads any id as a role), every
 // other id to enginePatchToSettingsBody. The words a row shows when it follows something are today's.
 import { HELPER_JOBS, DESIGN_JOBS, coversOf } from '../../../src/shared/model-jobs.mjs';
+import { isDefaultHarness, probesSignIn, hasRoleDefaults, runsOwnDefaultModel, shortLabelOf } from '../../../src/shared/harness/index.mjs';
 import { MODEL_ROLES, ROLE_LABELS, ROLE_SUBS, roleOfSettingId, jobSlot, isCliDecides, CLI_DECIDES, decidesLabel, toolDecidesText } from '../../../src/shared/model-roles.mjs';
 import { DESIGN_ENGINE_NAMES } from '../../../src/shared/design-names.mjs';
 import { engineLabel, SIGN_IN_ENGINE_NAMES } from '../../../src/shared/engine-switch.mjs';
@@ -32,7 +33,7 @@ function norm(v) {
 }
 const same = (a, b) => isCliDecides(a) === isCliDecides(b) && (a?.model || '') === (b?.model || '') && (a?.effort || '') === (b?.effort || '');
 /** The tool's name in "Let <tool> decide" / "From <Role> · <tool> decides". */
-const toolName = (engine) => (engine === 'codex' ? 'Codex' : engineLabel(engine));
+const toolName = (engine) => (shortLabelOf(engine) ?? engineLabel(engine));
 
 /** What is stored, by setting id; an id with nothing stored is absent. Values { model?, effort? } with null/'' keys
  *  dropped (a string setting becomes { model }; '' / null / { model: null, effort: null } are absent).
@@ -99,10 +100,10 @@ export function jobDefaultText(id, { engine, settings, catalog } = {}) {
   if (rest.startsWith('steps.')) return words(SIGN_IN_ENGINE_NAMES.includes(e) ? ownDefault : "The workflow's model");
   if (rest.startsWith('design.')) {
     if (e === 'codex') return words("Codex's default model");
-    return words(e === 'copilot' || SIGN_IN_ENGINE_NAMES.includes(e) ? ownDefault : DEFAULT_MODEL);
+    return words(runsOwnDefaultModel(e) ? ownDefault : DEFAULT_MODEL);
   }
   if (e === 'codex') return words(`${engineLabel('codex')}'s default model`);
-  if (e !== 'claude') return words(DEFAULT_MODEL);
+  if (!isDefaultHarness(e)) return words(DEFAULT_MODEL);
   const s = plain(settings);
   const job = rest.startsWith('utility.') ? rest.slice('utility.'.length) : rest;
   // Every other job follows its role (model-jobs.mjs MODEL_JOBS); only the role-less second opinion keeps a factory pair.
@@ -152,15 +153,15 @@ export function buildJobs(data, draft, view) {
   // #1450: what an empty role runs here — Worca's default (GET /api/settings roleDefaults) on Claude Code (unless it is
   // signed out) and Codex; on every other harness, or Claude Code signed out, the tool decides.
   const defaults = plain(own(plain(settings.roleDefaults), engine));
-  const hasDefaults = Object.keys(defaults).length > 0 && !(engine === 'claude' && settings.claudeAuth === 'signed-out');
+  const hasDefaults = Object.keys(defaults).length > 0 && !(probesSignIn(engine) && settings.claudeAuth === 'signed-out');
   const knowsDefaults = Object.keys(plain(settings.roleDefaults)).length > 0;   // an older payload: today's words
   const roleDefault = (role) => (hasDefaults && role ? str(own(plain(own(defaults, role)), 'model')) : '');
   const roleCliDecides = (role) => !!role && isCliDecides(valueOf(`models.${engine}.roles.${role}`));
   // Claude Code and Codex with no default to run (Claude Code signed out, or the default not in the catalog): an empty
   // role has no model and its jobs refuse (model-roles.mjs roleUnsetMessage) until a model or "Let <tool> decide".
-  const refusesHere = knowsDefaults && (engine === 'claude' || engine === 'codex');
+  const refusesHere = knowsDefaults && hasRoleDefaults(engine);
   const roleRefuses = (role) => refusesHere && !!role && !roleDefault(role);
-  const noneText = engine === 'claude' && settings.claudeAuth === 'signed-out' ? 'None: its jobs stop until you sign in or pick one'
+  const noneText = probesSignIn(engine) && settings.claudeAuth === 'signed-out' ? 'None: its jobs stop until you sign in or pick one'
     : 'None: its jobs stop until you pick one';
   /** What a row with no model of its own shows: its role's "From …" words when that role is set (the model's name,
    *  else its id, as today's empty option), the role's Worca default or "<tool> decides", else today's default words. */

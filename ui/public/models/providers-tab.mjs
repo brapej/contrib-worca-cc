@@ -4,6 +4,7 @@
 // the head button, the broker's key-page pill included. With the credential broker on, both cards carry
 // .mv-providers--broker, so the broker hide rules (settings/settings-cards.css) reach every row at any depth.
 import { icon } from '../icons.mjs';
+import { COPILOT_PROVIDER } from '../../../src/shared/providers.mjs';
 import { renderCopilotRow, renderOpenRouterRow, renderEndpointRow, renderSpeechRow, renderImagesRow, renderSoundRow } from '../bridge-view.mjs';
 import { markTile } from './brand-marks.mjs';
 import { providerState, providerSummary } from './provider-state.mjs';
@@ -47,7 +48,7 @@ function brokerNote(doc, broker) {
 function foldRow(doc, p, name, { signIn, open, counts }) {
   const row = ROWS[name];
   const bodyId = `mdl-pv-${name}`;
-  const expanded = Boolean(open[name]) || (name === 'copilot' && Boolean(signIn));
+  const expanded = Boolean(open[name]) || (name === COPILOT_PROVIDER && Boolean(signIn));
   const item = el(doc, 'section', 'drow drow-stack mv-pv-card');
   item.dataset.row = name;
   const head = el(doc, 'button', 'mdl-fold row-btn');

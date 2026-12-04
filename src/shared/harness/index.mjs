@@ -4,7 +4,8 @@
 // adapter registry against them at load. Imports only the facts files, which import nothing: served to the browser.
 //
 // Fields of a facts file:
-//   name, label        the harness's id and display name
+//   name, label        the harness's id and display name; shortLabel: the shorter name the role and job words use
+//                      where the label is long ('Codex' for 'OpenAI Codex'), or null
 //   beta               every harness picker marks it
 //   models             it owns catalog models
 //   cost               its runs report a cost (else a cost shows as unknown, never $0.00); costKind: how
@@ -107,6 +108,23 @@ export const loadsClaudeRules = (name) => (factsOf(name || defaultHarness())?.in
 /** Whether `name`'s Chat is wired but not yet locked down (its facts' chat.verified is false): it runs no Requirements
  *  helper call. Strict: a missing or unknown name is no harness. */
 export const chatUnverified = (name) => own(name)?.chat?.verified === false;
+
+/** The shorter name of `name` for role and job words (its facts' shortLabel), or null: use its label then. */
+export const shortLabelOf = (name) => own(name)?.shortLabel ?? null;
+
+/** Whether `name`'s empty model roles resolve to a worca default (its facts' roleDefaults). */
+export const hasRoleDefaults = (name) => own(name)?.roleDefaults === true;
+
+/** Whether an empty model role on `name` runs the tool's own default model (a harness whose facts' roleDefaults is
+ *  false). */
+export const runsOwnDefaultModel = (name) => own(name)?.roleDefaults === false;
+
+/** Whether `name` can be pointed at no model endpoint (its facts' endpoint.verified is empty): a connection to it is
+ *  its own sign-in only, with no endpoint fields. */
+export const reachesNoEndpoint = (name) => own(name)?.endpoint?.verified?.length === 0;
+
+/** Whether `name` calls a model endpoint itself, not through worca's gateway (its facts' endpoint.direct). */
+export const reachesEndpointItself = (name) => (own(name)?.endpoint?.direct?.length ?? 0) > 0;
 
 /** Whether `name` reports each sub-agent's tool calls through hooks (its facts' hookTelemetry). */
 export const hasHookTelemetry = (name) => own(name)?.hookTelemetry === true;

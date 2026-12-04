@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'qwen',
   label: 'Qwen Code',
+  shortLabel: null,
   beta: true,
   models: true,
   cost: false,

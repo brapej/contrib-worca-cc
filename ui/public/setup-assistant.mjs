@@ -4,6 +4,8 @@
 // start), diffs every answer against them, and sends only what changed. Pure DOM; `doc`, `fetchJson` and
 // `timers` are injected for jsdom.
 import { layoutDialog } from './dialog-layout.mjs';
+import { COPILOT_PROVIDER } from '../../src/shared/providers.mjs';
+import { probesSignIn, shortLabelOf } from '../../src/shared/harness/index.mjs';
 import { guardModal, askDiscard } from './modal-guard.mjs';
 import { makeSwitch } from './switch.mjs';
 import { renderCopilotSignIn } from './bridge-view.mjs';
@@ -114,7 +116,7 @@ export function initialAnswers({ saved, detect = null, entry = 'first', step = n
   a.found.defaults = [];
   const st = saved.settings || {};
   for (const [harness, picks] of Object.entries(isRecord(st.roleDefaults) ? st.roleDefaults : {})) {
-    if (harness === 'claude' && st.claudeAuth === 'signed-out') continue;
+    if (probesSignIn(harness) && st.claudeAuth === 'signed-out') continue;
     for (const [role, pick] of Object.entries(picks || {})) {
       const cur = a.models.modelRoles?.[harness]?.[role];
       if (!pick?.model || (cur && (cur.model || isCliDecides(cur)))) continue;
@@ -249,7 +251,7 @@ export function diffRows(saved, answers, { detect = null } = {}) {
   // #1450: a role still on the Worca default it was preselected with reads "Worca's default (…)".
   const defaulted = (r) => (answers.found?.defaults || []).includes(`models.modelRoles.${engineOfRoles}.${r}`)
     && same(roles[r], { model: saved.settings?.roleDefaults?.[engineOfRoles]?.[r]?.model });
-  const roleWords = (r) => (isCliDecides(roles[r]) ? decidesLabel(engineOfRoles === 'codex' ? 'Codex' : engineLabel(engineOfRoles))
+  const roleWords = (r) => (isCliDecides(roles[r]) ? decidesLabel(shortLabelOf(engineOfRoles) ?? engineLabel(engineOfRoles))
     : defaulted(r) ? `Worca’s default (${(saved.catalog || []).find((m) => m?.id === roles[r].model)?.label || roles[r].model})` : '');
   const chatLine = { role: 'Chat', model: answers.models.askModel?.model || null, fallback: chatFallback(askEngineOf(saved.settings)) };
   const money = (v) => (v == null ? 'none' : `$${v}`);
@@ -262,7 +264,7 @@ export function diffRows(saved, answers, { detect = null } = {}) {
     { group: 'models', step: 'models', label: 'Models', changed: !!body.models, team: teamIn('models'),
       value: [...MODEL_ROLES.map((r) => `${ROLE_LABELS[r]} · ${roleWords(r) || roles[r]?.model || 'each job’s own default'}`), `Chat · ${chatLine.model || chatLine.fallback}`].join('; '),
       lines: [...MODEL_ROLES.map((r) => ({ role: ROLE_LABELS[r], model: roles[r]?.model || null, ...(defaulted(r) ? { defaulted: true } : {}),
-        ...(isCliDecides(roles[r]) ? { fallback: decidesLabel(engineOfRoles === 'codex' ? 'Codex' : engineLabel(engineOfRoles)) } : {}) })), chatLine] },
+        ...(isCliDecides(roles[r]) ? { fallback: decidesLabel(shortLabelOf(engineOfRoles) ?? engineLabel(engineOfRoles)) } : {}) })), chatLine] },
     { group: 'work', step: 'work', label: 'How you work', changed: !!body.work, team: teamIn('work'),
       value: `${LEVEL_INFO[w.uiLevel || 'simple']?.label || 'Simple'} interface · per run ${money(w.pipelineCostLimitUsd)} · total ${money(w.totalCostLimitUsd)}${w.totalCostLimitUsd == null ? '' : `, resets ${w.costLimitResetPeriod === 'weekly' ? 'weekly' : 'monthly'}`}${w.execEnv ? ` · agents in ${EXEC_ENV_CHOICES.find((c) => c.name === w.execEnv)?.label || w.execEnv}` : ''}` },
   ];
@@ -318,7 +320,7 @@ export function networkAnswered(answers, detect) {
 export function stepOfField(field) { return GROUP_STEP[String(field || '').split('.')[0]] || 'review'; }
 
 /** A sign-in button (its data-provider) → the assistant step that signs it in, or null when no step does (A17). */
-export function setupStepForSignIn(btn) { return btn?.dataset?.provider === 'copilot' ? 'access' : null; }
+export function setupStepForSignIn(btn) { return btn?.dataset?.provider === COPILOT_PROVIDER ? 'access' : null; }
 
 const SUBTITLES = Object.freeze({
   check: { first: 'Worca checks this machine, then asks only what it could not find.', other: 'Status of your local setup.' },

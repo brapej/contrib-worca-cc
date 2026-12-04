@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'codex',
   label: 'OpenAI Codex',
+  shortLabel: 'Codex',
   beta: true,
   models: true,
   cost: true,

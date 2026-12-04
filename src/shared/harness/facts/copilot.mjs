@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'copilot',
   label: 'GitHub Copilot',
+  shortLabel: null,
   beta: true,
   models: true,
   cost: false,

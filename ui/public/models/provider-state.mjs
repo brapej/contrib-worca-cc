@@ -3,6 +3,7 @@
 // worked out from GET /api/providers; a missing payload, a missing block or an unparsable address falls back to the
 // defaults the Providers tab's rows render with (bridge-view.mjs).
 import { IMAGE_SERVICES } from '../../../src/shared/image-services.mjs';
+import { COPILOT_PROVIDER } from '../../../src/shared/providers.mjs';
 import { brokerState, providerRowOf } from '../bridge-view.mjs';
 
 /** Each block when the payload has none: the server's defaults, as bridge-view.mjs renders them. */
@@ -83,7 +84,7 @@ export function providerState(providers, name, { hasModels = false } = {}) {
   const p = providers || {};
   if (MODEL_ROWS.includes(name) && p.broker && p.broker.enabled) return brokerRowState(brokerState(p.broker, name));
   switch (name) {
-    case 'copilot': return copilotState(blockOf(p, name), hasModels);
+    case COPILOT_PROVIDER: return copilotState(blockOf(p, name), hasModels);
     case 'openrouter': case 'openai': case 'anthropic': return keyedState(name, blockOf(p, name), hasModels);
     case 'speech': return speechState(p.speech);
     case 'images': return imagesState(p.images || {});
@@ -104,7 +105,7 @@ export function providerSummary(providers, name, counts = {}) {
   const models = m > 0 ? ` · ${m} ${m === 1 ? 'model' : 'models'}` : '';
   const atATime = (k) => `${k.maxConcurrent} requests at a time${models}`;
   switch (name) {
-    case 'copilot': {
+    case COPILOT_PROVIDER: {
       const c = blockOf(p, name);
       // A GHE.com tenant reads as its host (acme.ghe.com), not as the account type's id.
       const account = c.accountType === 'ghe-com' ? (c.githubHost || c.enterpriseHost || 'GHE.com tenant') : capital(String(c.accountType || DEFAULTS.copilot.accountType));

@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'cursor',
   label: 'Cursor',
+  shortLabel: null,
   beta: true,
   models: true,
   cost: false,

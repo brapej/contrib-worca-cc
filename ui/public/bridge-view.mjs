@@ -8,6 +8,8 @@
 // (mv-cp-*, mv-pv-*, mv-or-*, mvi-*, mv-conn-*) plus data-provider / data-id.
 
 import { icon } from './icons.mjs';
+import { COPILOT_PROVIDER } from '../../src/shared/providers.mjs';
+import { reachesEndpointItself, reachesNoEndpoint } from '../../src/shared/harness/index.mjs';
 import { copyButton, copyFromButton } from './copy-button.mjs';
 import { makeSwitch } from './switch.mjs';
 import { codexReaches, runsOnText } from '../../src/shared/connections.mjs';
@@ -75,7 +77,7 @@ export const UPSTREAM_FLAGS = [['toolCalls', 'Tool calls'], ['vision', 'Vision']
 export function brokerState(broker, name) {
   const b = broker || {};
   const p = (b.providers || {})[name] || {};
-  const what = name === 'copilot' ? 'sign-in' : 'key';
+  const what = name === COPILOT_PROVIDER ? 'sign-in' : 'key';
   const pill = (text, cls, title = '') => ({ text, cls, link: false, title });
   if (b.signInNeeded) return pill(`sign in to see your ${what}`, 'grey');
   if (p.state === 'none') return pill('no broker slot for this URL', 'red', p.error || 'The credential broker has no slot for this base URL.');
@@ -1557,7 +1559,7 @@ const tokenCount = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : `${Math.r
 function paintFoldSums(scope, provider, api) {
   const connSum = scope.querySelector('.mv-conn-disc .mdl-disc-sum');
   if (connSum) {
-    const own = provider !== 'copilot' && (scope.querySelector('.mv-conn-baseurl')?.value || '').trim();
+    const own = provider !== COPILOT_PROVIDER && (scope.querySelector('.mv-conn-baseurl')?.value || '').trim();
     connSum.textContent = `${API_LABELS[api] || api}${own ? ' · own address' : ''}`;
   }
   const capsSum = scope.querySelector('.mv-caps-disc .mdl-disc-sum');
@@ -1590,8 +1592,8 @@ export function applyConnectionMode(connEl) {
   const held = conn.dataset.editing !== '1' && !wheresFor(eng).includes(where) ? 'claude' : eng;
   if (!wheresFor(held).includes(where)) { setConnectionWhere(conn, 'signin'); return; }
   const mode = MODE_OF[where];
-  const codex = held === 'codex';
-  const ownSignIn = SIGN_IN_ENGINE_NAMES.includes(held) || held === 'copilot';   // a sign-in only: no endpoint fields
+  const codex = reachesEndpointItself(held);
+  const ownSignIn = reachesNoEndpoint(held);   // a sign-in only: no endpoint fields
   const reaches = !ownSignIn && mode === 'provider';
   const body = conn.querySelector('.mv-conn-body');
   if (body) body.hidden = !reaches;
@@ -1615,7 +1617,7 @@ export function applyConnectionMode(connEl) {
   }
   const api = apiSel ? apiSel.value : '';
   const own = scope.querySelector('.mv-conn-own');
-  if (own) own.hidden = provider === 'copilot';
+  if (own) own.hidden = provider === COPILOT_PROVIDER;
   const orBox = scope.querySelector('.mv-conn-or');
   if (orBox) orBox.hidden = codex || ownSignIn || !openRouterApplies(conn);
   const capsOff = codex || ownSignIn;
@@ -1698,7 +1700,7 @@ function keepUndrawn(conn, upstream) {
   if (!stored || typeof stored !== 'object') return;
   if (stored.provider !== upstream.provider || String(stored.model || '').trim() !== upstream.model) return;
   for (const [k, v] of Object.entries(stored)) {
-    if (DRAWN_KEYS.has(k) || k in upstream || (OWN_KEYS.has(k) && upstream.provider !== 'copilot')) continue;
+    if (DRAWN_KEYS.has(k) || k in upstream || (OWN_KEYS.has(k) && upstream.provider !== COPILOT_PROVIDER)) continue;
     upstream[k] = v;
   }
 }
@@ -1713,12 +1715,12 @@ export function collectConnection(connEl) {
   if (!conn) return { upstream: undefined };
   if (modeOf(conn) !== 'provider') return { upstream: null };
   const scope = scopeOf(conn);
-  const codex = conn.dataset.engine === 'codex';
+  const codex = reachesEndpointItself(conn.dataset.engine);
   const provider = codex ? 'openai' : apiProvider(scope.querySelector('.mv-conn-provider')?.value || 'copilot');
   const api = scope.querySelector('.mv-conn-api')?.value || '';
   const model = (scope.querySelector('.mv-conn-model')?.value || '').trim();
   const upstream = { provider, api, model };
-  if (provider !== 'copilot') {
+  if (provider !== COPILOT_PROVIDER) {
     const bu = (scope.querySelector('.mv-conn-baseurl')?.value || '').trim();
     if (bu) upstream.baseUrl = bu;
     const key = (scope.querySelector('.mv-conn-key')?.value || '').trim();

@@ -4,6 +4,7 @@
 // graph tool). Pure: the caller fetches and passes both; facts the card already shows (pull request, tags, labels)
 // stay there.
 import { presetEngineName } from './run-presets-names.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { tagLevel, keepVisible } from './ui-level.mjs';
 
 const cap = (s) => String(s || '').replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -29,7 +30,7 @@ export function runSetupModel(setup, state) {
   add('Workflow', (tpl && String(tpl.name || '').trim()) || (s.workflowId === 'wf_auto' ? 'Auto workflow' : ''));
   // The Engine row is Advanced, but a non-Claude engine stays on screen at every level (docs/ui-levels.md, rule 2).
   const engine = s.engine || st.runEngine;
-  add('Engine', presetEngineName(engine), 'advanced', !!engine && engine !== 'claude');
+  add('Engine', presetEngineName(engine), 'advanced', !!engine && !isDefaultHarness(engine));
   add('Guardrails', cap(s.guardrailsId || st.guardrailsId), 'advanced');
   if (typeof s.humanInLoop === 'boolean') add('Human in the loop', s.humanInLoop ? 'On: agents may ask you' : 'Off: runs without asking', 'advanced');
   if (s.nightMode === true) add('Away mode', 'On: Worca may answer for you');

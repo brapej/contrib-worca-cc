@@ -4,6 +4,7 @@
 // fetched. Each screen is a section.card without .dlg: app.js lays it out (layoutDialog), mounts it in the model editor
 // modal and handles its buttons by class; step 1 wires only its own cards, select and tiles.
 import { icon } from '../icons.mjs';
+import { COPILOT_PROVIDER } from '../../../src/shared/providers.mjs';
 import { ENDPOINT_PRESETS, OPENROUTER_PRESET, infoTip, wheresFor } from '../bridge-view.mjs';
 import { providerState } from './provider-state.mjs';
 import { renderHarnessTiles } from './harness-tiles.mjs';
@@ -375,14 +376,14 @@ export function renderAddStep2(state, { doc = globalThis.document, providers = n
  *  needs no provider state to read, and the models it lists name their own providers. */
 export function addStep2Plan(provider, providers, { baseUrl = '', engine = '' } = {}) {
   if (engine === 'opencode') return { kind: 'list', source: 'opencode' };
-  if (provider === 'copilot' || provider === 'openrouter') {
+  if (provider === COPILOT_PROVIDER || provider === 'openrouter') {
     const s = providerState(providers, provider, { hasModels: true });
     if (s.tone === 'ok') {
-      return provider === 'copilot'
+      return provider === COPILOT_PROVIDER
         ? { kind: 'list', source: 'copilot' }
         : { kind: 'list', source: 'endpoint', baseUrl: OPENROUTER_PRESET.baseUrl, auto: true };
     }
-    return { kind: 'blocked', text: s.text, fix: s.fix || (provider === 'copilot' ? 'Sign in' : 'Set key'), row: provider };
+    return { kind: 'blocked', text: s.text, fix: s.fix || (provider === COPILOT_PROVIDER ? 'Sign in' : 'Set key'), row: provider };
   }
   if (provider === 'openai') {
     const url = baseUrl || providers?.openai?.baseUrl || '';

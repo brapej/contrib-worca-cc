@@ -7,6 +7,7 @@
 // design (the Models page's Design row, else the model role, else the engine's default model). The choices come from
 // GET /api/design/models (start) or GET /api/design/<id>/models (dock). Every string reaches the DOM through `textContent`.
 import { createFlyout } from '../side-flyout.mjs';
+import { namesOwnModels } from '../../../src/shared/harness/index.mjs';
 import { icon } from '../icons.mjs';
 import { modelGroups } from '../../../src/shared/connections.mjs';
 import { ROLE_LABELS } from '../../../src/shared/model-roles.mjs';
@@ -90,7 +91,7 @@ export function pillView(role, pick, opts) {
 
 /** The family a model belongs to, so the main pane lists one of each (ask-panel.mjs familyKey). */
 function familyKey(m) {
-  if ((m.engine || 'claude') === 'copilot' && m.id.startsWith('copilot/')) {
+  if (namesOwnModels(m.engine) && m.id.startsWith('copilot/')) {
     return `copilot:${(m.id.slice('copilot/'.length).match(/^[a-z]+(?:-[a-z]+)*/) || ['other'])[0]}`;
   }
   const fam = (m.id.match(/^claude-(opus|fable|sonnet|haiku)-/) || [])[1];

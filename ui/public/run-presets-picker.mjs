@@ -1,6 +1,7 @@
 // ui/public/run-presets-picker.mjs — New run's Preset picker (docs/run-presets.md). app.js owns state and
 // fetches; this module renders and computes. Names are set with textContent only (a name is user input).
 import { PRESET_LIMITS, checkPresetName } from '../../src/shared/run-presets.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { presetEngineName, UNKNOWN_ENGINE_LABEL } from './run-presets-names.mjs';
 import { overPick } from '../../src/shared/graph/role-slots.mjs';
 
@@ -55,7 +56,7 @@ export function presetHiddenItems(setup) {
   const o = (setup?.mcpOptOut || []).length;
   if (o) items.push(o === 1 ? '1 Sets opt-out' : `${o} Sets opt-outs`);
   // An engine outside the catalog is "Unknown engine", not "Unknown engine engine".
-  if (setup?.engine && setup.engine !== 'claude') {
+  if (setup?.engine && !isDefaultHarness(setup.engine)) {
     const label = presetEngineName(setup.engine);
     items.push(label === UNKNOWN_ENGINE_LABEL ? label : `${label} engine`);
   }

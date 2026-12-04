@@ -3,6 +3,7 @@
 // payload and the page's view state (search, filters, folds, open row) into harness groups, one sub-group per way of
 // reaching models, and rows; catalogue-view.mjs draws them and app.js keeps the state.
 import { harnessesOf, connectionOf, SIGNIN_LABELS, PROVIDER_LABELS } from '../../../src/shared/connections.mjs';
+import { isDefaultHarness, reachesEndpointItself } from '../../../src/shared/harness/index.mjs';
 import { MODEL_ENGINE_NAMES, engineLabel, isBetaEngine } from '../../../src/shared/engine-switch.mjs';
 import { providerRowOf, TRANSLATED_APIS } from '../bridge-view.mjs';
 import { costSummary } from '../models-view.mjs';
@@ -285,7 +286,7 @@ function panelFacts(r, d, first) {
  *  context window is stored, so there is no "Context" row. */
 function panelLimits(m) {
   const up = m.upstream;
-  if (!up || typeof up !== 'object' || m.engine === 'codex' || !TRANSLATED_APIS.includes(up.api)) return [];
+  if (!up || typeof up !== 'object' || reachesEndpointItself(m.engine) || !TRANSLATED_APIS.includes(up.api)) return [];
   const caps = up.capabilities && typeof up.capabilities === 'object' ? up.capabilities : {};
   const tokens = (n) => `~${Math.round(n / 1000)}k tokens`;
   const limits = [];
@@ -302,7 +303,7 @@ function panelUses(d, lc) {
   return (Array.isArray(raw) ? raw : []).filter((u) => u && typeof u === 'object').map((u) => {
     const engine = typeof u.engine === 'string' && u.engine ? u.engine : 'claude';
     const parts = [USE_KINDS[u.kind] || String(u.kind ?? '')];
-    if (engine !== 'claude') parts.push(engineLabel(engine));
+    if (!isDefaultHarness(engine)) parts.push(engineLabel(engine));
     if (PROJECT_USES.includes(u.kind) && u.project) parts.push(String(u.project));
     return { label: String(u.label ?? ''), kindText: parts.filter(Boolean).join(' · '), engine, kind: String(u.kind ?? '') };
   });
