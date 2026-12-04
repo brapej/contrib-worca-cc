@@ -3,6 +3,7 @@
 // §6.7): configuration, the credential guard (K1), then the broker itself. Returns the
 // problems instead of exiting, so ui/server.mjs prints them and exits 78 in one place.
 import { brokerConfig, currentBrokerConfig, connectBroker, cachedBrokerInfo, sealedSecretFileMode } from './broker-client.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { agentIdentity } from './agent-user.mjs';
 import { secretFileRefusals } from './secret-files.mjs';
 import { findLocalCredentials, credentialFiles, guardMessage } from './broker-guard.mjs';
@@ -76,7 +77,7 @@ export async function checkBrokerAtBoot({ env = process.env, shared = false, log
     models,
     providers,
     brokerUrl: c.url,
-    slotOrigins: (info.slots || []).filter((s) => s.auth !== 'copilot' && s.auth !== 'github-user').map((s) => s.upstream),
+    slotOrigins: (info.slots || []).filter((s) => s.auth !== COPILOT_PROVIDER && s.auth !== 'github-user').map((s) => s.upstream),
     brokeredModels: [...plugin.routes].filter(([, r]) => r.slot).map(([id]) => id),
     pluginSecrets,
   });

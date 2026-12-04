@@ -6,6 +6,7 @@
 // internet. The probe is a header-less HEAD to the ORIGIN: no key, no path, no query
 // ever leaves (or reaches a log).
 import { findBridgedEntry } from './bridge/registry.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { copilotApiHost } from './bridge/providers/copilot.mjs';
 import { providerConfig } from './settings.mjs';
 import { resolveModelEnv } from './config.mjs';
@@ -42,10 +43,10 @@ export function probeTargetForModel(modelId, { env = process.env, deps = DEFAULT
     if (bridged) {
       const up = bridged.upstream || {};
       // With the broker on, a bridged slot's pinned upstream IS this base URL's origin (slotForBaseUrl).
-      if (up.provider === 'copilot') {
+      if (up.provider === COPILOT_PROVIDER) {
         // With the broker on, the Copilot slot's upstream is the gateway (worca's own host setting is unused then).
         if (deps.brokerEnabled(env)) {
-          const s = (deps.cachedBrokerInfo()?.slots || []).find((x) => x.auth === 'copilot');
+          const s = (deps.cachedBrokerInfo()?.slots || []).find((x) => x.auth === COPILOT_PROVIDER);
           return s && typeof s.upstream === 'string' ? target(s.upstream, 'broker') : null;
         }
         const c = deps.providerConfig('copilot');

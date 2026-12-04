@@ -5,6 +5,7 @@
 // outcome; a REAL read error is reported through `onError` and skipped; nothing
 // here throws on a missing source. Every store write is preceded by a snapshot.
 import { readFile, writeFile, readdir, mkdir, rm, rename, cp, realpath } from 'node:fs/promises';
+import { loadsClaudeRules } from '../shared/harness/index.mjs';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { worcaHome } from './projects.mjs';
@@ -476,7 +477,7 @@ export async function setMemoryExtra(root, scope, name, key, value, { expectHash
 
 /** The sentence the ONE intro line gains when a run mounts teammates' notes (team memory, phase 1a). */
 export function memoryBlockTeamSentence(teamDir, { engine = 'claude' } = {}) {
-  const where = engine && engine !== 'claude'
+  const where = !loadsClaudeRules(engine)
     ? `are under ${teamDir} — read the ones whose \`description\` fits your task too`
     // The intro's own exception: the built-in Explore and Plan sub-agents load no rules and read only the dirs below.
     : `also load as rules, from ${teamDir} (an Explore or Plan sub-agent reads them there)`;
@@ -492,7 +493,7 @@ export function memoryBlockTeamSentence(teamDir, { engine = 'claude' } = {}) {
  * @returns {string} the block with one trailing newline; byte-stable for identical input
  */
 export function renderMemoryBlock(sections, { engine = 'claude', teamDir = null, direct = false, local = false } = {}) {
-  const reads = engine && engine !== 'claude';
+  const reads = !loadsClaudeRules(engine);
   const base = reads ? MEMORY_BLOCK_INTRO_READ : MEMORY_BLOCK_INTRO;
   const intro = local ? (reads ? MEMORY_BLOCK_INTRO_READ_LOCAL : MEMORY_BLOCK_INTRO_LOCAL)
     : direct ? base.replace(PROPOSAL_CLAUSE, DIRECT_CLAUSE) : base;

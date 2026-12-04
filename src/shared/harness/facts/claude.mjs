@@ -19,6 +19,8 @@ export default Object.freeze({
   ownJobKeys: true,
   modelEfforts: true,
   ownModelNames: false,
+  brokered: true,
+  vendor: 'anthropic',
   chat: Object.freeze({ images: true, pdfs: true }),
   sandbox: true,
   design: true,

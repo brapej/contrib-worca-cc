@@ -118,6 +118,9 @@ const NAME_HELPERS = [
   ['takesModelEfforts', (n) => n === 'claude'],
   ['hasHookTelemetry', (n) => n === 'claude'],
   ['namesOwnModels', (n) => n === 'copilot'],
+  ['brokerSigns', (n) => n === 'claude'],
+  ['vendorOf', (n) => (n === 'claude' ? 'anthropic' : n === 'codex' ? 'openai' : null)],
+  ['loadsClaudeRules', (n) => !n || n === 'claude'],
   // These two read a missing name as the default harness, as their callers in harness/presets.mjs always did.
   ['takesRoutingEnv', (n) => !n || n === 'claude'],
   ['readsOwnFiles', (n) => !n || n === 'claude'],

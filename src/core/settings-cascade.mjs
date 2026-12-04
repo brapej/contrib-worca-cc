@@ -1,4 +1,5 @@
 import { getDb, prepare, tx } from './db.mjs';
+import { keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { projectKey as keyOfDir } from './store.mjs';
 import {
   readSettings, setProjectLayerReader, nightModeSettings, memoryDefragModel,
@@ -121,10 +122,10 @@ const utilityId = (engine, job) => (RUN_JOBS.has(job) ? `models.${engine}.utilit
 
 function stepEntry(engine, role) {
   return { id: `models.${engine}.steps.${role}`, family: 'steps', engine, role, path: ['stepModels', engine, role],
-    store: engine === 'claude' ? 'steps' : 'settings', default: undefined, validate: pairCheck(engine),
+    store: keepsOwnJobKeys(engine) ? 'steps' : 'settings', default: undefined, validate: pairCheck(engine),
     readUser: () => pickPair(dig(stepModelsSetting(), [engine, role])),
-    readProject: (ctx) => pickPair(engine === 'claude' ? ctx.stepsRow()[role] : dig(ctx.projectSettings(), ['stepModels', engine, role])),
-    team: engine === 'claude' ? (ctx) => pickPair(dig(ctx.teamValue('models.steps'), [role])) : null };
+    readProject: (ctx) => pickPair(keepsOwnJobKeys(engine) ? ctx.stepsRow()[role] : dig(ctx.projectSettings(), ['stepModels', engine, role])),
+    team: keepsOwnJobKeys(engine) ? (ctx) => pickPair(dig(ctx.teamValue('models.steps'), [role])) : null };
 }
 const storedModel = (ctx, key) => typeof ctx.settings()[key] === 'string' && ctx.settings()[key].trim() ? { model: ctx.settings()[key].trim() } : undefined;
 const CLAUDE_USER = {
@@ -135,10 +136,10 @@ const CLAUDE_USER = {
 };
 function utilEntry(engine, job) {
   if (!HELPER_ENGINES.includes(engine)) return null;          // the own-sign-in engines: no utility ids (helper jobs run on Claude)
-  if (engine === 'claude' && job === 'workspaceScan') return null;
+  if (keepsOwnJobKeys(engine) && job === 'workspaceScan') return null;
   return { id: utilityId(engine, job), family: 'utility', engine, job, path: ['utilityModels', engine, job], store: 'settings',
     default: undefined, userOnly: job === 'workspaceScan' || job === 'secondOpinion', validate: pairCheck(engine),
-    readUser: engine === 'claude' ? CLAUDE_USER[job] : () => pickPair(dig(utilityModelsSetting(), [engine, job])),
+    readUser: keepsOwnJobKeys(engine) ? CLAUDE_USER[job] : () => pickPair(dig(utilityModelsSetting(), [engine, job])),
     readProject: (ctx) => pickPair(dig(ctx.projectSettings(), ['utilityModels', engine, job])), team: null };
 }
 // Ask Worca (D17): user-only, not cascadable — reachable by id so one resolver serves every caller, but never
@@ -385,7 +386,7 @@ export function jobSlotPair(engine, slotJob, scope = null) {
     } catch { return EMPTY_SLOT(); }
   }
   if (Object.hasOwn(GETTER_SLOTS, slotJob)) {
-    if (e !== 'claude') return EMPTY_SLOT();
+    if (!keepsOwnJobKeys(e)) return EMPTY_SLOT();
     let pair = null;
     try { pair = GETTER_SLOTS[slotJob](); } catch { pair = null; }
     return pair && pair.model ? { model: pair.model, effort: pair.effort || null, source: 'user' } : EMPTY_SLOT();

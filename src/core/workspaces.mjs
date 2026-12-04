@@ -19,6 +19,7 @@
 // NOT_FOUND->404). workspacesFile() is retained (vestigial) for import-compat.
 
 import { realpathSync, statSync } from 'node:fs';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { copyFile, rename, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -1150,7 +1151,7 @@ export async function recordScanConsent(id, { engine, pick } = {}) {
   const out = tx(() => {
     const cur = readEntry(id);
     if (!cur) throw err(`workspace not found: ${id}`, 'NOT_FOUND');
-    const recorded = typeof engine === 'string' && engine !== 'claude'
+    const recorded = typeof engine === 'string' && !isDefaultHarness(engine)
       && !!cur.scanModels && cur.scanModels.engine === engine && bare(cur.scanModels) === bare(pick);
     if (!recorded) return { recorded, entry: cur };
     const stored = scanModelsPick({ ...cur.scanModels, allowUnguardedEngine: true });
