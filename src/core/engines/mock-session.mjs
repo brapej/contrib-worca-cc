@@ -59,8 +59,24 @@ const waitForKill = (signal) => new Promise((_, reject) => {
   signal.addEventListener('abort', () => reject(abortError()), { once: true });
 });
 
-/** One host turn. `hostOpts` is what `hostSpawnOpts` (Task 31) builds: `agents` (with `agentsViaFile: true`; the real
- *  adapter writes them to the staging dir, the mock needs no file, C3), the dispatch line as `prompt`,
+/**
+ * The offline host's input from a turn's step request (session-host.mjs): the fields it reads, as the request has them
+ * (no defaults), and `shared` from the host's turn switches.
+ * @param {Readonly<object>} request
+ * @param {{shared?: boolean}} [turn]
+ */
+export function mockSessionInput(request, turn = {}) {
+  return { cwd: request.workspace?.cwd, systemPrompt: request.task?.instructions, agents: request.delegation?.agents, prompt: request.task?.prompt,
+    resumeSessionId: request.session?.resume, model: request.model?.id, effort: request.model?.effort, maxBudgetUsd: request.limits?.spendUsd,
+    signal: request.control?.signal, onEvent: request.observe?.onEvent, workspaceWriteTargets: request.test?.mockWriteTargets,
+    permissionMode: request.extras?.claude?.permissionMode, pluginDirs: request.context?.skills, ...(turn?.shared === true ? { shared: true } : {}) };
+}
+
+/** The offline host as a session transport: `(request, turn)`, as session-host.mjs calls one. */
+export const runMockSessionStep = (request, turn = {}) => runMockSession(mockSessionInput(request, turn));
+
+/** One host turn. `hostOpts` is what mockSessionInput reads from the host's turn request: `agents` (the real adapter
+ *  writes them to the staging dir, the mock needs no file, C3), the dispatch line as `prompt`,
  *  `resumeSessionId`, `model`, `signal`, `onEvent`, and the member's `cwd`, `workspaceWriteTargets`, `permissionMode`. */
 export async function runMockSession(hostOpts = {}) {
   if (hostOpts.shared === true) return runMockSharedTurn(hostOpts);
@@ -202,7 +218,7 @@ export async function runMockSession(hostOpts = {}) {
 
 /**
  * One turn of a `shared` session (Task 65): no main agent, no Agent call. The member runs ITSELF through runMock, with the
- * turn's own system prompt and user turn (sharedTurnOpts: the preamble, then the role and the task, as the CLI sees them),
+ * turn's own system prompt and user turn (sharedTurnRequest: the preamble, then the role and the task, as the CLI sees them),
  * under the conversation's id (`mock-host-N`, resumed after its first turn), and the result reports the conversation's
  * running total, as Claude Code's does. Its events are normalized, as `runClaude` hands a plain spawn's on: runMock's own
  * session and result never pass. Behaviours: `vanished` (a resume of a conversation the loss took), `hang` (its usage

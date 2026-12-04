@@ -145,5 +145,10 @@ export async function runClaude(o = {}) {
   // The harness contract (plans/harness-contract-design.md): these options become one step request, and the step runner
   // hands each adapter what it got before (harness/legacy.mjs, scaffolding until every caller builds requests).
   // An option the runner does not read was dropped without a word before; requestFromLegacy now names it.
-  return runStep(requestFromLegacy(o));
+  return runStep(requestFromLegacy(withoutTurn(o)), turnOf(o));
 }
+
+/** `rawEvents` and `agentsViaFile` are no request fields: how a session host's turn runs (runStep's `turn`). */
+const TURN_KEYS = ['rawEvents', 'agentsViaFile'];
+const turnOf = (o) => Object.fromEntries(TURN_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const withoutTurn = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !TURN_KEYS.includes(k)));

@@ -1026,7 +1026,7 @@ const noBuiltins = (a) => !!a && ['shell', 'search', 'web', 'subagents', 'skills
  * (`extras.claude`), and the runner's defaults (this process's cwd, empty instructions and prompt, `acceptEdits`, a
  * no-op listener, the Claude binary). `hooks.extraSettings`: the settings the run's preparation left (claudePrepare);
  * `hooks.connected`: what the run connected for the model (its env becomes the model env). Every key is present, an
- * unset one undefined.
+ * unset one undefined. A session host's turn adds its raw events and agents file through runStep's `turn`, not here.
  * @param {Readonly<object>} request
  * @param {{connected?: object, extraSettings?: object}} [hooks]
  */
@@ -1046,7 +1046,7 @@ export function claudeInput(request, { connected, extraSettings } = {}) {
     pluginsOff: i.userConfig === 'signInOnly' ? true : c.pluginsOff, runLoadsUserSettings: i.runLoadsUserSettings,
     settingSources: c.settingSources, disableSlashCommands: c.disableSlashCommands, includePartialMessages: ob.partialText,
     maxTurns: l.turns, maxBudgetUsd: l.spendUsd, appendSubagentSystemPrompt: d.sharedInstructions, addDirs: w.dirs, agents: d.agents,
-    forwardSubagentText: ob.subagentText, agentsViaFile: c.agentsViaFile, mainThreadGuard: c.mainThreadGuard, rawEvents: c.rawEvents,
+    forwardSubagentText: ob.subagentText, mainThreadGuard: c.mainThreadGuard,
     pluginDirs: cx.skills, extraSettings: extraSettings !== undefined ? extraSettings : c.extraSettings,
     readGuard: Array.isArray(fl.readOnly) && fl.readOnly.length === 1 && typeof fl.readOnly[0] === 'string' ? fl.readOnly[0] : fl.readOnly,
     writeGuard: c.writeGuard !== undefined ? c.writeGuard : fl.writeOnly !== undefined ? { allowedDirs: fl.writeOnly } : undefined,
@@ -1060,6 +1060,8 @@ export function claudeInput(request, { connected, extraSettings } = {}) {
  *  when it is on (WORCA_BROKER_URL, runViaBroker), else straight to runClaudeProcess. A
  *  remote spawn reaches the broker through its sandbox's model relay. Raw stream-json
  *  envelopes; engines/index.mjs normalizes them. */
-export function runClaudeAdapter(opts) {
-  return (brokerEnabled() ? runViaBroker : runClaudeProcess)(opts);
+export function runClaudeAdapter(opts, turn = {}) {
+  // A session host's turn (session-host.mjs): its sub-agent definitions go in a file (C3), not on the argv.
+  const o = turn?.agentsViaFile === true ? { ...opts, agentsViaFile: true } : opts;
+  return (brokerEnabled() ? runViaBroker : runClaudeProcess)(o);
 }

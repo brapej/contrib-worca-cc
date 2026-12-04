@@ -15,9 +15,10 @@ import { seedPipeline } from './helpers/db-seed.mjs';
 import { setCostCapOverride } from '../src/core/cost-budget.mjs';
 import { writePolicyState } from '../src/core/policy/state.mjs';
 import { createSessionHosts } from '../src/core/session-host.mjs';
-import { runMockSession, _testing as mockT, MOCK_MEMBER_USAGE } from '../src/core/engines/mock-session.mjs';
+import { runMockSessionStep, _testing as mockT, MOCK_MEMBER_USAGE } from '../src/core/engines/mock-session.mjs';
 import { spec, decisions, member, mockMember } from './helpers/session-host-fakes.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner, legacyRequest } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 // settings.json lives under $HOME/.worca-cc: the caps and model overrides below must never reach a shared home.
@@ -348,7 +349,7 @@ test('v4 — a {free} member cut on the host, then another member: the cut row b
     const list = (model) => priceUsage(model, MOCK_MEMBER_USAGE, { ratesFor: listCostRates });
     mockT.costFor = ({ agentType }) => list(agentType.includes('n_a') ? 'claude-opus-5-5' : 'claude-sonnet-5-5');   // the CLI meters at list
     mockT.behave = ({ turn }) => (turn === 1 ? 'host-error-after-member' : null);
-    const hosts = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' })], decisions: decisions(), port, transport: runMockSession });
+    const hosts = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' })], decisions: decisions(), port, transport: runMockSessionStep });
     await hosts.hostFor('n_a').run(mockMember('x:n_a:1'), member('n_a'));
     const cut = hosts.snapshot()[SID].openCut;
     near(cut.cutListUsd - cut.cutUsd, list('claude-opus-5-5'), 'the cut at list rates holds the member\'s list spend; at the operator\'s, $0');
@@ -383,19 +384,18 @@ test('v4 — the remaining budget: the per-pipeline override drops the own cap, 
 
 const SHARED = (port) => createSessionHosts({ specs: [spec(['n_a', 'n_b'], { mode: 'shared' })],
   decisions: decisions('shared', { requested: 'shared', reason: 'chosen in the session settings' }), port }).hosts.get(SID);
-/** A shared turn's normalized events on Claude Code: `hang` waits for the kill after the usage; else the running total `usd`. */
-const conversationTurn = ({ model, usd = null, hang = false }) => async (h) => {
+/** A shared turn's normalized events on Claude Code (its request read as the older options): `hang` waits for the kill after the usage; else the running total `usd`. */
+const conversationTurn = ({ model, usd = null, hang = false }) => asLegacyRunner(async (h) => {
   h.onEvent({ type: 'session', sessionId: 'C1', model, init: true });
   h.onEvent({ type: 'usage', phase: 'message', parentId: null, messageId: `m-${model}`, model, usage: { input_tokens: 1000, output_tokens: 500 } });
   if (hang) {
     await new Promise((_, reject) => h.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true }));
   }
   h.onEvent({ type: 'result', text: 'R', usage: { input_tokens: 1000, output_tokens: 500 }, isError: false, numTurns: 1, sessionId: 'C1', costUsd: usd, cumulativeCost: true });
-  return { text: 'R', exitCode: 0 };
-};
+  return { text: 'R', exitCode: 0 };});
 const stopTurn = async (host, opts, m) => {
   const ac = new AbortController();
-  const p = assert.rejects(host.run({ ...opts, signal: ac.signal }, m), { name: 'AbortError' });
+  const p = assert.rejects(host.run(legacyRequest({ ...opts, signal: ac.signal }), m), { name: 'AbortError' });
   await new Promise((r) => setTimeout(r, 5));
   ac.abort();
   await p;
@@ -414,7 +414,7 @@ test('Task 65 v5 — a bridged member stopped mid-turn in one conversation: its 
   o._closeOpenTurns('x:n_a:1');                                          // the executor's finally, on the stopped step
   near(o.state.steps[0].costUsd, 0.02, 'the tag was forgotten: the open-turn flush books nothing more');
   host.transport = conversationTurn({ model: 'claude-opus-5-5', usd: 0.05 });
-  await host.run({ systemPrompt: 'SYS', prompt: 'B', model: 'claude-opus-5-5', engine: 'claude' }, member('n_b'));
+  await host.run(legacyRequest({ systemPrompt: 'SYS', prompt: 'B', model: 'claude-opus-5-5', engine: 'claude' }), member('n_b'));
   near(o.state.steps[1].costUsd, 0.05, 'the next step pays its own Δ, nothing of the cut carried back');
   await host.close('stopped');
   near(o.state.steps[0].costUsd, 0.02, 'nothing booked at the close');
@@ -434,7 +434,7 @@ test('Task 65 v5 — a cut at a model without a list price is booked now as its 
     assert.equal(host.openCut, null, 'the CLI cannot price that model, so no running total holds its spend');
     near(o.state.steps[0].costUsd, 0.002, 'the estimate at the operator\'s price: 1000 in at $1, 500 out at $2 per Mtok');
     host.transport = conversationTurn({ model: 'claude-opus-5-5', usd: 0.05 });
-    await host.run({ systemPrompt: 'SYS', prompt: 'B', model: 'claude-opus-5-5', engine: 'claude' }, member('n_b'));
+    await host.run(legacyRequest({ systemPrompt: 'SYS', prompt: 'B', model: 'claude-opus-5-5', engine: 'claude' }), member('n_b'));
     near(o.state.steps[1].costUsd, 0.05, 'the next step keeps its whole Δ');
     await host.close('done');
   } finally { await removeGlobalModel('gateway-coder-1'); }

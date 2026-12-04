@@ -10,7 +10,7 @@ import { runClaude } from '../../src/core/claude-runner.mjs';
 import { _testing as execT } from '../../src/core/graph/executor.mjs';
 import { _testing as hostT } from '../../src/core/session-host.mjs';
 import { projectKey } from '../../src/core/store.mjs';
-import { asLegacyRunner } from './legacy-runner.mjs';
+import { asLegacyRunner, legacyOptionsOf } from './legacy-runner.mjs';
 
 /** → { starts, tokens, raw, hostedOk, sharedOk, briefs, rows, deliveries, artifacts }. `raw`/`briefs` hold every brief of the
  *  run as `systemPrompt + BRIEF_DIVIDER + prompt` of the step's own runOpts: a plain spawn's, a hosted member's (its
@@ -23,12 +23,14 @@ export async function runOnce(workflowId) {
   orch.on('exec', (e) => { if (e.status === 'start') facts.starts.push([e.nodeId, e.executionId]); });
   orch.on('token', (e) => facts.tokens.push([e.from.node, e.from.port]));          // scheduler.mjs:268-279
   execT.runStep = asLegacyRunner(async (opts) => { facts.raw.push(opts.systemPrompt + BRIEF_DIVIDER + opts.prompt); return runClaude(opts); });
-  hostT.onDefinitions = (defs, memberOpts, member) => {
+  hostT.onDefinitions = (defs, memberRequest, member) => {
+    const memberOpts = legacyOptionsOf(memberRequest);
     const [type, def] = Object.entries(defs).find(([k]) => k.startsWith('worca-x-'));
     facts.hostedOk.push([member.executionId, def.prompt === memberOpts.systemPrompt + BRIEF_DIVIDER + memberOpts.prompt, type]);
     facts.raw.push(def.prompt);
   };
-  hostT.onSharedTurn = (turnOpts, memberOpts, member) => {
+  hostT.onSharedTurn = (turnRequest, memberRequest, member) => {
+    const turnOpts = legacyOptionsOf(turnRequest); const memberOpts = legacyOptionsOf(memberRequest);
     facts.sharedOk.push([member.executionId, turnOpts.systemPrompt === SHARED_SESSION_PREAMBLE
       && turnOpts.prompt === `${SHARED_ROLE_HEADING}${memberOpts.systemPrompt}\n\n${memberOpts.prompt}`]);
     facts.raw.push(memberOpts.systemPrompt + BRIEF_DIVIDER + memberOpts.prompt);

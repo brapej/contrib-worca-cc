@@ -24,9 +24,7 @@
     },
     "extras": {
       "claude": {
-        "agentsViaFile": true,
         "permissionMode": "acceptEdits",
-        "rawEvents": true,
         "toolLists": {
           "allowed": [
             "Agent",

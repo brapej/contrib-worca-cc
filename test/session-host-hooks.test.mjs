@@ -9,7 +9,7 @@ import { writeGraphWorkflow } from '../src/core/workflows.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { SEED_TEMPLATES } from '../src/core/graph/seed-templates.mjs';
 import { createSessionHosts } from '../src/core/session-host.mjs';
-import { runMockSession, _testing as mockT } from '../src/core/engines/mock-session.mjs';
+import { runMockSessionStep, _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { tracePath, readTrace } from '../src/core/session-trace.mjs';
 import { spec, decisions, fakePort, member, mockMember, SID } from './helpers/session-host-fakes.mjs';
 
@@ -27,7 +27,7 @@ const SPEC = () => spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' });
 test('the member hook feeds reconcile; only the investigator hook reaches the member stream', async () => {
   const port = fakePort();
   const events = [];
-  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSession }).hostFor('n_a');
+  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSessionStep }).hostFor('n_a');
   await host.run(mockMember('x:n_a:1', events), member('n_a'));
   assert.equal(port.booked[0].hookUsd, 0.2489);
   assert.equal(events.filter((e) => e.type === 'hook').length, 1);
@@ -39,7 +39,7 @@ test('a hook figure beyond tolerance is a mismatch on the record; the booking st
   o._persist = async () => {}; o._sessionAudit = () => {};
   o.state.steps.push({ key: 'x:n_a:1', executionId: 'x:n_a:1', nodeId: 'n_a', costUsd: 0 });
   const port = { ...fakePort(), bookTurn: (b) => o._bookSessionTurn(b) };
-  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSession }).hostFor('n_a');
+  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSessionStep }).hostFor('n_a');
   await host.run(mockMember('x:n_a:1'), member('n_a'));
   const rec = port.records.find((r) => r.kind === 'reconcile');
   assert.equal(rec.ok, false);
@@ -53,7 +53,7 @@ test('a hook figure within 2% passes the hook check (the estimate check is its o
   o._persist = async () => {}; o._sessionAudit = () => {};
   o.state.steps.push({ key: 'x:n_a:1', executionId: 'x:n_a:1', nodeId: 'n_a', costUsd: 0 });
   const port = { ...fakePort(), bookTurn: (b) => o._bookSessionTurn(b) };
-  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSession }).hostFor('n_a');
+  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSessionStep }).hostFor('n_a');
   await host.run(mockMember('x:n_a:1'), member('n_a'));
   const rec = port.records.find((r) => r.kind === 'reconcile');
   const hook = rec.checks.find((c) => c.method === 'hook');
@@ -66,7 +66,7 @@ test('v3 — a hook figure 4% off is a mismatch: the hook check is held to 2%, n
   o._persist = async () => {}; o._sessionAudit = () => {};
   o.state.steps.push({ key: 'x:n_a:1', executionId: 'x:n_a:1', nodeId: 'n_a', costUsd: 0 });
   const port = { ...fakePort(), bookTurn: (b) => o._bookSessionTurn(b) };
-  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSession }).hostFor('n_a');
+  const host = createSessionHosts({ specs: [SPEC()], decisions: decisions(), port, transport: runMockSessionStep }).hostFor('n_a');
   await host.run(mockMember('x:n_a:1'), member('n_a'));
   const rec = port.records.find((r) => r.kind === 'reconcile');
   assert.equal(rec.checks.find((c) => c.method === 'hook').ok, false);

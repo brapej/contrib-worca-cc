@@ -1,16 +1,15 @@
 // src/core/session-host.mjs — one SessionHost per session: the member dispatches of a session run one at a time, each as
 // ONE host turn (session groups, Tasks 39–41; spec §5, §5.2, §6.3; C2, C9–C12, C20, C25, C30, C31, C35, C39–C41, C43). The executor
-// hands a member's unchanged runOpts to `host.run(opts, member)` (Task 45). A turn's frames go through the demux
+// hands a member's unchanged step request to `host.run(request, member)` (Task 45). A turn's frames go through the demux
 // (session-demux.mjs), its dollars through the harness port (Task 42), and every fact lands in the session trace
 // (session-trace.mjs), never a prompt.
 import { HARNESS_FACTS } from '../shared/harness/index.mjs';
-import { isStepRequest } from './harness/request.mjs';
-import { legacyFromRequest } from './harness/legacy.mjs';
+import { isStepRequest, withRequest } from './harness/request.mjs';
+import { runStep, mockRequested } from './harness/run-step.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { runClaude, mockEnabled } from './claude-runner.mjs';
-import { runMockSession, mockRestoresCutCost } from './engines/mock-session.mjs';
+import { runMockSessionStep, mockRestoresCutCost } from './engines/mock-session.mjs';
 import { SessionHostError, HOST_MAX_TURNS, HOST_TOOLS_MODE, dispatchIdFor, turnIdFor, dispatchMessage, memberDefinition, hostFlagsFor,
-  hostSpawnOpts, sharedTurnOpts } from './engines/session-dispatch.mjs';
+  hostTurnRequest, sharedTurnRequest } from './engines/session-dispatch.mjs';
 import { createTurnDemux, watchdogVerdict } from './engines/session-demux.mjs';
 import { createSessionTrace, applyTraceRecord, emptySummary, readTraceSync, reduceTrace } from './session-trace.mjs';
 import { priceUsage, usageTokens, reconcileEpoch, estimateMemberUsd } from './session-cost.mjs';
@@ -68,19 +67,20 @@ export const HOST_DEGRADE_AFTER = RECOVERY_MAX_AUTO_ATTEMPTS;
 /** `--max-budget-usd` never goes below a cent (C10). */
 const BUDGET_FLOOR_USD = 0.01;
 
-/** The host turn's runner. The mock host plays a turn offline; a real one is `runClaude` with the RAW envelopes the demux
- *  routes (`rawEvents`: runClaude otherwise hands out the normalized vocabulary, which carries no Agent call). The mock
- *  predicate is claude-runner's own (`opts.mock` OR WORCA_MOCK/ORCH_MOCK, critique minor 8), never `opts.mock` alone. */
-export const defaultTransport = (hostOpts) => {
-  if (mockEnabled(hostOpts)) return runMockSession(hostOpts);
+/** The host turn's runner: `(request, turn)`, `turn` the host's switches for it (`agentsViaFile` for a host turn, `shared`
+ *  for a one-conversation turn). The mock host plays a turn offline; a real one is runStep with the RAW envelopes the
+ *  demux routes (`rawEvents`: runStep otherwise hands out the normalized vocabulary, which carries no Agent call). The
+ *  mock predicate is the runner's own (the request's `test.mock` OR WORCA_MOCK/ORCH_MOCK, critique minor 8). */
+export const defaultTransport = (request, turn = {}) => {
+  if (mockRequested(request)) return runMockSessionStep(request, turn);
   // A `shared` turn is the member's own spawn on the run's engine: normalized events, as an ungrouped step gets (Task 65).
-  if (hostOpts.shared === true) { const o = { ...hostOpts }; delete o.shared; return runClaude(o); }
-  return runClaude({ ...hostOpts, rawEvents: true });
+  if (turn.shared === true) return runStep(request);
+  return runStep(request, { ...(turn.agentsViaFile === true ? { agentsViaFile: true } : {}), rawEvents: true });
 };
 
-/** Test seams (the parity checks): `onDefinitions(definitions, memberOpts, member)` sees each turn's definitions beside the
- *  member's own runOpts (Task 49); `onSharedTurn(turnOpts, memberOpts, member)` sees each `shared` turn's options beside
- *  them (Task 65). Never set in production. */
+/** Test seams (the parity checks): `onDefinitions(definitions, memberRequest, member)` sees each turn's definitions beside
+ *  the member's own step request (Task 49); `onSharedTurn(turnRequest, memberRequest, member)` sees each `shared` turn's
+ *  request beside it (Task 65). Never set in production. */
 export const _testing = { onDefinitions: null, onSharedTurn: null };
 
 const WATCHDOG_TEXT = {
@@ -309,18 +309,18 @@ export class SessionHost {
   /** The executor's `run` for a member (C25: FIFO, one turn at a time). Rejects at once with an AbortError when the
    *  signal already fired or the host is closed: nothing is queued and nothing is written. */
   run(input, member) {
-    // A step request (the executor's) or the older options (scaffolding: the host reads the older options inside until
-    // the Claude adapter takes over its turns, harness contract step 6).
-    const o = isStepRequest(input) ? legacyFromRequest(input) : (input || {});
+    // The executor's step request (harness/request.mjs): each turn builds its own request from it.
+    if (!isStepRequest(input)) return Promise.reject(new TypeError('SessionHost.run: a member runs as a step request (harness/request.mjs)'));
+    const o = input;
     const m = member || {};
-    if (o.signal?.aborted) return Promise.reject(abortError());
+    if (o.control?.signal?.aborted) return Promise.reject(abortError());
     if (this.closed) return Promise.reject(this._refusal());
     if (this.mode === 'separate') return this._plain(o, m);                  // C30: degraded, as ungrouped
     return new Promise((resolve, reject) => {
       // `inCaller`: the caller's async context (the executor's spawn-pid watch, agent-tree.mjs; the billing owner). A queued
       // turn starts from the previous turn's settle, whose context is the previous member's, so it re-enters its own.
       const entry = { opts: o, member: m, enqueuedAt: Date.now(), resolve, reject, onAbort: null, waited: false, inCaller: AsyncLocalStorage.snapshot() };
-      if (o.signal) {
+      if (o.control?.signal) {
         // A waiter whose signal fires leaves the queue at once: no record, no turn, no attempt, and its executor returns,
         // which frees its agent-pool slot (scheduler.mjs settle). A started dispatch hears the abort through its turn.
         entry.onAbort = () => {
@@ -330,7 +330,7 @@ export class SessionHost {
           if (entry.waited) this._queued(m.executionId, false);
           reject(abortError());
         };
-        o.signal.addEventListener('abort', entry.onAbort, { once: true });
+        o.control.signal.addEventListener('abort', entry.onAbort, { once: true });
       }
       this.queue.push(entry);
       if (this.busy) { entry.waited = true; this._queued(m.executionId, true); }   // C39: the row says "queued"
@@ -344,7 +344,7 @@ export class SessionHost {
     const entry = this.queue.shift();
     if (!entry) return;
     this.busy = true;
-    if (entry.onAbort) entry.opts.signal.removeEventListener('abort', entry.onAbort);
+    if (entry.onAbort) entry.opts.control.signal.removeEventListener('abort', entry.onAbort);
     if (entry.waited) this._queued(entry.member.executionId, false);
     const queueMs = Date.now() - entry.enqueuedAt;
     this.inflight = Promise.resolve()
@@ -364,11 +364,11 @@ export class SessionHost {
    *  at a time behind the host. Each still passes the abort, close and cost-gate checks `_dispatch` makes. */
   _drainPlain() {
     for (const entry of this.queue.splice(0)) {
-      if (entry.onAbort) entry.opts.signal.removeEventListener('abort', entry.onAbort);
+      if (entry.onAbort) entry.opts.control.signal.removeEventListener('abort', entry.onAbort);
       if (entry.waited) this._queued(entry.member.executionId, false);
       Promise.resolve()
         .then(() => entry.inCaller(() => {
-          if (entry.opts.signal?.aborted) throw abortError();
+          if (entry.opts.control?.signal?.aborted) throw abortError();
           if (this.closed) throw this._refusal();
           if (entry.waited) this.port.checkCostLimits?.();
           return this._plain(entry.opts, entry.member);
@@ -393,16 +393,16 @@ export class SessionHost {
    *  history: a verdict on this plain run (Task 46 calls noteVerdict after it) must not land on that failed turn. */
   _plain(opts, member) {
     this.lastDispatch.delete(String(member.executionId));
-    const own = this.resumesPlain(opts.resumeSessionId);
+    const own = this.resumesPlain(opts.session?.resume);
     const onEvent = (e) => {
       if (e?.type === 'session' && typeof e.sessionId === 'string' && e.sessionId) this.plainSessions.add(e.sessionId);
-      return opts.onEvent?.(e);
+      return opts.observe?.onEvent?.(e);
     };
-    return this.plainRun({ ...opts, resumeSessionId: own ? opts.resumeSessionId : undefined, onEvent });
+    return this.plainRun(withRequest(opts, { session: { resume: own ? opts.session?.resume : undefined }, observe: { onEvent } }));
   }
 
   async _dispatch(opts, member, { queueMs, waited = false }) {
-    if (opts.signal?.aborted) throw abortError();                            // aborted after it left the queue: no attempt, no record
+    if (opts.control?.signal?.aborted) throw abortError();                            // aborted after it left the queue: no attempt, no record
     if (this.closed) throw this._refusal();                                  // closed after it left the queue: it never starts
     if (waited) this.port.checkCostLimits?.();                               // C37: the executor gated it before it queued; spend moved since
     if (this.mode === 'separate') return this._plain(opts, member);          // it degraded while this one waited
@@ -414,7 +414,7 @@ export class SessionHost {
     } catch (err) {
       const retry = err instanceof SessionHostError ? { SESSION_HOST_CAP: 'cap', SESSION_HOST_VANISHED: 'vanished' }[err.code] : null;
       if (!retry) throw err;
-      if (opts.signal?.aborted) throw abortError();                          // no retry once the member's signal fired (41-4)
+      if (opts.control?.signal?.aborted) throw abortError();                          // no retry once the member's signal fired (41-4)
       if (this.closed) throw this._refusal();                                // nor on a closed host
       this.port.checkCostLimits?.();                                           // C37: the cost gate runs before every spawn, a retry's too
       // One retry on a fresh host with a FRESH attempt (C31: a new agentType and dispatchId, so every turn's rows stay apart).
@@ -527,12 +527,12 @@ export class SessionHost {
     this._write('turn_start', { turnId, resume: !!resume, maxTurns: HOST_MAX_TURNS, maxBudgetUsd, hostModel: flags.model ?? null,
       hostEffort: flags.effort ?? null });
     this._write('dispatch', { turnId, dispatchId, executionId, nodeId, attempt, agentType,
-      cold: attempt > 1 || !!opts.resumeSessionId || !!opts.coldRedispatch, queueMs });
+      cold: attempt > 1 || !!opts.session?.resume || !!opts.session?.cold, queueMs });
 
     const started = Date.now();
     const turnAbort = new AbortController();
-    const signal = AbortSignal.any([...(opts.signal ? [opts.signal] : []), turnAbort.signal, this.closeKill.signal]);
-    const emit = (e) => emitTo(opts.onEvent, e);
+    const signal = AbortSignal.any([...(opts.control?.signal ? [opts.control?.signal] : []), turnAbort.signal, this.closeKill.signal]);
+    const emit = (e) => emitTo(opts.observe?.onEvent, e);
     const memberUsage = new Map();              // the member's own usage per message id: a cut turn's price before its tool_result
     let memberMsgModel = null;                  // the model the member's own messages name (one that pins none, C26)
     let boundId = null;
@@ -576,14 +576,17 @@ export class SessionHost {
       onWarn: (w) => this._onWarn(w, { turnId, dispatchId, label, attr }),
     });
 
-    let hostOpts = hostSpawnOpts(opts, { hostSessionId: resume, hostModel: flags.model, hostEffort: flags.effort, definitions, maxBudgetUsd,
+    let hostRequest = hostTurnRequest(opts, { hostSessionId: resume, hostModel: flags.model, hostEffort: flags.effort, definitions, maxBudgetUsd,
       hostToolsMode: HOST_TOOLS_MODE, mainThreadGuard: this._mainThreadGuard(), dispatchText: dispatchMessage({ agentType, label }) });
     // A model entry's env is merged over the run env (composeSpawnEnv): it must not switch background tasks back on.
-    if (hostOpts.modelEnv && Object.hasOwn(hostOpts.modelEnv, 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS')) {
-      hostOpts = { ...hostOpts, modelEnv: { ...hostOpts.modelEnv, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' } };
+    const modelEnv = hostRequest.model?.env;
+    if (modelEnv && Object.hasOwn(modelEnv, 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS')) {
+      hostRequest = withRequest(hostRequest, { model: { env: { ...modelEnv, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' } } });
     }
     let err = null;
-    try { await this.transport({ ...hostOpts, signal, onEvent: (e) => demux.feed(e) }); } catch (e) { err = e; }
+    try {
+      await this.transport(withRequest(hostRequest, { control: { signal }, observe: { onEvent: (e) => demux.feed(e) } }), { agentsViaFile: true });
+    } catch (e) { err = e; }
     const facts = demux.facts();
     const durationMs = Date.now() - started;
     const r = facts.result;
@@ -593,8 +596,8 @@ export class SessionHost {
     // The outcome; the first matching rule wins (C10, C11, C12, C20, C41).
     let outcome;
     let verdict = null;
-    const cutByClose = this.closeKill.signal.aborted && !opts.signal?.aborted;                     // a 'paused' close cut it (Task 45)
-    if (opts.signal?.aborted || cutByClose) outcome = 'abort';                                     // Stop / pause: the turn is cut
+    const cutByClose = this.closeKill.signal.aborted && !opts.control?.signal?.aborted;                     // a 'paused' close cut it (Task 45)
+    if (opts.control?.signal?.aborted || cutByClose) outcome = 'abort';                                     // Stop / pause: the turn is cut
     else if (done && !done.isError) outcome = 'accept';                                             // C12: the step finished
     else if (r?.subtype === HOST_BUDGET_SUBTYPE) outcome = 'budget';                                 // C10: exit 1 after its result
     else if (r?.subtype === 'error_max_turns') {                                                    // the host looped instead of dispatching
@@ -743,7 +746,7 @@ export class SessionHost {
 
   /**
    * `shared` mode (Task 65; spec §5, 04 §5): the member runs ITSELF as the next turn of the session's one conversation, on
-   * the run's engine, with its own runOpts (`sharedTurnOpts`: the role in the user turn). No Agent call, no watchdog, no
+   * the run's engine, with its own request (`sharedTurnRequest`: the role in the user turn). No Agent call, no watchdog, no
    * `member_bound`: its frames go to its own row as they come. The conversation's id is adopted the moment it is named
    * (and again whenever the engine names another), and the row and the snapshot say it before the turn can be cut (C43).
    * The `result` is held back and booked first, all of it the step's (`shared: true`: no main agent, so no hand-off), then
@@ -770,10 +773,10 @@ export class SessionHost {
     this.lastDispatch.set(executionId, { dispatchId, nodeId });
     this._write('turn_start', { turnId, resume: !!resume, maxTurns: null, maxBudgetUsd: null, hostModel: null, hostEffort: null });
     this._write('dispatch', { turnId, dispatchId, executionId, nodeId, attempt, agentType: null,
-      cold: attempt > 1 || !!opts.resumeSessionId || !!opts.coldRedispatch, queueMs });
+      cold: attempt > 1 || !!opts.session?.resume || !!opts.session?.cold, queueMs });
 
     const started = Date.now();
-    const signal = AbortSignal.any([...(opts.signal ? [opts.signal] : []), this.closeKill.signal]);
+    const signal = AbortSignal.any([...(opts.control?.signal ? [opts.control?.signal] : []), this.closeKill.signal]);
     const ref = () => ({ sid: this.sid, hostEpoch: this.hostEpoch, hostSessionId: this.hostSessionId, turnId, dispatchId, attempt });
     const usage = new Map();                    // the turn's own usage per message id: a cut turn's price
     const inv = new Map();                      // its investigators' usage per message id: part of that price (C33)
@@ -804,16 +807,16 @@ export class SessionHost {
           if (typeof e.model === 'string' && e.model) msgModel = e.model;
         }
       } else if ((e.type === 'log' || e.type === 'stderr') && typeof e.text === 'string' && said.length < 20) said.push(e.text.slice(0, 500));
-      emitTo(opts.onEvent, e);
+      emitTo(opts.observe?.onEvent, e);
     };
-    const turnOpts = sharedTurnOpts(opts, { hostSessionId: resume });
-    try { _testing.onSharedTurn?.(turnOpts, opts, member); } catch { /* a test seam never breaks a turn */ }
+    const turnRequest = sharedTurnRequest(opts, { hostSessionId: resume });
+    try { _testing.onSharedTurn?.(turnRequest, opts, member); } catch { /* a test seam never breaks a turn */ }
     let err = null;
     let out = null;
-    try { out = await this.transport({ ...turnOpts, signal, onEvent }); } catch (e) { err = e; }
+    try { out = await this.transport(withRequest(turnRequest, { control: { signal }, observe: { onEvent } }), { shared: true }); } catch (e) { err = e; }
     const durationMs = Date.now() - started;
-    const cutByClose = this.closeKill.signal.aborted && !opts.signal?.aborted;   // a 'paused' close cut it (Task 45)
-    const aborted = !!opts.signal?.aborted || cutByClose;
+    const cutByClose = this.closeKill.signal.aborted && !opts.control?.signal?.aborted;   // a 'paused' close cut it (Task 45)
+    const aborted = !!opts.control?.signal?.aborted || cutByClose;
     const lostText = err ? [err.message, err.stream, ...said, ...(Array.isArray(got?.errors) ? got.errors : [])].join('\n') : '';
     const vanished = !aborted && !!err && !!resume && !answered && LOST_CONVERSATION_RES.some((re) => re.test(lostText));
     // A result of a turn that never ran is not this turn's (a lost conversation's, a refusal before the CLI starts, which
@@ -823,7 +826,7 @@ export class SessionHost {
 
     const usd = fin(r?.costUsd) ? r.costUsd : null;
     const cumulative = this._cumulativeEngine();
-    const memberModel = opts.model || msgModel || null;
+    const memberModel = opts.model?.id || msgModel || null;
     const fromEvents = ZERO_TOKENS();
     for (const u of usage.values()) addTokens(fromEvents, usageTokens(u));
     // The turn's own usage: the result's (a session's sum is none of it), else its messages'.
@@ -867,7 +870,7 @@ export class SessionHost {
       const booked = { ...r, sessionBooked: true };
       delete booked.costUsd;
       delete booked.cumulativeCost;
-      emitTo(opts.onEvent, booked);
+      emitTo(opts.observe?.onEvent, booked);
     }
     if (aborted) throw cutByClose ? this._refusal() : err?.name === 'AbortError' ? err : abortError();
     if (vanished) throw new SessionHostError('SESSION_HOST_VANISHED', 'the host session was not found', { hostSessionId: resume });
@@ -986,7 +989,7 @@ export class SessionHost {
     this.closed = true;
     this.closedAs = outcome;
     for (const entry of this.queue.splice(0)) {
-      if (entry.onAbort) entry.opts.signal.removeEventListener('abort', entry.onAbort);
+      if (entry.onAbort) entry.opts.control.signal.removeEventListener('abort', entry.onAbort);
       if (entry.waited) this._queued(entry.member.executionId, false);
       entry.reject(this._refusal());
     }
@@ -1016,7 +1019,7 @@ export class SessionHost {
  * one runs separate. `restore` is `resumePoint.sessionHosts` (Task 47 merges it). `plainRun` is what a degraded
  * session's dispatch calls (Task 41, C30): the executor's own runner, so it runs exactly as ungrouped.
  */
-export function createSessionHosts({ specs = [], decisions = null, port, transport = defaultTransport, plainRun = runClaude, restore = null, limits = {} } = {}) {
+export function createSessionHosts({ specs = [], decisions = null, port, transport = defaultTransport, plainRun = runStep, restore = null, limits = {} } = {}) {
   const hosts = new Map();
   const byNode = new Map();
   for (const spec of Array.isArray(specs) ? specs : []) {

@@ -16,8 +16,13 @@ import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/leg
  */
 export function runLegacy(o = {}) {
   if (_spawnTap.fn) _spawnTap.fn('caller', o);
-  return runStep(requestFromLegacy(o));
+  return runStep(requestFromLegacy(withoutTurn(o)), turnOf(o));
 }
+
+/** `rawEvents` and `agentsViaFile` are no request fields: how a session host's turn runs (runStep's `turn`). */
+const TURN_KEYS = ['rawEvents', 'agentsViaFile'];
+const turnOf = (o) => Object.fromEntries(TURN_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const withoutTurn = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !TURN_KEYS.includes(k)));
 
 /**
  * A step request as the runner's old options (keys whose value is undefined are left out): what a test that records the
@@ -31,14 +36,18 @@ export function legacyOptionsOf(request) {
 
 /**
  * A fake runner that reads old options, as one that takes a step request: it gets the options the request came from
- * (legacyFromRequest; keys whose value is undefined are left out).
+ * (legacyFromRequest; keys whose value is undefined are left out), and a session host's turn switches (`rawEvents`,
+ * `agentsViaFile`, `shared`: runStep's or a host transport's second argument) as the old options carried them.
  * @template T
  * @param {(o: object) => T} fake
- * @returns {(request: object) => T}
+ * @returns {(request: object, turn?: object) => T}
  */
 export function asLegacyRunner(fake) {
-  return (request) => fake(legacyFromRequest(request));
+  return (request, turn) => fake({ ...legacyFromRequest(request), ...hostTurnKeys(turn) });
 }
+
+const hostTurnKeys = (turn) => (turn && typeof turn === 'object'
+  ? Object.fromEntries(['rawEvents', 'agentsViaFile', 'shared'].filter((k) => turn[k] !== undefined).map((k) => [k, turn[k]])) : {});
 
 /**
  * The runner's old options as a step request (the MCP config's servers read onto it, as runClaude did).

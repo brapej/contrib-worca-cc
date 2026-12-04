@@ -41,7 +41,7 @@ test('the snapshot net pins enough calls to judge the shim', () => {
   assert.ok(CALLS.length >= 1, `${CALLS.length} pinned calls through runClaude`);
   for (const c of CALLS) assert.ok(c.adapter, `${c.name}: a pinned call without the adapter options it led to`);
   assert.equal(LEGACY_OPTION_KEYS.length, 63);
-  assert.equal(ADAPTER_OPTION_KEYS.length, 58);
+  assert.equal(ADAPTER_OPTION_KEYS.length, 56, 'rawEvents and agentsViaFile are runStep\'s turn switches, never adapter input');
 });
 
 test('legacyFromRequest(requestFromLegacy(o)) is o, for every pinned caller', () => {

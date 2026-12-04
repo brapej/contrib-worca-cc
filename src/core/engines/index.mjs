@@ -36,23 +36,23 @@ export { reapAgentGroupsAtBoot } from '../agent-groups.mjs';
 /** Every adapter's run() emits the normalized vocabulary (src/core/engines/events.mjs).
  *  The Claude runner and the mock still build stream-json envelopes internally;
  *  the Claude normalizer turns them into that vocabulary here, once. */
-const normalized = (run) => (opts) => {
+const normalized = (run) => (opts, turn = {}) => {
   const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : () => {};
   // One throwing listener call must not swallow the rest of that frame's events.
   const safe = (e) => { try { onEvent(e); } catch { /* listener errors never break the stream */ } };
-  // A session host turn (session groups, Task 39) reads the RAW envelopes: its demux routes them itself.
-  return run({ ...opts, onEvent: opts.rawEvents === true ? safe : normalizingOnEvent(safe) });
+  // A session host turn (session groups, Task 39) reads the RAW envelopes: its demux routes them itself (runStep's turn).
+  return run({ ...opts, onEvent: turn?.rawEvents === true ? safe : normalizingOnEvent(safe) }, turn);
 };
 
 /** Stored session ids of other engines are engine-qualified (`codex:<thread>`);
  *  Claude's are bare UUIDs. Never hand another engine's session to `--resume`. */
 const claudeRun = normalized(runClaudeAdapter);
-function runClaudeEngine(opts) {
+function runClaudeEngine(opts, turn) {
   if (typeof opts.resumeSessionId === 'string' && /^[a-z]+:/.test(opts.resumeSessionId)) {
     try { opts.onEvent?.({ type: 'stderr', stream: 'err', text: `[worca] claude: stored session ${JSON.stringify(opts.resumeSessionId.slice(0, 16))}… belongs to another engine — starting a fresh session` }); } catch { /* listener errors never break the stream */ }
-    return claudeRun({ ...opts, resumeSessionId: undefined });
+    return claudeRun({ ...opts, resumeSessionId: undefined }, turn);
   }
-  return claudeRun(opts);
+  return claudeRun(opts, turn);
 }
 
 /** A gateway connection (engines/gateway-connect.mjs) onto an adapter's own options: its endpoint hook (`probe`), the env
