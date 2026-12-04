@@ -1,0 +1,63 @@
+{
+  "plain": {
+    "lines": [
+      "engine goose: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine goose: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine goose: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine goose: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine goose: no permissionRules — guardrail allow/deny rules and the host-guard hook cannot be enforced (the host-guard preamble still is)",
+      "engine goose: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine goose: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine goose (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine goose (Plan): no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine goose (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine goose (Plan): no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine goose (Plan): no permissionRules — guardrail allow/deny rules and the host-guard hook cannot be enforced (the host-guard preamble still is)",
+      "engine goose (Plan): no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine goose (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine goose: guardrail set \"strict\" has permission rules this engine cannot enforce — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it without them"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine goose: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine goose: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine goose: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine goose: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine goose: no permissionRules — guardrail allow/deny rules and the host-guard hook cannot be enforced (the host-guard preamble still is)",
+      "engine goose: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine goose: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine goose: guardrail set \"strict\": permission rules NOT enforced on goose (--allow-unguarded-engine)",
+      "engine goose: the project's .claude/settings.json deny rules NOT enforced on goose (--allow-unguarded-engine): Bash(rm:*), Read(secrets/**)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine goose: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine goose: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine goose: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine goose: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine goose: no permissionRules — guardrail allow/deny rules and the host-guard hook cannot be enforced (the host-guard preamble still is)",
+      "engine goose: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine goose: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine goose: guardrail set \"strict\": permission rules NOT enforced on goose (--allow-unguarded-engine)"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine goose: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine goose: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine goose: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine goose: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine goose: no permissionRules — guardrail allow/deny rules and the host-guard hook cannot be enforced (the host-guard preamble still is)",
+      "engine goose: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine goose: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply"
+    ]
+  }
+}

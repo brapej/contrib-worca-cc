@@ -1,0 +1,70 @@
+{
+  "plain": {
+    "lines": [
+      "engine qwen: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine qwen: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine qwen: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine qwen: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine qwen: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine qwen: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine qwen: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine qwen: the host-guard hook does not run on qwen (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine qwen (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine qwen (Plan): no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine qwen (Plan): no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine qwen (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine qwen (Plan): no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine qwen (Plan): no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine qwen (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine qwen (Plan): the host-guard hook does not run on qwen (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine qwen: guardrail set \"strict\" has command and file-write rules this engine holds only in part (Bash(curl:*), Bash(git push:*), Write(/etc/**)): Qwen Code matches a command rule against the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and an Edit or Write rule stops Qwen Code's file tools, not its shell — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it with them as a partial guard"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine qwen: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine qwen: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine qwen: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine qwen: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine qwen: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine qwen: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine qwen: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine qwen: deny rules enforced on qwen: Read(.env*), WebFetch, mcp__files__write_file (+1 more)",
+      "engine qwen: deny rules held on qwen only in part, as command and file-write rules — Qwen Code matches a command rule against the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and an Edit or Write rule stops Qwen Code's file tools, not its shell (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Write(/etc/**) (+1 more)",
+      "engine qwen: the host-guard hook does not run on qwen (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine qwen: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine qwen: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine qwen: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine qwen: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine qwen: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine qwen: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine qwen: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine qwen: deny rules enforced on qwen: Read(.env*), WebFetch, mcp__files__write_file",
+      "engine qwen: deny rules held on qwen only in part, as command and file-write rules — Qwen Code matches a command rule against the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and an Edit or Write rule stops Qwen Code's file tools, not its shell (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Write(/etc/**)"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine qwen: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine qwen: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine qwen: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine qwen: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine qwen: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine qwen: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine qwen: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine qwen: the pipeline cost limit cannot count qwen's spend (cost unknown)",
+      "engine qwen: the total cost limit cannot count qwen's spend (cost unknown)",
+      "engine qwen: the host-guard hook does not run on qwen (its preamble still does)"
+    ]
+  }
+}

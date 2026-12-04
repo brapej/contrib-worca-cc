@@ -1,0 +1,45 @@
+{
+  "plain": {
+    "lines": [
+      "engine opencode: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine opencode: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine opencode: the host-guard hook does not run on opencode (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine opencode (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine opencode (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine opencode (Plan): the host-guard hook does not run on opencode (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine opencode: guardrail set \"strict\" has permission rules this engine cannot enforce (WebFetch) — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it without them"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine opencode: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine opencode: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine opencode: deny rules enforced on opencode: mcp__files__write_file",
+      "engine opencode: deny rules held on opencode only in part, as permission rules — command rules match each command OpenCode reads out of a shell line, but not one inside a substitution, a variable or `bash -c \"…\"`, and the agent's shell can still read or write a path a Read or Edit rule names (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Read(.env*) (+3 more)",
+      "engine opencode: guardrail set \"strict\": rules NOT enforced on opencode (--allow-unguarded-engine): WebFetch",
+      "engine opencode: the host-guard hook does not run on opencode (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine opencode: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine opencode: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine opencode: deny rules enforced on opencode: mcp__files__write_file",
+      "engine opencode: deny rules held on opencode only in part, as permission rules — command rules match each command OpenCode reads out of a shell line, but not one inside a substitution, a variable or `bash -c \"…\"`, and the agent's shell can still read or write a path a Read or Edit rule names (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Read(.env*) (+1 more)",
+      "engine opencode: guardrail set \"strict\": rules NOT enforced on opencode (--allow-unguarded-engine): WebFetch"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine opencode: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine opencode: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine opencode: the host-guard hook does not run on opencode (its preamble still does)"
+    ]
+  }
+}
