@@ -12,6 +12,7 @@ import { DESIGN_KINDS } from '../../../src/core/design/ids.mjs';
 import { getDesign } from '../../../src/core/design/store.mjs';
 import { listVersions } from '../../../src/core/design/versions.mjs';
 import { titleFromBrief } from '../../../src/shared/design-names.mjs';
+import { isDefaultHarness } from '../../../src/shared/harness/index.mjs';
 import { TabToolError } from '../../../src/core/tab-tools.mjs';
 import { applyMetricsChange } from '../../../src/core/ask/metrics-deps.mjs';
 import { applyModelChange } from '../../../src/core/ask/model-deps.mjs';
@@ -401,7 +402,7 @@ async function askCardHandler(req, res) {
         if (body.engine !== card.engine) return res.status(409).json({ error: 'The engine changed: look at the card again.', code: 'ENGINE_CHANGED' });
         consent = { allowUnguarded: true, engine: card.engine };
       } else {
-        if (card.engine === 'claude') return badRequest(res, 'this design already builds on Claude');
+        if (isDefaultHarness(card.engine)) return badRequest(res, 'this design already builds on Claude');
         consent = { engine: 'claude' };
       }
       askCardBusy.add(cardId);
