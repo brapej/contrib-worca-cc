@@ -220,7 +220,7 @@ export async function runMockSession(hostOpts = {}) {
  * One turn of a `shared` session (Task 65): no main agent, no Agent call. The member runs ITSELF through runMock, with the
  * turn's own system prompt and user turn (sharedTurnRequest: the preamble, then the role and the task, as the CLI sees them),
  * under the conversation's id (`mock-host-N`, resumed after its first turn), and the result reports the conversation's
- * running total, as Claude Code's does. Its events are normalized, as `runClaude` hands a plain spawn's on: runMock's own
+ * running total, as Claude Code's does. Its events are normalized, as `runStep` hands a plain spawn's on: runMock's own
  * session and result never pass. Behaviours: `vanished` (a resume of a conversation the loss took), `hang` (its usage
  * so far, `spendBeforeHang`, then it waits for the kill), `no-cost` (a result without its figure),
  * `host-error-after-member` (the process exits 1 after its result).

@@ -309,7 +309,6 @@ async function main() {
   delete env.WORCA_FLAGS; // feature flags (docs/feature-flags.md): a developer's shell flags never reach the suite
   delete env.WORCA_TEST_CONCURRENCY; // the worker cap travels in files.json (parseArgs); a test file never sees the runner's value
   env.WORCA_GIT ??= '1'; // P0 (S1): git forced on (no probe) unless the caller set it; rows that need "missing" use test/helpers/git-off.mjs
-  env.WORCA_STRICT_OPTIONS = '1'; // the harness contract: an option runClaude does not read throws in tests (a warning elsewhere)
   delete env.CLAUDE_CONFIG_DIR; // skillHostFacts reads it (skills registry §4.1): a test never sees the developer's Claude config
   delete env.NODE_TEST_CONTEXT; // set inside a node:test file; run() would then skip every file
   if (ownTmp) {

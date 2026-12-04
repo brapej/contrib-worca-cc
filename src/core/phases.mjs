@@ -7,7 +7,7 @@
 //     runner parses (MOCK_ROLE / MOCK_OUT / MOCK_JSON / MOCK_CYCLE / MOCK_IN / MOCK_BASE),
 //     so a full pipeline can run with WORCA_MOCK=1 without spawning claude,
 //   - sets allowedTools appropriate for the role,
-//   - calls runClaude, then reads the produced artifact back through protocol and returns
+//   - runs its step request (runStep), then reads the produced artifact back through protocol and returns
 //     the contracted shape.
 //
 // If an agent .md body is missing/empty, each runner falls back to a sensible inline role

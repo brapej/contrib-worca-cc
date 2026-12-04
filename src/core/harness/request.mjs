@@ -156,7 +156,7 @@ export function withRequest(request, patch = {}) {
   return makeRequest(next);
 }
 
-/** Whether `x` is a step request (frozen, every key a request field) rather than runClaude's older options. */
+/** Whether `x` is a step request (frozen, every key a request field) rather than the runner's older options. */
 export function isStepRequest(x) {
   return !!x && typeof x === 'object' && Object.isFrozen(x) && Object.keys(x).every((k) => Object.hasOwn(REQUEST_FIELDS, k));
 }

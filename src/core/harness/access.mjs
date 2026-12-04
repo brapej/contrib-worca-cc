@@ -85,20 +85,5 @@ export function sandboxOf(access) {
   return access.level === 'write' ? undefined : 'read-only';
 }
 
-/** The older options back from neutral access: `{askLockdown?, sandbox?, mcpConfigPath?, mcpServerGrants?, strictMcpConfig?}`. */
-export function legacyFromAccess(access) {
-  if (!access) return {};
-  const out = {};
-  const askLockdown = lockdownOf(access);
-  if (access.level === 'locked' || Object.hasOwn(access, 'lockdownValue')) out.askLockdown = askLockdown;
-  const sandbox = sandboxOf(access);
-  if (sandbox !== undefined) out.sandbox = sandbox;
-  const mcp = access.mcp || {};
-  if (Object.hasOwn(mcp, 'configPath')) out.mcpConfigPath = mcp.configPath;
-  if (Object.hasOwn(mcp, 'grants')) out.mcpServerGrants = Array.isArray(mcp.grants) ? mcp.grants.map((g) => g.text) : mcp.grants;
-  if (Object.hasOwn(mcp, 'only')) out.strictMcpConfig = mcp.only;
-  return out;
-}
-
 /** Whether a call may write at all (a plan's question). */
 export const mayWrite = (access) => !access || access.level === 'write';

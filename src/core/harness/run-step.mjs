@@ -1,6 +1,6 @@
-// src/core/harness/run-step.mjs — run one step request on its harness (the harness contract, C1). Takes over the body of
-// runClaude: the harness checks a request must pass before anything starts, the offline mock, the harness's own
-// preparation, then its adapter, which reads the request into its own input (its registry entry's `input`).
+// src/core/harness/run-step.mjs — run one step request on its harness (the harness contract, C1): the harness checks a
+// request must pass before anything starts, the offline mock, the harness's own preparation, then its adapter, which
+// reads the request into its own input (its registry entry's `input`).
 import { envFlag } from '../model-env.mjs';
 import { getEngine } from '../engines/index.mjs';
 import { recordMockSpawn } from '../engines/mock.mjs';
@@ -11,9 +11,8 @@ import { checkPlan } from './plan.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
 import { defaultHarness } from '../../shared/harness/index.mjs';
 
-/** Test seam (test/helpers/spawn-snapshot.mjs): `fn('caller', opts)` sees what a caller hands the runner (runClaude),
- *  `fn('request', request)` each step request runStep gets, `fn('adapter', engineName, opts)` what the adapter's `run`
- *  gets. Null in production. */
+/** Test seam (test/helpers/spawn-snapshot.mjs): `fn('request', request)` sees each step request runStep gets,
+ *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
 export const _spawnTap = { fn: null };
 
 /** The request fields whose drop a pipeline step says in its run log, with their words: only drops the run-start gate
@@ -33,7 +32,7 @@ export function mockRequested(request) {
 
 /**
  * Run one step. Resolves `{text, exitCode}` (and whatever else the adapter adds); rejects as the adapter does.
- * Order, unchanged from runClaude: a file limit on a harness other than Claude Code throws, an aborted signal throws,
+ * Order: a file limit on a harness other than Claude Code throws, an aborted signal throws,
  * a harness a remote environment cannot run is refused (before the mock, so a mock run is refused with the same
  * words), the mock runs offline, the harness prepares (Claude Code: the `.mcp.json` approvals), its adapter runs.
  * @param {Readonly<object>} request  harness/request.mjs
@@ -52,10 +51,10 @@ export async function runStep(request, turn = {}) {
   const writeGuard = request.extras?.claude?.writeGuard;
   const fileLimitRefused = answers.some((a) => a.field === 'workspace.fileLimits' && a.answer === 'refused') || (writeGuard != null && harness !== 'claude');
   if (fileLimitRefused && limits.readOnly != null) {
-    throw new Error(`runClaude: readGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
+    throw new Error(`runStep: readGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
   }
   if (fileLimitRefused) {
-    throw new Error(`runClaude: writeGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
+    throw new Error(`runStep: writeGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
   }
   const signal = request.control?.signal;
   if (signal?.aborted) {

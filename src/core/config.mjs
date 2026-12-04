@@ -708,7 +708,7 @@ export function resolveModelEnv(modelId, { tag } = {}) {
     // Fail fast (§8.5): a provider that is not signed in (or has no key)
     // would otherwise surface as an opaque 401 mid-run. This is the ONE case
     // in which this resolver throws; every dispatch site already routes a
-    // runClaude failure to its error path, and the Test button's hint keys on
+    // runStep failure to its error path, and the Test button's hint keys on
     // `bridgeReason`. The error class is `auth` so recovery policy treats it
     // like any credential failure (never retried blindly).
     const ready = providerReadiness(bridged.upstream);

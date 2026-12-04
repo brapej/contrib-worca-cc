@@ -10010,7 +10010,7 @@ export class RunHarness extends EventEmitter {
   /**
    * Options for the title-generation spawn. The title call is the one claude
    * process a RUN starts outside stepRequest, so it must mirror the run's claude
-   * policy (bin, mock, env scrub) rather than inherit runClaude's PATH/env
+   * policy (bin, mock, env scrub) rather than inherit runStep's PATH/env
    * defaults — a run built with claude:{mock:true} spawned the developer's REAL
    * binary 157x per `npm test` until 2026-08-30. Exposed as a method so the
    * plumbing is unit-testable (ESM imports cannot be spied).

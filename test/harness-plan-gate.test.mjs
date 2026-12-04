@@ -10,7 +10,7 @@ import { rulesFromClaude } from '../src/core/harness/rules.mjs';
 import { listBuiltinGuardrailSets } from '../src/core/guardrail-store.mjs';
 import { guardrailsToPermissionRules, gateRules } from '../src/core/guardrails.mjs';
 import { ASK_DENY_RULES } from '../src/core/ask/deny-rules.mjs';
-import { requestFromLegacy } from '../src/core/harness/legacy.mjs';
+import { requestFromLegacy } from './helpers/legacy-request.mjs';
 
 const HARNESSES = listEngines().map((e) => e.name).filter((n) => n !== 'mock');
 

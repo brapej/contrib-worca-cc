@@ -1780,7 +1780,7 @@ class AskTurn extends EventEmitter {
       } catch (err) {
         const s = this.reducer.snapshot();
         // R-C, literal order. (1) The abort branch FIRST — B-4: a pre-aborted
-        // runClaude throws before any init, so this must precede the resume test.
+        // runStep throws before any init, so this must precede the resume test.
         if (err?.name === 'AbortError' && this._cap) {
           // The watchdog aborted (Codex only): a cap is a stop with the limit notice, a shell item an error.
           if (this._trippedMessage()) return await this._complete({ kind: 'error', message: this._trippedMessage() });
