@@ -9,6 +9,7 @@
 
 import '../src/core/scratch-start.mjs'; // first: sets env before any module reads it
 import express from 'express';
+import { defaultHarness, isDefaultHarness, probesSignIn, readsOwnFiles } from '../src/shared/harness/index.mjs';
 import { WebSocketServer } from 'ws';
 import http from 'node:http';
 import path from 'node:path';
@@ -2412,7 +2413,7 @@ function runEngineOpts(body, scope = {}) {
   if (body.engine != null && body.engine !== '' && typeof body.engine !== 'string') return { error: 'engine must be a string' };
   let engine;
   try { engine = selectRunEngine(resolveRunEngine({ explicit: typeof body.engine === 'string' ? body.engine : null, ...scope }).engine); } catch (err) { return { error: err.message }; }
-  return { opts: { ...(engine === 'claude' ? {} : { engine }), ...(body.allowUnguardedEngine === true ? { allowUnguardedEngine: true } : {}) } };
+  return { opts: { ...(isDefaultHarness(engine) ? {} : { engine }), ...(body.allowUnguardedEngine === true ? { allowUnguardedEngine: true } : {}) } };
 }
 
 // Single source of truth for path normalization lives in the core registry.
@@ -3106,7 +3107,7 @@ const startRunHandler = async (req, res) => {
     const runEngine = engineShape.opts;
     const cardRefusal = cardEngineRefusal(guardrailsNote, runEngine); if (cardRefusal) return res.status(409).json(cardRefusal);   // a moved card start on an engine Normal cannot hold
     // Signed out with no routed model, a Claude run can only fail on its first call: say so now, not as a paused run.
-    if (!internal && !scanTarget && body.mock !== true && !mockEnabled({}) && (runEngine.engine || 'claude') === 'claude'
+    if (!internal && !scanTarget && body.mock !== true && !mockEnabled({}) && probesSignIn(runEngine.engine || defaultHarness())
       && workflowNeedsModel(workflowRow)
       && await claudeRunSignedOut(hasWorkspace ? '' : (resolveProjectDir(body.projectDir) || ''))) {
       return res.status(409).json({ code: CLAUDE_SIGNED_OUT_CODE, error: CLAUDE_SIGNED_OUT_MESSAGE });
@@ -3214,7 +3215,7 @@ const startRunHandler = async (req, res) => {
       // Memory defragment on global memory (P3-D12): the start pair against the user-level catalog, and one live
       // defragment per scope — the project arm's two gates (B20).
       if (startPair && !internal) {
-        const foreign = runEngine.engine && runEngine.engine !== 'claude' ? null : foreignRunModel(body.model, 'claude', null);
+        const foreign = runEngine.engine && !isDefaultHarness(runEngine.engine) ? null : foreignRunModel(body.model, 'claude', null);
         if (foreign) return badRequest(res, foreign);
         const checked = checkStartPair(body, await listModels(''));
         if (checked.error) return badRequest(res, checked.error);
@@ -3476,7 +3477,7 @@ const startRunHandler = async (req, res) => {
       if (startPair && !internal) {
         // A Claude run refuses another engine's model (the harness gate does too); another engine drops a Claude
         // model by design and runs its own default (its gate says so at run start).
-        const foreign = runEngine.engine && runEngine.engine !== 'claude' ? null : foreignRunModel(body.model, 'claude', projectDir);
+        const foreign = runEngine.engine && !isDefaultHarness(runEngine.engine) ? null : foreignRunModel(body.model, 'claude', projectDir);
         if (foreign) return badRequest(res, foreign);
         const checked = checkStartPair(body, await listModels(projectDir));
         if (checked.error) return badRequest(res, checked.error);
@@ -3736,7 +3737,7 @@ async function skillRunPreview(target, { optOut = [], engine = 'claude' } = {}) 
     surface: 'pipeline', targets: [target], teams: { [target.kind === 'project' ? target.key : `ws:${target.id}`]: team },
     optOut, skillCap: runSkillResolve.SKILL_CAP.pipeline,
   });
-  if (engine !== 'claude') {
+  if (!isDefaultHarness(engine)) {
     const keys = new Set(target.kind === 'project' ? [target.key] : target.members.map((m) => m.key));
     const dirs = (await listProjects()).filter((p) => keys.has(p.key)).map((p) => p.path);
     const root = getProjectsRoot();
@@ -7840,7 +7841,7 @@ async function startAutoRescan(ws, { workflowId = WORKSPACE_SCAN_WORKFLOW_ID, se
   catch (err) { return { skipped: err && err.message ? err.message : String(err) }; }
   if (models && models.needsModel) return { needsModel: true };   // legacy, or its model left the catalog: the page asks
   if (models && models.refusal) return { skipped: models.refusal.message };
-  if (engine === 'claude' && !(models && modelHasBaseUrlRouting(models.scanModel))) {
+  if (probesSignIn(engine) && !(models && modelHasBaseUrlRouting(models.scanModel))) {
     const { state } = await probeClaudeAuth({ bin: configuredClaudeBin(), mock: isTruthy(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK) });
     if (state === 'signed-out') return { skipped: CLAUDE_SIGNED_OUT_MESSAGE };
   }
@@ -9143,14 +9144,14 @@ function askWebAccessFor(threadId, ctx) {
 async function askSystemPromptFor(catalog, { web = null, mcp = null, commands = false, engine = 'claude', chat = null, tabs = false, design = false, designChat = false } = {}) {
   const scripts = { ...(await askScriptPromptInput({ enabled: true })), edits: scriptToolsEnabled() };
   return askBuildSystemPrompt(catalog, { scripts, deployment: DEPLOYMENT, web, mcp, commands, tabs, design, designChat, git: gitAvailable(),
-    ...(engine !== 'claude' ? { engine } : {}), shape: true, ...(chat ? { chat } : {}), ...(flagEnabled('secretVault') ? { vault: true } : {}) });
+    ...(!isDefaultHarness(engine) ? { engine } : {}), shape: true, ...(chat ? { chat } : {}), ...(flagEnabled('secretVault') ? { vault: true } : {}) });
 }
 
 /** The Workflows chat's system prompt (D10): composer rules + catalog + scripts/web — no MCP, no commands, no hosting rule. */
 async function askComposerSystemPromptFor(catalog, { web = null, engine = 'claude' } = {}) {
   // `enabled: true`: draft_script is ALWAYS a composer tool, so its program contract ("Scripts you can create") must
   // be in the prompt even when Ask's "Create and run scripts" setting is off (that setting gates test_script only).
-  return askBuildComposerSystemPrompt(catalog, { scripts: await askScriptPromptInput({ enabled: true }), web, ...(engine !== 'claude' ? { engine } : {}) });
+  return askBuildComposerSystemPrompt(catalog, { scripts: await askScriptPromptInput({ enabled: true }), web, ...(!isDefaultHarness(engine) ? { engine } : {}) });
 }
 
 /** "scheduled Sat Sep 19, 02:00 (run 1a2b…)" / "repeats: Every weekday at 02:00 (sch_…)" / "proposes: …" — or ''. */
@@ -9613,7 +9614,7 @@ async function startAskTurn({ threadId: id, thread, ctx, model, effort, text, fi
     // D12: the chat's engine is its (validated, engine-locked) model's. Every chat gets the registry copies its engine
     // can attach (ask/mcp.mjs mcpForEngine): a locked-down chat's lockdown allows them by name beside worca's own server.
     const engine = ASK_ENGINES.includes(modelEngine) ? modelEngine : 'claude';
-    const lockedDown = engine !== 'claude';
+    const lockedDown = !readsOwnFiles(engine);
     // Design P8 (L8.13): every turn claims each design of the chat for the turn's person's agent (else its maker's); a refused claim throws.
     for (const did of dChat ? designIdsForThread(id) : []) designBuilds.claim(did, { owner: currentOwner() ?? getDesign(did)?.createdBy ?? null });   // every design of the chat: a tool may target any
     // Design P8 (L8.10): a locked-down chat with a design reads its design with worca's file tools: work/ first, then its project.

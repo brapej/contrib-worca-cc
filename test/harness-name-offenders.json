@@ -1,8 +1,4 @@
 {
- "src/broker/service.mjs": {"count":6,"why":null},
- "src/broker/slots.mjs": {"count":2,"why":null},
- "src/cli/models.mjs": {"count":4,"why":null},
- "src/cli/worca-cc.mjs": {"count":1,"why":null},
  "src/core/actions/builtins.mjs": {"count":1,"why":"'cursor' here is an editor id (the Cursor editor's `-g file:line`), not the harness."},
  "src/core/ask/model-proposal.mjs": {"count":8,"why":"The chat's model card words per harness (K8: per-harness text stays where it is): the Connection line names each harness's own sign-in or providers, and Codex, which reaches its endpoint itself, gets no bridge prompt-limit advice."},
  "src/core/ask/tools.mjs": {"count":2,"why":"Where an attached image or PDF reaches the model, in words per harness (K8): Codex puts it in the result's content[1], Copilot attaches it only for a model that can view it."},
@@ -30,13 +26,5 @@
  "ui/public/models/add-model-dialog.mjs": {"count":4,"why":"Add model from OpenCode's own list (`opencode models`): its source replaces the provider select."},
  "ui/public/models/jobs-model.mjs": {"count":2,"why":"Codex's default-model words on the Jobs page (K8)."},
  "ui/public/setup-assistant.mjs": {"count":5,"why":"'claude' here is the setup check id (detect.checks), not a harness comparison."},
- "ui/public/team-policy-view.mjs": {"count":1,"why":"Team policy's Codex effort scale (CODEX_EFFORTS), as in src/core/policy/registry.mjs."},
- "ui/routes/chat/thread-turns.mjs": {"count":1,"why":null},
- "ui/routes/history/pull-requests.mjs": {"count":1,"why":null},
- "ui/routes/models/export-plugin.mjs": {"count":1,"why":null},
- "ui/routes/models/models.mjs": {"count":1,"why":null},
- "ui/routes/runs/artifacts.mjs": {"count":1,"why":null},
- "ui/routes/scheduled-runs/schedules.mjs": {"count":1,"why":null},
- "ui/routes/workspace-map/workspaces.mjs": {"count":4,"why":null},
- "ui/server.mjs": {"count":9,"why":null}
+ "ui/public/team-policy-view.mjs": {"count":1,"why":"Team policy's Codex effort scale (CODEX_EFFORTS), as in src/core/policy/registry.mjs."}
 }
