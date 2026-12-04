@@ -102,6 +102,7 @@ import { resolveDefragModel, agentPairText } from './memory-defrag-model.mjs';
 import { roleOf, resolveJobModel, JobModelRefusal } from './model-roles.mjs';
 import { describeScanModels, pickEngine } from './workspace-scan-run.mjs';
 import { pinsSubagentModel } from '../shared/engine-switch.mjs';
+import { isDefaultHarness, probesSignIn, keepsOwnJobKeys, hasHookTelemetry } from '../shared/harness/index.mjs';
 import { assembleShape, normalizeShape, ShapeError } from '../shared/graph/assemble.mjs';
 import { blockingIssues } from '../shared/graph/verdict.mjs';
 import { RECIPE_SHAPES } from './auto/recipes.mjs';
@@ -289,7 +290,7 @@ export class GraphOrchestrator extends RunHarness {
     // where Worca cannot know the model at all (another harness, or Claude Code signed out: no default was given).
     const agentNodes = Object.values(this.resolved.nodeCtx || {}).filter((nc) => nc.kind === 'agent');
     // The step refusal (roleUnset) replaces the signed-out warning: the gate refuses the run instead.
-    const signedOut = !this._roleUnset && engineNow === 'claude' && resolved.claudeAuth === 'signed-out' && agentNodes.some((nc) => !nc.model && nc.modelSource === null);
+    const signedOut = !this._roleUnset && probesSignIn(engineNow) && resolved.claudeAuth === 'signed-out' && agentNodes.some((nc) => !nc.model && nc.modelSource === null);
     const noModel = noModelLines(engineNow, this.resolved.nodeCtx, {
       claudeAuth: signedOut ? 'signed-out' : 'unknown', labelOf: ((labels) => (id) => labels?.[id] || id)(await this._modelLabels()),
       roleOf: (nc) => roleOf(`steps.${nc.authoredKey || nc.key}`, { name: nc.meta?.displayName || '' }),
@@ -439,7 +440,7 @@ export class GraphOrchestrator extends RunHarness {
       ? (await listModels(this.projectDir)).filter((m) => runsOn(m, engine)) : [];
     const r = resolveDefragModel({ explicit, stored, models });
     if (!r.model) return { pair: null, warning: r.warning };
-    this._log('orchestrator', 'info', `Memory defragment model: ${r.model}${r.effort ? ` · ${r.effort}` : ''} (${r.source === 'explicit' ? 'named at start' : (engine === 'claude' ? 'Settings › Memory' : 'Models › Jobs › Helper jobs')})`);
+    this._log('orchestrator', 'info', `Memory defragment model: ${r.model}${r.effort ? ` · ${r.effort}` : ''} (${r.source === 'explicit' ? 'named at start' : (keepsOwnJobKeys(engine) ? 'Settings › Memory' : 'Models › Jobs › Helper jobs')})`);
     return { pair: { model: r.model, effort: r.effort }, warning: r.warning };
   }
 
@@ -456,7 +457,7 @@ export class GraphOrchestrator extends RunHarness {
     const engine = this.claude.engine || 'claude';
     const m = this.opts.scanModels;
     const picked = m && typeof m === 'object' && (m.scanModel || m.source === 'role') && pickEngine(m) === engine;
-    if (!picked && engine !== 'claude') {
+    if (!picked && !keepsOwnJobKeys(engine)) {
       const pick = resolveJobModel('workspaceScan', { engine, scope: { workspace: true } });
       if (!pick.model) return null;
       return { agentPair: { model: pick.model, effort: pick.effort || null }, subagentPin: null };
@@ -531,14 +532,14 @@ export class GraphOrchestrator extends RunHarness {
     const engine = this.claude.engine || 'claude';
     const helper = helperEngineFor(engine, helperHarness());   // the run's own, else the helper harness setting
     let helperAuth = 'unknown';
-    if (helper === 'claude') {
+    if (probesSignIn(helper)) {
       // On a Claude run: the run's own sign-in. On a Cursor run: the helper's Claude (the seam probes with no bin).
       try { helperAuth = (await this._claudeAuth())?.state || 'unknown'; } catch { /* unknown narrows nothing */ }
       // #1450: Auto's resolve reads the sign-in for the Worca-default floor; on a Claude run it reuses this probe.
-      if (engine === 'claude') this._autoAuthState = helperAuth;
+      if (probesSignIn(engine)) this._autoAuthState = helperAuth;
     }
     const catalog = (await listModels(this.projectDir)).filter((m) => runsOn(m, engine));
-    const runnable = autoModelsFor(catalog, { auth: engine === 'claude' ? helperAuth : 'unknown', routed: modelHasBaseUrlRouting });
+    const runnable = autoModelsFor(catalog, { auth: probesSignIn(engine) ? helperAuth : 'unknown', routed: modelHasBaseUrlRouting });
     const models = runnable.models;
     const requireModel = runnable.requireModel;
     if (runnable.note) this._log('orchestrator', requireModel ? 'info' : 'warn', `auto: ${runnable.note}`);
@@ -1469,13 +1470,13 @@ export class GraphOrchestrator extends RunHarness {
 
   /** The resume point's `claude` blob, or nothing when every field is the default. */
   _resumePointClaude() {
-    const engine = this.claude.engine && this.claude.engine !== 'claude' ? this.claude.engine : null;
+    const engine = this.claude.engine && !isDefaultHarness(this.claude.engine) ? this.claude.engine : null;
     const c = {
       ...(this.claude.model ? { model: this.claude.model } : {}),
       ...(this.claude.effort ? { effort: this.claude.effort } : {}),
       ...(engine ? { engine } : {}),
       // The consent rides while some step runs on a harness that needs it, a Claude-default run included.
-      ...((engine || this._harnessPlan().engines.some((e) => e !== 'claude')) && this._allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
+      ...((engine || this._harnessPlan().engines.some((e) => !isDefaultHarness(e))) && this._allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
       ...(this._modelForAll && this.claude.model ? { modelForAll: true } : {}),
     };
     return Object.keys(c).length ? { claude: c } : {};
@@ -2861,7 +2862,7 @@ export class GraphOrchestrator extends RunHarness {
     return {
       ...(this.guardrailsId ? { guardrailsId: this.guardrailsId } : {}),
       ...(this.claude.model ? { model: this.claude.model } : {}),
-      ...(engine && engine !== 'claude' ? { engine } : {}),
+      ...(engine && !isDefaultHarness(engine) ? { engine } : {}),
       // The person's OK to run an engine that cannot enforce the guardrails goes with that engine and guardrail set.
       ...(this._allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
       ...(this.claude.mock ? { mock: true } : {}),
@@ -3331,7 +3332,7 @@ export class GraphOrchestrator extends RunHarness {
         // The workspace directive's per-project dispatch names Claude's Task tool and agent types: on another
         // engine (and on one with no sub-agent tool at all) the agent does that work itself, one unit at a
         // time (executor.mjs#buildAgentPrompt). Research fan-out still runs on Codex (fanOutDirective).
-        ...(engineOpts.subagents && engineOpts.engine === 'claude' ? {} : { noSubagents: true }),
+        ...(engineOpts.subagents && hasHookTelemetry(engineOpts.engine) ? {} : { noSubagents: true }),
         subagentModel: nc.subagentModel || '',
         subagentEffort: nc.subagentEffort || '',
         // Same fallback as claudeOpts.model below: the flag must describe the
@@ -4659,7 +4660,7 @@ export class GraphOrchestrator extends RunHarness {
       const scripts = loadScriptRegistry({ scriptsDir: this.opts.scriptsDir, agentKeys: Object.keys(registry || {}) });
       const overlay = this._runOverlay();
       const resolved = await resolveGraph(this.projectDir, this.workflowId, registry, this.agentsDir, {
-        ...this._graphResolveOptions({ overlay }), scripts, claudeAuth: dflt === 'claude' ? undefined : this._resolveClaudeAuth(),
+        ...this._graphResolveOptions({ overlay }), scripts, claudeAuth: probesSignIn(dflt) ? undefined : this._resolveClaudeAuth(),
       });
       const nodes = Object.values(resolved.nodes || {}).filter((nc) => nc && nc.kind === 'agent');
       this._gateNodes = nodes;

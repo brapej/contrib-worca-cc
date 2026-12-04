@@ -84,7 +84,7 @@ import { modelLabelOf, resolveStepModels, observeModelCost, resolveModelCost, mo
 import { getEngine, selectRunEngine, describeUnattachableMcp } from './engines/index.mjs';
 import { ruleGate } from './harness/plan.mjs';
 import { harnessGaps, lacks } from './harness/gaps.mjs';
-import { factsOf } from '../shared/harness/index.mjs';
+import { factsOf, isDefaultHarness, probesSignIn, keepsOwnJobKeys, namesOwnModels } from '../shared/harness/index.mjs';
 import { bridgeCallsFor, bridgeCostFor, forgetBridgeTag } from './bridge/telemetry.mjs';
 import { readGuardrailSet, defaultGuardrailSetId } from './guardrail-store.mjs';
 import { unionGuardrails, guardrailsToPermissionRules, mergePermissionRules, gateRules } from './guardrails.mjs';
@@ -1032,11 +1032,11 @@ export class RunHarness extends EventEmitter {
       const runs = modelRunsOn(saved, engine);
       const owner = runs === false ? engineOfModel(saved) : runs ? engine : null;
       // Copilot keeps a catalog model it runs, and an id of its own naming (_engineModel) while the run stays on it.
-      const keep = engine === 'copilot'
-        ? (!!this._engineModel(saved) && (runs === true || savedEngine === 'copilot'))
+      const keep = namesOwnModels(engine)
+        ? (!!this._engineModel(saved) && (runs === true || savedEngine === engine))
         : runs === true
-          ? (engine !== 'claude' || catalogHasModel(saved, { engine: 'claude' }))
-          : (runs === null && engine !== 'claude' && engine === savedEngine);
+          ? (!isDefaultHarness(engine) || catalogHasModel(saved, { engine }))
+          : (runs === null && !isDefaultHarness(engine) && engine === savedEngine);
       if (keep) {
         this.claude.model = saved;
         if (!this.claude.effort && typeof savedClaude.effort === 'string' && savedClaude.effort) this.claude.effort = savedClaude.effort;
@@ -3716,7 +3716,7 @@ export class RunHarness extends EventEmitter {
   _engineGate(nodes = this._checkNodes()) {
     const dflt = this.claude.engine || 'claude';
     const plan = this._harnessPlan(nodes);
-    if (dflt === 'claude') {
+    if (isDefaultHarness(dflt)) {
       // The run's own model (--model / the start body) naming another engine's model: refused, never dropped —
       // dropping it would run every node on the CLI default model, often the most expensive one.
       const why = foreignRunModel(this.claude.model, dflt, this.projectDir);
@@ -3734,7 +3734,7 @@ export class RunHarness extends EventEmitter {
     }
     const lines = [];
     for (const name of plan.engines) {
-      if (name === 'claude') continue;
+      if (isDefaultHarness(name)) continue;
       lines.push(...this._engineGateOn(name, nodes, plan.steps[name]));
     }
     for (const l of lines) this._log('orchestrator', 'warn', l);
@@ -4035,7 +4035,7 @@ export class RunHarness extends EventEmitter {
     const nodes = await this._engineGateNodes(rp);
     this._gateNodes = nodes;
     const plan = this._harnessPlan(nodes);
-    const others = plan.engines.filter((e) => e !== 'claude');
+    const others = plan.engines.filter((e) => !isDefaultHarness(e));
     if (!others.length) return nodes;
     const { id, rules, projectRules } = await this._engineSetRules(rp.guardrailsId || 'permissive', { plan });
     for (const name of others) {
@@ -4123,10 +4123,10 @@ export class RunHarness extends EventEmitter {
     try { plan = await gate(); } catch { return null; }
     if (!plan || !Array.isArray(plan.engines)) return null;
     // A step pinned to Claude Code on another default harness while Claude Code is signed out: refused, naming it.
-    if (dflt !== 'claude' && plan.signInBlocked?.length) {
+    if (!isDefaultHarness(dflt) && plan.signInBlocked?.length) {
       return { error: `${enginePrefix('claude', plan.steps?.claude)}: ${signInRefusalText(plan.signInBlocked, plan.signInLabels || null)}`, overridable: false, engines: ['claude'] };
     }
-    const others = plan.engines.filter((e) => e !== 'claude');
+    const others = plan.engines.filter((e) => !isDefaultHarness(e));
     if (!others.length) return null;
     // An OpenCode run with no model auto-names worca's default before the refusal reads whether a spawn
     // names no model, so this gate no longer refuses it (and the same orchestrator runs with the model
@@ -4193,7 +4193,7 @@ export class RunHarness extends EventEmitter {
    *  the others are named by the run context (run-context.mjs attachCommittedMcp). Never throws. */
   _engineMcpWarnings(rc) {
     const plan = this._harnessPlan();
-    const others = plan.engines.filter((e) => e !== 'claude');
+    const others = plan.engines.filter((e) => !isDefaultHarness(e));
     if (!others.length || !rc) return [];
     let written = {};
     try { if (rc.mcpConfigPath) written = JSON.parse(readFileSync(rc.mcpConfigPath, 'utf8'))?.mcpServers || {}; } catch { /* unreadable: nothing to say */ }
@@ -4213,7 +4213,7 @@ export class RunHarness extends EventEmitter {
    *  result), or null: the copies the adapter cannot attach, grouped by its reason (Codex attaches stdio servers only). */
   _engineMcpRefusal(layer, name = this.claude.engine || 'claude') {
     const copies = layer?.copies;
-    if (name === 'claude' || !copies?.length) return null;
+    if (isDefaultHarness(name) || !copies?.length) return null;
     if (lacks(name, 'mcpTools', { adapterOf: getEngine })) {
       return `this run attaches MCP servers (${copies.map((c) => c.name).join(', ')}), which this engine cannot attach`;
     }
@@ -4344,7 +4344,7 @@ export class RunHarness extends EventEmitter {
    */
   async _engineChecks(honors, { quiet = false, guardrails = null, plan = this._harnessPlan() } = {}) {
     const dflt = this.claude.engine || 'claude';
-    const others = plan.engines.filter((e) => e !== 'claude');
+    const others = plan.engines.filter((e) => !isDefaultHarness(e));
     if (!others.length) return null;
     if (!this.claude.mock && others.includes('codex')) this._codexSignIn = await this._codexNeedsSignIn();
     // A remote run's agents run the sandbox template's own pinned CLI, whose model calls worca's relay signs with the
@@ -4390,7 +4390,7 @@ export class RunHarness extends EventEmitter {
     // Copilot names its models its own way (gpt-5.4, claude-sonnet-4.6, auto): a catalog model is kept when it runs on
     // Copilot (its copilot/<id> built-ins, the user's Copilot rows); an id the catalog does not hold is handed to copilot
     // as named, except a Claude Code id or alias (opus, claude-opus-4-8: copilot versions its Claude ids with a dot).
-    if (engine === 'copilot') {
+    if (namesOwnModels(engine)) {
       if (typeof model !== 'string' || !model.trim()) return undefined;
       if (catalogHasModel(model, { projectDir: this.projectDir })) return modelForEngine(model, engine, { projectDir: this.projectDir });
       return engineOfModel(model, { projectDir: this.projectDir }) === 'claude' && !/\d\.\d/.test(model) ? undefined : model;
@@ -4514,7 +4514,7 @@ export class RunHarness extends EventEmitter {
     const runEngine = this.claude.engine || 'claude';
     const engine = this._helperEngine();
     if (engine !== runEngine) return null;
-    return (engine === 'copilot' ? this._engineModel(this.claude.model || undefined)
+    return (namesOwnModels(engine) ? this._engineModel(this.claude.model || undefined)
       : modelForEngine(this.claude.model || null, engine, { projectDir: this.projectDir })) || null;
   }
 
@@ -4602,7 +4602,7 @@ export class RunHarness extends EventEmitter {
     // assembly and mounted by it with every other skill (one owner: renames, records, orphan pruning, teardown).
     // On Claude they load through --plugin-dir and are planned after it, in _resolveSkills.
     const harnessPlan = this._harnessPlan();
-    const skillPlan = harnessPlan.engines.some((e) => e !== 'claude') ? await this._planSkills() : null;
+    const skillPlan = harnessPlan.engines.some((e) => !isDefaultHarness(e)) ? await this._planSkills() : null;
     // P1 (S31): a folder member's own skills come from its copy-time manifest — a copy has no index to ask.
     const shippedFiles = new Map();
     for (const m of this.members) {
@@ -4911,7 +4911,7 @@ export class RunHarness extends EventEmitter {
    * [] on Claude (set skills load through --plugin-dir there) and for a plan with nothing to mount.
    */
   _setSkillSources(plan) {
-    if (!this._harnessPlan().engines.some((e) => e !== 'claude') || !plan || plan.none || plan.blocked) return [];
+    if (!this._harnessPlan().engines.some((e) => !isDefaultHarness(e)) || !plan || plan.none || plan.blocked) return [];
     return (plan.mount.plugins || []).flatMap((p) => p.skills.map((name) => {
       const m = plan.mounted.find((x) => x.pluginName === p.pluginName && x.name === name);
       return { key: `${p.pluginName}:${name}`, name, source: join(p.dir, 'skills', name), prefix: `${m?.setSlug || p.pluginName}-`, origin: `set ${m?.setName ?? p.pluginName}` };
@@ -4957,7 +4957,7 @@ export class RunHarness extends EventEmitter {
     const engine = this.claude.engine || 'claude';
     // A step on a non-Claude harness reads the copies from `.agents/skills`; a step on Claude Code through --plugin-dir.
     const U = this._harnessPlan().engines;
-    const onEngine = U.some((e) => e !== 'claude');
+    const onEngine = U.some((e) => !isDefaultHarness(e));
     const onClaude = U.includes('claude');
     // Another engine with no `.agents/skills` mount for this run cannot see the copies at all.
     const blocked = plan.blocked || (onEngine && mounted.length && !mountedAs ? 'engine-no-skill-mount' : null);
@@ -4992,7 +4992,7 @@ export class RunHarness extends EventEmitter {
     const agentNames = onEngine && !blocked ? kept.map((m) => mountedAs[`${m.pluginName}:${m.name}`]) : null;
     this.skillLayer = {
       base: mount.base, pluginDirs: blocked || !onClaude ? [] : mount.pluginDirs, plugins, mounted: kept, skipped: allSkipped, blocked,
-      ...(agentNames ? { rel: skillsRelFor(U.find((e) => e !== 'claude')), names: agentNames } : {}),
+      ...(agentNames ? { rel: skillsRelFor(U.find((e) => !isDefaultHarness(e))), names: agentNames } : {}),
     };
     const record = {
       base: mount.base, plugins,
@@ -10031,7 +10031,7 @@ export class RunHarness extends EventEmitter {
     // roles too), the run's model when the helper runs on the run's engine, Worca's Quick default; a refusal spawns
     // nothing (generateTitle reports it through onError: one warn line). On Claude a non-empty WORCA_TITLE_MODEL is the
     // explicit pick (title.mjs resolveTitleModel: the operator escape hatch, verbatim, no catalog check).
-    const fromEnv = this._helperEngine() === 'claude' && typeof process.env.WORCA_TITLE_MODEL === 'string' ? process.env.WORCA_TITLE_MODEL.trim() : '';
+    const fromEnv = keepsOwnJobKeys(this._helperEngine()) && typeof process.env.WORCA_TITLE_MODEL === 'string' ? process.env.WORCA_TITLE_MODEL.trim() : '';
     const pick = await this._jobModel('title', { withRunModel: true, ...(fromEnv ? { explicit: { model: fromEnv } } : {}) });
     return {
       // §2.1 row 3: fire-and-forget title generation was the one remaining worca-cc
@@ -10044,7 +10044,7 @@ export class RunHarness extends EventEmitter {
       // The title runs on the helper engine (helperEngineFor): Claude, Codex, or Claude for a Cursor run.
       ...this._helperSpawn(),
       pick,
-      ...(this._helperEngine() !== 'claude' && pick.model ? { model: pick.model, ...(pick.effort ? { effort: pick.effort } : {}) } : {}),
+      ...(!isDefaultHarness(this._helperEngine()) && pick.model ? { model: pick.model, ...(pick.effort ? { effort: pick.effort } : {}) } : {}),
       run: this.opts.titleRunStep,              // test seam (like nightRunStep); undefined → runStep
       bridgeTag: `run-title:${this.pipeline?.id || 'run'}`,   // a bridged title model: its upstream cost comes back under this tag
       onCost: (c) => this._bookTitleCost(c),

@@ -117,6 +117,7 @@ const NAME_HELPERS = [
   ['keepsOwnJobKeys', (n) => n === 'claude'],
   ['takesModelEfforts', (n) => n === 'claude'],
   ['hasHookTelemetry', (n) => n === 'claude'],
+  ['namesOwnModels', (n) => n === 'copilot'],
   // These two read a missing name as the default harness, as their callers in harness/presets.mjs always did.
   ['takesRoutingEnv', (n) => !n || n === 'claude'],
   ['readsOwnFiles', (n) => !n || n === 'claude'],
@@ -134,5 +135,6 @@ test('the new facts are Claude Code\'s alone, and the Copilot provider id is the
     assert.deepEqual(harnessesWhere((f) => f[k] === true), ['claude'], k);
     for (const n of harnessNames) assert.equal(typeof HARNESS_FACTS[n][k], 'boolean', `${n}.${k}`);
   }
+  assert.deepEqual(harnessesWhere((f) => f.ownModelNames === true), ['copilot']);
   assert.equal(COPILOT_PROVIDER, 'copilot');
 });
