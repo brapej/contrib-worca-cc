@@ -476,7 +476,7 @@ export function geminiConfigFiles(env = process.env) {
 /** The chat self-test on this gemini (engines/chat-selftest.mjs): the Gemini API from a local endpoint. */
 export function geminiChatSelfTest({ bin = geminiDefaultBin(), ...o } = {}) {
   return chatSelfTest({
-    engine: 'gemini', label: 'Gemini CLI', bin, run: runGeminiProcess, protocol: 'gemini',
+    engine: 'gemini', label: 'Gemini CLI', bin, input: geminiInput, run: runGeminiProcess, protocol: 'gemini',
     probeEnv: (url) => ({ GEMINI_API_KEY: 'worca-self-test', GOOGLE_GEMINI_BASE_URL: url, GOOGLE_GENAI_USE_VERTEXAI: 'false', GOOGLE_GENAI_USE_GCA: 'false', GEMINI_MODEL: SELF_TEST_MODEL }),
     wireName: (server, tool) => `mcp_${server}_${tool}`, configFiles: geminiConfigFiles(), ...o,
   });

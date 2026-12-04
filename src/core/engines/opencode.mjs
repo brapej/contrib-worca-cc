@@ -796,15 +796,16 @@ const instructionFiles = (cwd) => OPENCODE_INSTRUCTION_FILES.map((f) => join(cwd
 /**
  * OpenCode's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, worca's
  * deny rules as they are, the approved tools (a fan-out needs Agent or Task among them), the sub-agents' shared
- * instructions, the server alias seed, and the endpoint the run connected (`hooks.connected`) when there is one.
- * runStep hands it to the registry's run (withConnected over runOpencodeProcess).
+ * instructions, the server alias seed, the endpoint the run connected (`hooks.connected`) when there is one, and a chat
+ * self-test's endpoint (`hooks.probe`, engines/chat-selftest.mjs). runStep hands it to the registry's run (withConnected
+ * over runOpencodeProcess); the self-test to runOpencodeProcess itself.
  * @param {Readonly<object>} request
- * @param {{connected?: object}} [hooks]
+ * @param {{connected?: object, probe?: object}} [hooks]
  */
-export function opencodeInput(request, { connected } = {}) {
+export function opencodeInput(request, { connected, probe } = {}) {
   return { ...commonInput(request), effort: request.model?.effort, rules: request.rules,
     allowedTools: request.extras?.claude?.toolLists?.allowed, appendSubagentSystemPrompt: request.delegation?.sharedInstructions,
-    serverAliasSeed: request.extras?.opencode?.serverAliasSeed, ...(connected !== undefined ? { connected } : {}) };
+    serverAliasSeed: request.extras?.opencode?.serverAliasSeed, ...(connected !== undefined ? { connected } : {}), ...(probe !== undefined ? { probe } : {}) };
 }
 
 /**
@@ -1188,7 +1189,7 @@ export function opencodeProviderSignInEnv(model, env = process.env) {
  *  `skill` is a meta tool 2.x always offers (its permission is evaluated as a kind of its own), so it is allowed. */
 export function opencodeChatSelfTest({ bin = opencodeDefaultBin(), ...o } = {}) {
   return chatSelfTest({
-    engine: 'opencode', label: 'OpenCode', bin, protocol: 'openai', model: 'worcaselftest/worca-self-test',
+    engine: 'opencode', label: 'OpenCode', bin, protocol: 'openai', model: 'worcaselftest/worca-self-test', input: opencodeInput,
     run: (opts) => runOpencodeProcess({ ...opts, probe: { ...opts.probe, serverAlias: (n) => `${n}selftest` } }),
     probeEnv: () => ({}), wireName: (server, tool) => `${server}selftest_${tool}`, shellTool: 'bash',
     metaTools: ['skill'], configFiles: opencodeConfigFiles(), ...o,

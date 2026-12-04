@@ -284,14 +284,15 @@ const fatalDetail = (lines) => {
 /**
  * The input of a Gemini CLI or Qwen Code turn from a step request (harness/request.mjs): the fields every adapter reads,
  * then the effort, the extra and writable folders, worca's deny rules as they are, whether the folder is a git
- * checkout, and the endpoint the run connected (`hooks.connected`) when there is one. runStep hands it to the
- * registry's run (withConnected over runGeminiProcess or runQwenProcess).
+ * checkout, the endpoint the run connected (`hooks.connected`) when there is one, and a chat self-test's endpoint
+ * (`hooks.probe`, engines/chat-selftest.mjs). runStep hands it to the registry's run (withConnected over
+ * runGeminiProcess or runQwenProcess); the self-test to the process function itself.
  * @param {Readonly<object>} request
- * @param {{connected?: object}} [hooks]
+ * @param {{connected?: object, probe?: object}} [hooks]
  */
-export function familyInput(request, { connected } = {}) {
+export function familyInput(request, { connected, probe } = {}) {
   return { ...commonInput(request), effort: request.model?.effort, addDirs: request.workspace?.dirs, writableDirs: request.workspace?.writeDirs,
-    rules: request.rules, noGit: noGitOf(request), ...(connected !== undefined ? { connected } : {}) };
+    rules: request.rules, noGit: noGitOf(request), ...(connected !== undefined ? { connected } : {}), ...(probe !== undefined ? { probe } : {}) };
 }
 
 /**

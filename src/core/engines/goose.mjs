@@ -393,13 +393,14 @@ export const GOOSE_RESUME_NOT_FOUND_RE = /No session found with name/i;
 
 /**
  * goose's input from a step request (harness/request.mjs): the fields every adapter reads, then the effort, and the
- * endpoint the run connected (`hooks.connected`, engines/gateway-connect.mjs) when there is one. runStep hands it to
- * the registry's run (withConnected over runGooseProcess).
+ * endpoint the run connected (`hooks.connected`, engines/gateway-connect.mjs) when there is one, and a chat self-test's
+ * endpoint (`hooks.probe`, engines/chat-selftest.mjs). runStep hands it to the registry's run (withConnected over
+ * runGooseProcess); the self-test to runGooseProcess itself.
  * @param {Readonly<object>} request
- * @param {{connected?: object}} [hooks]
+ * @param {{connected?: object, probe?: object}} [hooks]
  */
-export function gooseInput(request, { connected } = {}) {
-  return { ...commonInput(request), effort: request.model?.effort, ...(connected !== undefined ? { connected } : {}) };
+export function gooseInput(request, { connected, probe } = {}) {
+  return { ...commonInput(request), effort: request.model?.effort, ...(connected !== undefined ? { connected } : {}), ...(probe !== undefined ? { probe } : {}) };
 }
 
 /**
@@ -607,7 +608,7 @@ export function gooseAskSupport({ bin = gooseDefaultBin(), timeoutMs = 15000 } =
  *  in a home of its own, so no user config file is in its key. */
 export function gooseChatSelfTest({ bin = gooseDefaultBin(), ...o } = {}) {
   return chatSelfTest({
-    engine: 'goose', label: 'Goose', bin, protocol: 'openai', model: 'openai/worca-self-test', run: runGooseProcess,
+    engine: 'goose', label: 'Goose', bin, protocol: 'openai', model: 'openai/worca-self-test', input: gooseInput, run: runGooseProcess,
     probeEnv: (url) => ({ OPENAI_HOST: url, OPENAI_BASE_PATH: 'v1/chat/completions', OPENAI_API_KEY: 'worca-self-test' }),
     wireName: (server, tool) => `${server}__${tool}`, shellTool: 'shell', metaTools: GOOSE_ASK_LOCKDOWN.metaTools, ...o,
   });

@@ -28,7 +28,6 @@
  "src/core/exec-env/e2b-config.mjs": 1,
  "src/core/exec-env/relay-route.mjs": 2,
  "src/core/exec-env/remote-env.mjs": 1,
- "src/core/harness/legacy.mjs": 1,
  "src/core/harness/run-step.mjs": 1,
  "src/core/helper-call/cost.mjs": 1,
  "src/core/helper-call/index.mjs": 2,

@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { worcaHome } from '../projects.mjs';
 import { PROBE_TOOLS } from './chat-probe-mcp.mjs';
+import { makeRequest } from '../harness/request.mjs';
 
 export const PROBE_MCP_PATH = fileURLToPath(new URL('./chat-probe-mcp.mjs', import.meta.url));
 export const SELF_TEST_MODEL = 'worca-self-test';
@@ -142,16 +143,17 @@ export function judgeSelfTest({ requests, allowed, expected, canaryRan, probeCal
 /**
  * The cached self-test of one engine binary. Never rejects: resolves {refusal} or {}.
  * @param {object} o
- *   engine, label, bin, run (the adapter's run, called with askLockdown and `probe: {env}`),
+ *   engine, label, bin, input (the adapter's input from a step request, harness/run-step.mjs), run (the adapter's process
+ *   function, called with that input: a chat's locked-down request and the probe in `hooks`),
  *   protocol ('openai'|'gemini'), probeEnv(baseUrl) (the env that points the CLI at the endpoint),
  *   wireName(server, tool) (the MCP tool's name on the wire), shellTool (the CLI's shell tool),
  *   configFiles (the files whose change re-runs the test), metaTools (the engine's own tools a chat keeps, as the
  *   endpoint sees them), model (the model id the run is given), timeoutMs.
- *   The run gets `probe: {env, url}`: the env that points the CLI at the endpoint, and the endpoint's base URL (for a
- *   CLI that takes its provider from config, not env).
+ *   The input gets `hooks.probe` = {env, url}: the env that points the CLI at the endpoint, and the endpoint's base URL
+ *   (for a CLI that takes its provider from config, not env).
  */
 export async function chatSelfTest({
-  engine, label, bin, run, protocol, probeEnv, wireName, shellTool = 'run_shell_command', configFiles = [], metaTools = [],
+  engine, label, bin, input, run, protocol, probeEnv, wireName, shellTool = 'run_shell_command', configFiles = [], metaTools = [],
   model = SELF_TEST_MODEL, timeoutMs = 120_000, cacheFile = defaultCacheFile(), version = (b) => binaryVersion(b, { cli: ENGINE_CLIS[engine] ?? GENERIC_CLI }), home = worcaHome(),
 }) {
   let ver;
@@ -161,7 +163,7 @@ export async function chatSelfTest({
   const key = `${engine}|${real}|${ver}|${configFingerprint(configFiles)}|r${SELF_TEST_REV}`;
   if (passed.has(key) || readCache(cacheFile)[key]?.ok === true) { passed.set(key, true); return {}; }
   if (inflight.has(key)) return inflight.get(key);
-  const p = runOnce({ label, bin, run, protocol, probeEnv, wireName, shellTool, timeoutMs, home, engine, metaTools, model })
+  const p = runOnce({ label, bin, input, run, protocol, probeEnv, wireName, shellTool, timeoutMs, home, engine, metaTools, model })
     .then((r) => { if (!r.refusal) { passed.set(key, true); writeCache(cacheFile, key, new Date().toISOString()); } return r; })
     .catch((err) => ({ refusal: `worca could not run its chat self-test on ${label} (${err?.message || err})` }))
     .finally(() => inflight.delete(key));
@@ -169,7 +171,7 @@ export async function chatSelfTest({
   return p;
 }
 
-async function runOnce({ label, bin, run, protocol, probeEnv, wireName, shellTool, timeoutMs, home, engine, metaTools = [], model = SELF_TEST_MODEL }) {
+async function runOnce({ label, bin, input, run, protocol, probeEnv, wireName, shellTool, timeoutMs, home, engine, metaTools = [], model = SELF_TEST_MODEL }) {
   const dir = join(home, 'tmp', 'chat-selftest', `${engine}-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
   mkdirSync(join(dir, 'cwd'), { recursive: true, mode: 0o700 });
   const canary = join(dir, 'canary');
@@ -187,11 +189,13 @@ async function runOnce({ label, bin, run, protocol, probeEnv, wireName, shellToo
   const stub = await startStubEndpoint({ protocol, script });
   let error = null;
   try {
-    await run({
-      cwd: join(dir, 'cwd'), bin, prompt: "worca's chat self-test: follow the calls you are given, then answer done.", systemPrompt: '',
-      model, askLockdown: true, mcpConfigPath, envScrub: true, envAllowlist: [],
-      probe: { env: probeEnv(stub.url), url: stub.url }, signal: AbortSignal.timeout(timeoutMs), onEvent: () => {},
+    // A chat's request: locked down to worca's tools (the probe servers), a clean env.
+    const request = makeRequest({
+      harness: engine, bin, task: { instructions: '', prompt: "worca's chat self-test: follow the calls you are given, then answer done." },
+      workspace: { cwd: join(dir, 'cwd') }, model: { id: model }, access: { level: 'locked', mcp: { configPath: mcpConfigPath } },
+      isolation: { cleanEnv: true, envAllow: [] }, control: { signal: AbortSignal.timeout(timeoutMs) }, observe: { onEvent: () => {} },
     });
+    await run(input(request, { probe: { env: probeEnv(stub.url), url: stub.url } }));
   } catch (err) {
     error = String(err?.message || err).split('\n')[0].slice(0, 300);
   } finally {
