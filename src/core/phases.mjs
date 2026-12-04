@@ -240,11 +240,11 @@ export function modelTier(id) {
   return m ? m[1].toLowerCase() : '';
 }
 
-/** The resolved model of a Claude step (`ctx.claudeOpts.model`), or '' when unknown or another engine's. */
+/** The resolved model of a Claude step (`ctx.harnessOpts.model`), or '' when unknown or another engine's. */
 export function ctxParentModel(ctx) {
-  const opts = ctx?.claudeOpts;
+  const opts = ctx?.harnessOpts;
   const engine = opts?.engine ?? ctx?.node?.engine ?? ctx?.engine ?? 'claude';
-  return engine === 'claude' && typeof opts?.model === 'string' ? opts.model : '';
+  return isDefaultHarness(engine) && typeof opts?.model === 'string' ? opts.model : '';
 }
 
 /** The heaviest tier an "agent picks" step may hand its children, or '' when it has no such limit: a haiku
