@@ -26,10 +26,8 @@
       "appendSubagentSystemPrompt": "<undefined>",
       "argvInlineLimit": "<undefined>",
       "asAgent": "<undefined>",
-      "askLockdown": "<undefined>",
       "billTo": "<undefined>",
       "bin": "<FAKE_DIR>/claude",
-      "cliDefault": "<undefined>",
       "cwd": "<WORK_DIR>",
       "disableSlashCommands": "<undefined>",
       "disallowedTools": "<undefined>",
@@ -39,7 +37,6 @@
       "execEnv": "<undefined>",
       "extraSettings": "<undefined>",
       "forwardSubagentText": true,
-      "images": "<undefined>",
       "includePartialMessages": "<undefined>",
       "mainThreadGuard": "<undefined>",
       "maxBudgetUsd": "<undefined>",
@@ -49,7 +46,6 @@
       "memoryLoadLog": "<undefined>",
       "model": "<undefined>",
       "modelEnv": "<undefined>",
-      "noGit": false,
       "noSessionPersistence": "<undefined>",
       "onEvent": "<function>",
       "permissionMode": "acceptEdits",
@@ -63,8 +59,6 @@
       "resumeSessionId": "<undefined>",
       "runId": "<undefined>",
       "runLoadsUserSettings": "<undefined>",
-      "sandbox": "<undefined>",
-      "serverAliasSeed": "<undefined>",
       "settingSources": "<undefined>",
       "signal": "<signal>",
       "spawnEnv": {
@@ -77,7 +71,6 @@
       "threadId": "<undefined>",
       "tools": "<undefined>",
       "tryGuard": "<undefined>",
-      "writableDirs": "<undefined>",
       "writeGuard": "<undefined>"
     }
   }

@@ -7,9 +7,9 @@ import { DEFAULT_BIN } from '../engines/claude.mjs';
 import { getEngine } from '../engines/index.mjs';
 import { recordMockSpawn } from '../engines/mock.mjs';
 import { remoteEngineRefusal } from '../../shared/exec-env.mjs';
-import { adapterOptions, mockOptions } from './legacy.mjs';
+import { adapterOptions } from './legacy.mjs';
 import { withRequest } from './request.mjs';
-import { legacyFromAccess } from './access.mjs';
+import { sandboxOf } from './access.mjs';
 import { checkPlan } from './plan.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
 import { defaultHarness } from '../../shared/harness/index.mjs';
@@ -82,11 +82,10 @@ export async function runStep(request) {
   const engine = getEngine(harness, { mock: mockRequested(request) });
   if (engine.name === 'mock') {
     const resume = request.session?.resume;
-    recordMockSpawn({ engine: harness, sandbox: legacyFromAccess(request.access).sandbox, model: request.model?.id,
+    recordMockSpawn({ engine: harness, sandbox: sandboxOf(request.access), model: request.model?.id,
       ...(execEnv?.remote ? { execEnv: execEnv.sandboxId, ...(resume ? { resume } : {}) } : {}) });
-    // The mock spawns nothing: it reads eight fields, the mock-only write targets among them. The instructions' mode
-    // and the file limits are not among them: there is no system prompt to replace and no tool call to guard.
-    const opts = mockOptions(request);
+    // The mock spawns nothing: it reads eight fields (engines/mock.mjs mockInput), the mock-only write targets among them.
+    const opts = engine.input(request);
     if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
     return execEnv?.remote ? execEnv.runInProcess((o) => engine.run(o), opts) : engine.run(opts);
   }
@@ -99,7 +98,6 @@ export async function runStep(request) {
   const connection = request.model?.connection;
   let step = request;
   let connected;
-  let modelEnv;
   let done = () => {};
   if (connection && request.model?.env === undefined && typeof engine.connect === 'function') {
     // Loaded here: the connection and broker modules read the catalog (config.mjs), which must not load with the runner.
@@ -109,7 +107,8 @@ export async function runStep(request) {
     if (refusal) throw Object.assign(new Error(refusal), { errorClass: 'config' });
     const tag = connection.tag ?? request.billing?.runId;
     const got = (await engine.connect(connection, { tag })) || {};
-    if (!engine.reads) modelEnv = got.env;
+    // Claude Code reads what it connected as its model env (engines/claude.mjs claudeInput); its broker route is its own.
+    if (!engine.reads) connected = got;
     else if (engine.reads.includes('connected')) {
       connected = got;
       const gateway = connection.kind === 'endpoint' && connection.via === 'gateway' && Object.keys(connected).length > 0;
@@ -132,9 +131,9 @@ export async function runStep(request) {
   if (typeof engine.input === 'function') opts = engine.input(step, { ...(connected !== undefined ? { connected } : {}), extraSettings });
   else {
     opts = adapterOptions(step, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
-    if (modelEnv && Object.hasOwn(opts, 'modelEnv')) opts.modelEnv = modelEnv;
+    if (!engine.reads) { if (connected?.env) opts.modelEnv = connected.env; }
     // `connected` is no field of the request: set once the adapter connected the model.
-    if (connected !== undefined) opts.connected = connected;
+    else if (connected !== undefined) opts.connected = connected;
   }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   try { return await engine.run(opts); } finally { done(); }
