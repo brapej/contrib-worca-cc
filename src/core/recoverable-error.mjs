@@ -5,12 +5,12 @@ import { isValidTimeZone, zonedParts, zonedToUtc } from '../shared/schedule/recu
 // Recoverable errors are user/transient-fixable (re-auth, wait, top up, retry),
 // NOT bugs. The orchestrator uses the class to drive a retry gate; a null result
 // means "fail as today". Classification reads the thrown message because the real
-// runner (src/core/claude-runner.mjs) folds the underlying headless cause — incl.
+// runner (the Claude adapter, src/core/engines/claude.mjs) folds the underlying headless cause — incl.
 // the 401 auth string captured from the terminal result(is_error:true) event —
-// into its reject text: `claude exited with code N: <cause>` (claude-runner.mjs:298).
+// into its reject text: `claude exited with code N: <cause>` (engines/spawn.mjs).
 //
 // CAVEAT (accepted, see YAGNI): detection is message-based unless the producer
-// stamped `errorClass` (claude-runner does, on the non-zero-exit path only —
+// stamped `errorClass` (the Claude adapter does, on the non-zero-exit path only —
 // spawn-failure errors stay unstamped and keep message-sniff classification), so
 // a genuine bug whose message happens to contain a recoverable keyword (e.g. an
 // app error literally mentioning "network" or "quota") will be classed
@@ -20,7 +20,7 @@ import { isValidTimeZone, zonedParts, zonedToUtc } from '../shared/schedule/recu
 // @returns {'auth'|'model'|'usage_limit'|'rate_limit'|'quota'|'network'|'session_host'|null}
 export function classifyError(err) {
   // A producer that saw MORE evidence than the message carries stamps the
-  // verdict directly: claude-runner classifies the FULL stderr stream line-by-
+  // verdict directly: the Claude adapter classifies the FULL stderr stream line-by-
   // line, then tail-caps the message. Re-sniffing the capped message here could
   // only lose an early marker (or mint a fake one at the slice boundary), so a
   // stamp — including an explicit null — is authoritative.
@@ -40,7 +40,7 @@ export function classifyError(err) {
   // or named by a catalog-miss error. The remedy is a different model id, never
   // a retry. The stderr notice `[claude-code:unrecognized_model]` is deliberately
   // NOT classified here: the runner treats it as a benign notice
-  // (claude-runner BENIGN_STDERR_PATTERNS) — it fires on every spawn whose id the
+  // (engines/claude.mjs BENIGN_STDERR_PATTERNS) — it fires on every spawn whose id the
   // CLI does not know, and never states the cause. The phrases are specific
   // CLI/API wordings so an ordinary message that merely mentions a model stays
   // unclassified.

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { helperCall as realHelperCall } from '../helper-call/index.mjs';
 import { interviewCallRequest } from '../requirements/interview.mjs';
 import { userClaudeSignIn } from '../claude-user-settings.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { budgetStatus } from '../cost-budget.mjs';
 import { worcaHome } from '../projects.mjs';
 import { judgeSystemPrompt, fenceTag, SUBJECT_MAX, CONTEXT_MAX, clipText, judgePrompt, parseJudgeReply, proofFound, mockJudgement,

@@ -265,7 +265,7 @@ function parseArgs(argv) {
         // Repeatable, never comma-split: a value may hold commas ("client:müller & söhne, gmbh").
         out.tags.push(String(value));
       } else if (key === 'permissionMode' && !PERMISSION_MODES.includes(String(value))) {
-        // A pipeline run's mode reaches claude-runner as-is. `dontAsk` is a legitimate
+        // A pipeline run's mode reaches the Claude adapter as-is. `dontAsk` is a legitimate
         // headless mode for a REAL run (allowedTools decide what runs); only the
         // MOCK runner treats it as the Ask Worca recipe — that pair is refused below,
         // after --mock/WORCA_MOCK are known (review of PR #376).
@@ -3903,7 +3903,7 @@ async function main() {
   if (flags.mock) {
     process.env.WORCA_MOCK = '1';
   }
-  // The mock runner routes EVERY dontAsk spawn to the Ask Worca mock (claude-runner.mjs
+  // The mock runner routes EVERY dontAsk spawn to the Ask Worca mock (engines/mock.mjs
   // runMock), which writes no pipeline artifact — a mock pipeline under dontAsk dies
   // at its first artifact read with no hint why. Refuse the PAIR, not the mode.
   if (flags.permissionMode === 'dontAsk' && /^(1|true|yes|on)$/i.test(String(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK ?? ''))) {

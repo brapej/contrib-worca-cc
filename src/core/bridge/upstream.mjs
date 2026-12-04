@@ -325,7 +325,7 @@ export async function handleMessages({ entry, body, requestHeaders = {}, tag = '
     // A stream can fail mid-flight (a Responses response.failed / error, a chat
     // stream cut short or ending with no output): book it like an upstream
     // refusal, so the Test button — and a run whose CLI exits without an API
-    // Error line (claude-runner's bridge-failure fallback) — can name the reason.
+    // Error line (the Claude adapter's bridge-failure fallback) — can name the reason.
     const booked = (events) => {
       for (const e of events) {
         if (e.event === 'error') recordBridgeError({ tag, catalogId: entry.id, provider: us.provider, status: 200, message: e.data.error.message });

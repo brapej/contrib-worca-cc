@@ -13,7 +13,6 @@
 // If an agent .md body is missing/empty, each runner falls back to a sensible inline role
 // prompt so the system prompt is never empty. Interface is locked by docs/ARCHITECTURE.md §3.5.
 
-import { runClaude } from './claude-runner.mjs';
 import { makeRequest } from './harness/request.mjs';
 import { legacyFromRequest } from './harness/legacy.mjs';
 import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';

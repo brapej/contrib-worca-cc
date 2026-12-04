@@ -1034,7 +1034,7 @@ export async function mcpjsonApproval(projectDir, homeDir, onError, { managed = 
  * mcp.json too, so mcp.json covers every granted server and a node can run under --strict-mcp-config, which loads
  * no `.mcp.json` (phases.mjs strictMcpFor); a node without it loads both and the mcp.json definition wins, with no
  * second process (V3(d), probed again on CC 2.1.311). The unapproved ones the runner names in
- * disabledMcpjsonServers at every spawn (claude-runner.mjs), so here they only leave the grant list and are named.
+ * disabledMcpjsonServers at every spawn (engines/claude.mjs), so here they only leave the grant list and are named.
  * Mutates `mcp`.
  */
 async function attachCommittedMcp(mcp, { engine, homeDir, platform, onError, warnings, native = false, noGitDirs = new Set() }) {
@@ -1606,7 +1606,7 @@ export async function assembleRunContext({
   //
   // The DENY rules are no longer an accepted loss: for every member that honors its
   // project settings they are LIFTED here into `projectPermissions`, merged into the
-  // single `--settings` payload the runner emits (claude-runner.mjs buildSettingsArgs
+  // single `--settings` payload the runner emits (engines/claude.mjs buildSettingsArgs
   // emits exactly ONE merged flag, so there is no unmergeable-`--settings` / E8
   // silent-ignore hazard). allow/ask are NEVER lifted: project-scope `allow` is
   // ignored in headless `-p` mode until the workspace-trust dialog, but the

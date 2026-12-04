@@ -15,7 +15,7 @@ export const GENERIC_CLI = Object.freeze({ id: 'generic', label: 'the CLI', envV
 const SHIM_EXTS = ['.cmd', '.bat', '.ps1'];
 const TRIPLES = { x64: 'x86_64-pc-windows-msvc', arm64: 'aarch64-pc-windows-msvc' };
 
-/** The configured Claude binary — the same precedence claude-runner.mjs spawns with. */
+/** The configured Claude binary — the same precedence the Claude adapter (engines/claude.mjs) spawns with. */
 export function configuredClaudeBin() {
   return process.env.WORCA_CLAUDE_BIN || process.env.ORCH_CLAUDE_BIN || 'claude';
 }

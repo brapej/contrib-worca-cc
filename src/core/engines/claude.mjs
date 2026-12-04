@@ -2,7 +2,7 @@
 // The Claude Code adapter: argv (buildClaudeArgs and the --settings seam), the
 // GH #380 staging plan, the model env and wire model, the host-guard preamble,
 // and the stream-json line parser. Process supervision is engines/spawn.mjs;
-// the public entry point stays runClaude in src/core/claude-runner.mjs.
+// the entry point is runStep in harness/run-step.mjs.
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { prepareModelEnv, envFlag, describeModelEnv, withProviderModesOff, withStreamTimeouts } from '../model-env.mjs';
 import { effectiveDebugSpawn } from '../settings.mjs';

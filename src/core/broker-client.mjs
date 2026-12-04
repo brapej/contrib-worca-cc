@@ -1,7 +1,7 @@
 // src/core/broker-client.mjs
 // worca's side of the credential broker (plans/credential-broker-design.html §6.1).
 // With WORCA_BROKER_URL set, worca holds no model credential: every claude spawn
-// gets a short-lived token from the broker instead (claude-runner.mjs), and the
+// gets a short-lived token from the broker instead (engines/claude.mjs runViaBroker), and the
 // broker adds the person's real key on the way to the provider.
 //
 //   WORCA_BROKER_URL          the broker's INTERNAL address (http://broker:8080). Unset = off.

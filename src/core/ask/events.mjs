@@ -1,6 +1,6 @@
 // src/core/ask/events.mjs
 // The Ask Worca stream reducer (ask-worca-design.md §6.6): claude's stream-json
-// frames (as forwarded by claude-runner.mjs onEvent: {type, raw}) → bare `ask-*`
+// frames (as the Claude adapter forwards them to onEvent: {type, raw}) → bare `ask-*`
 // job frames + the turn Summary. Pure: time, timers, redaction and the proposal
 // hook are injected. It NEVER emits ask-start/ask-done/ask-error (turn.mjs does)
 // and never throws from push().

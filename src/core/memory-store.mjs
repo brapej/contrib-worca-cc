@@ -387,7 +387,7 @@ export async function removeMemory(root, scope, name, { source, now, snapshot = 
 // only says WHERE memory lives and WHAT belongs there — the WRITE TRIGGER, the worth-a-file
 // categories and the anti-list are what decide whether a run records anything at all, so they
 // live in the intro rather than in each agent body. One `Label — /abs/dir:` line per
-// mounted scope: claude-runner.mjs memoryDirsFromPrompt reads exactly those lines, so the
+// mounted scope: engines/mock.mjs memoryDirsFromPrompt reads exactly those lines, so the
 // intro must stay ONE line and nothing may follow the dir lines inside the block.
 export const MEMORY_BLOCK_HEADING = '## Worca memory';
 export const MEMORY_BLOCK_INTRO =

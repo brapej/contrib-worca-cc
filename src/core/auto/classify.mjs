@@ -5,7 +5,7 @@
 // (name / description / tools / model, never the body; Task 10) — and from the
 // catalog, so plugin agents and custom models are covered automatically. Mock
 // mode answers from recipes.mjs without spawning.
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';

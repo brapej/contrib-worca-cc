@@ -3,7 +3,7 @@
 // person's Right / Wrong on the four. Rounds run in the background; the page polls GET …/checker/:round.
 import { judgeModelOfExample, followedJudge } from './judge-models.mjs';
 import { claudeAuthForRoles } from '../config.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { recordTestJudgeCost, budgetStatus as realBudgetStatus } from '../cost-budget.mjs';
 import { judgeCriterion as realJudge, modelCall as realModelCall, firstLine } from './judge.mjs';
 import { subjectOfTry } from './criteria-runner.mjs';

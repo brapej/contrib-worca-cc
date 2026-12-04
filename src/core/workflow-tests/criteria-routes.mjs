@@ -8,7 +8,7 @@ import { findPipelineRowById } from '../artifacts.mjs';
 import { pastRunSummary, usablePastRun, workflowRowOf, NOT_TESTABLE_REASONS } from './service.mjs';
 import { mainResult } from './result.mjs';
 import { suggestCriteria } from './suggest.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { judgeModelsView } from './judge-models.mjs';
 import { budgetStatus as realBudgetStatus, recordTestJudgeCost } from '../cost-budget.mjs';
 import { createChecker, LIMIT_TEXT } from './checker.mjs';

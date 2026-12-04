@@ -2,7 +2,7 @@
 // Agent metadata v2: ONE normalizer + validator for the registry loader (skip +
 // warn), the agent store (hard 400), the Agents-view port editor (live hints)
 // and agent-gen's read-back check. Pure — shared code cannot import
-// claude-runner.mjs, so the mock-role vocabulary is INJECTED.
+// engines/mock.mjs, so the mock-role vocabulary is INJECTED.
 import { PORT_TYPES, MAX_PORTS_PER_SIDE, PORT_ID_RE } from './constants.mjs';
 import { normalizeAskBlock } from '../forms/form-def.mjs';
 

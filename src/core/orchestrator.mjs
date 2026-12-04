@@ -36,7 +36,7 @@ import { factoryFallbackLines } from './factory-models.mjs';
 import { scriptNodeCtx, pythonMissingSentence } from '../shared/graph/script-meta.mjs';
 import { probePython } from './graph/python-probe.mjs';
 import { mediaToolProblems } from './graph/media-preflight.mjs';
-import { mockEnabled } from './claude-runner.mjs';
+import { mockEnabled } from './engines/mock.mjs';
 import { runStep } from './harness/run-step.mjs';
 import { createSessionHosts } from './session-host.mjs';
 import { registryPortsFn } from './graph/registry-ports.mjs';
@@ -3272,7 +3272,7 @@ export class GraphOrchestrator extends RunHarness {
       // today's workDir under legacy.
       projectDir: this.runCwd || this.workDir,
       // The user's own project folder, whose approvals decide the run checkout's committed `.mcp.json` servers on
-      // Claude (claude-runner.mjs). A workspace run's cwd is the run root, which has no `.mcp.json` of a member.
+      // Claude (engines/claude.mjs claudePrepare). A workspace run's cwd is the run root, which has no `.mcp.json` of a member.
       mcpjsonProjectDir: this.isWorkspace ? undefined : this.projectDir,
       runRoot: this.runRoot,
       mcpConfigPath: this.mcpConfigPath,

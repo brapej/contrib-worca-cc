@@ -6,11 +6,11 @@
 //
 // This module imports only the zero-import src/shared/engine-switch.mjs (the engine list). settings.mjs — whose import contract forbids
 // core-graph modules (it would cycle via projects.mjs) — validates catalog
-// writes against this policy, and claude-runner.mjs applies the same policy
+// writes against this policy, and engines/spawn.mjs applies the same policy
 // defensively at spawn time. Keeping the single source of truth in a
 // zero-import leaf lets both sides share it without bending either module's
 // import contract; that is why the constant does NOT live next to
-// SPAWN_ENV_BASE in claude-runner.mjs.
+// SPAWN_ENV_BASE in engines/spawn.mjs.
 
 import { ENGINES, ENGINE_NAMES, MODEL_ENGINE_NAMES, SIGN_IN_ENGINE_NAMES, CHAT_ENGINE_NAMES, HARNESS_FACTS } from '../shared/engine-switch.mjs';
 
@@ -217,7 +217,7 @@ export function withStreamTimeouts(env) {
 // mode, the claude binary path, the effort flag name). Everything else —
 // including all other ANTHROPIC_* / CLAUDE_* — is allowed: routing them is the
 // point. CLAUDE_CODE_SUBPROCESS_ENV_SCRUB is the CLI-2.1.220 permission-mode
-// landmine documented at claude-runner.mjs#buildSpawnEnv.
+// landmine documented at engines/spawn.mjs#buildSpawnEnv.
 // CLAUDE_CODE_SUBAGENT_MODEL is reserved too: the per-node `subagentModel`
 // prompt policy is the only sanctioned wire for a child's model, and a catalog
 // entry silently flooring every fan-out child would contradict the per-node
@@ -301,7 +301,7 @@ export function prepareModelEnv(modelEnv, sourceEnv = process.env, { resolveRef 
   return { env, dropped };
 }
 
-// ── env flags + masking (shared by claude-runner.mjs, plugin-shim.mjs, ui/server.mjs)
+// ── env flags + masking (shared by harness/run-step.mjs, engines/mock.mjs, plugin-shim.mjs, ui/server.mjs)
 
 /**
  * The ONE "is this env flag on" rule for worca's own knobs (WORCA_MOCK,

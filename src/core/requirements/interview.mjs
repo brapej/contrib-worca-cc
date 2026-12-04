@@ -5,7 +5,7 @@
 // back to the product owner. Spend is checked before every call and booked after it (D9).
 import { mkdirSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';

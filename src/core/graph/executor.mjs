@@ -38,9 +38,7 @@ import { storyHandoverBlock } from '../../shared/shape/story-handover.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
-import {
-  runClaude, MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER,
-} from '../claude-runner.mjs';
+import { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER } from '../engines/mock.mjs';
 import { planPath, reviewPath, writeStepQuestions, writeClarify, appendAuditById } from '../artifacts.mjs';
 import { withRequest } from '../harness/request.mjs';
 import { runStep } from '../harness/run-step.mjs';
