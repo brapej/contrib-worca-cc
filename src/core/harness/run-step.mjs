@@ -9,7 +9,7 @@ import { withRequest } from './request.mjs';
 import { sandboxOf } from './access.mjs';
 import { checkPlan } from './plan.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
-import { defaultHarness } from '../../shared/harness/index.mjs';
+import { defaultHarness, isDefaultHarness } from '../../shared/harness/index.mjs';
 
 /** Test seam (test/helpers/spawn-snapshot.mjs): `fn('request', request)` sees each step request runStep gets,
  *  `fn('adapter', engineName, opts)` what the adapter's `run` gets. Null in production. */
@@ -49,7 +49,7 @@ export async function runStep(request, turn = {}) {
   const answers = typeof planned?.plan === 'function' ? checkPlan(request, planned.plan(request, { remote: !!request.isolation?.where?.remote })) : [];
   const limits = request.workspace?.fileLimits || {};
   const writeGuard = request.extras?.claude?.writeGuard;
-  const fileLimitRefused = answers.some((a) => a.field === 'workspace.fileLimits' && a.answer === 'refused') || (writeGuard != null && harness !== 'claude');
+  const fileLimitRefused = answers.some((a) => a.field === 'workspace.fileLimits' && a.answer === 'refused') || (writeGuard != null && !isDefaultHarness(harness));
   if (fileLimitRefused && limits.readOnly != null) {
     throw new Error(`runStep: readGuard needs the claude engine, not ${JSON.stringify(engineName)}`);
   }

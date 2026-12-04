@@ -1,6 +1,7 @@
 // src/core/requirements/feature-model.mjs — a feature's harness, model and effort as a step reads it (9c D2, D13), plus the
 // helpers the default pick shares. Split out of model-choice.mjs so interview.mjs can use it without an import cycle.
 import { createAskModels } from '../ask/models.mjs';
+import { isDefaultHarness, chatUnverified, takesModelEfforts } from '../../shared/harness/index.mjs';
 import { resolveRunEngine } from '../settings-cascade.mjs';
 import { modelForJob, resolveRoleModel } from '../model-roles.mjs';
 import { engineReadiness } from '../engines/readiness.mjs';
@@ -36,7 +37,7 @@ export const claudePair = async (x) => {
 
 /** The engine's own starting pick: the interview role model when the catalog runs it there, else the catalog default. */
 export async function engineDefault(engine, x) {
-  if (engine === 'claude') return claudePair(x);
+  if (isDefaultHarness(engine)) return claudePair(x);
   let cat = null;
   try { cat = await x.catalog(); } catch { cat = null; }
   const role = await x.roleModel(engine, x.scope);
@@ -58,7 +59,7 @@ export async function featureModel(f, d = {}) {
   // so the stored pick stays and the step stops with D13's not-ready error.
   let cat = null;
   try { cat = await x.catalog(); } catch { cat = null; }
-  const available = engine === 'claude' || !cat || (cat.models || []).some((m) => runsOn(m, engine));
+  const available = isDefaultHarness(engine) || !cat || (cat.models || []).some((m) => runsOn(m, engine));
   if (!available) return { engine, model, effort, notice: null };
   const def = await engineDefault(engine, x);
   if (!def.model) return { engine, model, effort, notice: null };
@@ -74,7 +75,7 @@ const readinessOf = async (x) => { try { return (await x.readiness()) || []; } c
  * `cat` is the catalog when the caller has it already.
  */
 export async function claudeReach(list, x, cat = undefined) {
-  const r = (Array.isArray(list) ? list : []).find((e) => e && e.name === 'claude') || null;
+  const r = (Array.isArray(list) ? list : []).find((e) => e && isDefaultHarness(e.name)) || null;
   if (!r || (r.ready && !r.broker)) return { ready: true, only: null, entry: r };
   if (r.broker || !/not signed in/i.test(String(r.reason || ''))) return { ready: false, only: null, entry: r };
   try { if (x.userSignIn()) return { ready: true, only: null, entry: r }; } catch { /* not known: the models decide */ }
@@ -102,9 +103,9 @@ export function scopeOf(f) {
 /** Why the default engine cannot start a feature (null when it can), as the D4 sentence. */
 async function unreadyReason(engine, x, list) {
   if (!x.engines().includes(engine)) {
-    return engine === 'cursor' ? notReadyWords('cursor', '').startsOn : `${engineLabel(engine)} can't run Requirements, so this starts on Claude.`;
+    return chatUnverified(engine) ? notReadyWords(engine, '').startsOn : `${engineLabel(engine)} can't run Requirements, so this starts on Claude.`;
   }
-  if (engine === 'claude') return null;
+  if (isDefaultHarness(engine)) return null;
   const r = (await list()).find((e) => e.name === engine);
   if (r && (r.broker || !r.ready)) return notReadyWords(engine, r.reason, { broker: !!r.broker }).startsOn;
   return null;
@@ -152,14 +153,14 @@ export function recommendedModel(engine, d = {}) {
 /** D3: is this pick offerable? */
 export async function checkChoice({ engine, model, effort } = {}, d = {}) {
   const x = dd(d);
-  if (engine === 'cursor') return { ok: false, error: "Cursor can't run Requirements." };
+  if (chatUnverified(engine)) return { ok: false, error: "Cursor can't run Requirements." };
   if (!x.engines().includes(engine)) return { ok: false, error: `${engine ? engineLabel(engine) : 'That harness'} can't run Requirements.` };
   const cat = await x.catalog();
   const entry = (cat.models || []).find((m) => typeof model === 'string' && m.id.toLowerCase() === model.toLowerCase());
   if (!entry) return { ok: false, error: `unknown model "${String(model).slice(0, 80)}"` };
   if (!runsOn(entry, engine)) return { ok: false, error: `${entry.id} doesn't run on ${engineLabel(engine)}.` };
   const e = effort == null || effort === '' ? null : effort;
-  if (e !== null && !effortsOn(entry, engine).includes(e) && !(engine === 'claude' && entry.efforts.includes(e))) {
+  if (e !== null && !effortsOn(entry, engine).includes(e) && !(takesModelEfforts(engine) && entry.efforts.includes(e))) {
     return { ok: false, error: `effort "${e}" is not available for model "${entry.id}"` };
   }
   return { ok: true, choice: { engine, model: entry.id, effort: e } };

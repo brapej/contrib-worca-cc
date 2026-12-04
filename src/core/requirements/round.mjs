@@ -3,6 +3,7 @@
 // Worca enforces on whatever comes back — the question cap, ids it assigns itself, sections the product
 // owner edited, items only the product owner removes. The interview runner (interview.mjs) calls these.
 import { SECTIONS, MAX_QUESTIONS, MAX_ROUNDS, LIMITS, clip, clipItem, normalizeSection, nextIdNumber } from './spec.mjs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 
 export class RoundError extends Error {
   constructor(message) { super(message); this.name = 'RoundError'; }
@@ -63,7 +64,7 @@ const OTHER_ORIENTATION_PROMPT = ORIENTATION_SYSTEM_PROMPT.replace(CLAUDE_TOOLS_
 
 /** 9c D16: the code look's system prompt for a harness. Claude: the same string as ever; the others read through the files server's tools. */
 export function orientationSystemPrompt(engine = 'claude') {
-  return !engine || engine === 'claude' ? ORIENTATION_SYSTEM_PROMPT : OTHER_ORIENTATION_PROMPT;
+  return !engine || isDefaultHarness(engine) ? ORIENTATION_SYSTEM_PROMPT : OTHER_ORIENTATION_PROMPT;
 }
 
 /** The latest answers per round turn: a later `answers` turn for the same round supersedes. */

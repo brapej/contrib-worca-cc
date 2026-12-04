@@ -6,6 +6,7 @@
 // config.mjs.
 
 import { listGlobalModels, openRouterConfig, providerConfig, providerSecretSet, resolveProviderSecret } from '../settings.mjs';
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 import { listPluginModels } from '../plugin-models.mjs';
 import { policyCatalogModels } from '../policy/cache.mjs';
 import { isLocalBaseUrl, isOpenRouterBaseUrl, OWN_SIGNIN_ENGINES } from '../model-env.mjs';
@@ -143,7 +144,7 @@ export function providerReadiness(upstream) {
     const r = routeBridgedUpstream(upstream);
     return r.error ? { ok: false, reason: 'no_key', message: `provider ${p}: ${r.error}` } : { ok: true };
   }
-  if (p === 'copilot') {
+  if (p === COPILOT_PROVIDER) {
     const cfg = providerConfig('copilot');
     if (!resolveProviderSecret(cfg.githubToken, process.env, 'providers.copilot.githubToken')) {
       if (isVaultRef(cfg.githubToken)) return { ok: false, reason: 'not_signed_in', message: lockedMessage(p) };
@@ -224,10 +225,10 @@ export function upstreamSettings(upstream) {
   }
   return {
     ...common,
-    apiKey: p === 'copilot' ? null : (resolveProviderSecret(upstream.apiKey, process.env, 'models.upstream.apiKey') || providerKeyFor(upstream, cfg) || ''),
-    githubToken: p === 'copilot' ? resolveProviderSecret(cfg.githubToken, process.env, 'providers.copilot.githubToken') : null,
-    accountType: p === 'copilot' ? cfg.accountType : null,
-    enterpriseHost: p === 'copilot' ? (cfg.enterpriseHost || null) : null,
+    apiKey: p === COPILOT_PROVIDER ? null : (resolveProviderSecret(upstream.apiKey, process.env, 'models.upstream.apiKey') || providerKeyFor(upstream, cfg) || ''),
+    githubToken: p === COPILOT_PROVIDER ? resolveProviderSecret(cfg.githubToken, process.env, 'providers.copilot.githubToken') : null,
+    accountType: p === COPILOT_PROVIDER ? cfg.accountType : null,
+    enterpriseHost: p === COPILOT_PROVIDER ? (cfg.enterpriseHost || null) : null,
     ...(upstream.openrouter ? { openrouter: upstream.openrouter } : {}),
     maxConcurrent: cfg.maxConcurrent,
     queue: p,

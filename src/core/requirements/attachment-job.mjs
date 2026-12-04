@@ -7,6 +7,7 @@
 // MAX_READ_JOBS; the download itself is attachment-fetch.mjs's runDownload), so it shares the waiters, settle and cancel.
 // interview.mjs and this module import each other: neither uses the other's bindings at module top level.
 import { chmodSync, constants as fsConstants, copyFileSync, createReadStream, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { isDefaultHarness, readsOwnFiles } from '../../shared/harness/index.mjs';
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -249,7 +250,7 @@ async function readerOf(e, d) {
     // A brief made before 9c (engine NULL) reads exactly as before: the interview pair. A Claude brief made in 9c keeps its stored model
     // with the interview pair's effort (a brief stores no effort).
     if (!b.engine) return featureModel({ model: null }, d);
-    if (b.engine === 'claude') {
+    if (isDefaultHarness(b.engine)) {
       const pair = await featureModel({ model: null }, d);
       return b.model ? { ...pair, model: b.model } : pair;
     }
@@ -276,7 +277,7 @@ async function readerEngine(e, d) {
 /** Mock mode makes no call, but it skips what a harness would skip, with the same words (the browser proof shows them). */
 async function mockSkip(e, row) {
   const engine = await readerEngine(e, e.d);
-  if (engine !== 'claude' && !(row.kind === 'text' && row.bytes <= REQ_ATTACH_LIMITS.inlineBytes)) {
+  if (!readsOwnFiles(engine) && !(row.kind === 'text' && row.bytes <= REQ_ATTACH_LIMITS.inlineBytes)) {
     throw Object.assign(new Error(skipWords(row, engine)), { code: 'SKIPPED_ENGINE', costUsd: 0, engine });
   }
 }
@@ -301,7 +302,7 @@ async function readCall(e, row, { question = null } = {}) {
   let dir = null;
   try {
     // 9c D12: another harness gets a file as inline text or not at all: no call is made for the rest.
-    if (engine !== 'claude' && !inline) throw Object.assign(new Error(skipWords(row, engine)), { code: 'SKIPPED_ENGINE', costUsd: 0 });
+    if (!readsOwnFiles(engine) && !inline) throw Object.assign(new Error(skipWords(row, engine)), { code: 'SKIPPED_ENGINE', costUsd: 0 });
     const text = row.kind === 'text' ? redactAskText(readFileSync(attachmentFile(row), 'utf8')) : null;
     let path = null;
     if (!inline) {
@@ -681,7 +682,7 @@ export function queueUnread(seq, deps = {}) {
 export function queueSkippedReads(seq, engine, deps = {}) {
   const d = { ...DEFAULTS, ...deps };
   const owner = { type: 'feature', id: Number(seq) };
-  const canRead = (r) => !engine || engine === 'claude' || (r.kind === 'text' && r.bytes <= REQ_ATTACH_LIMITS.inlineBytes);
+  const canRead = (r) => readsOwnFiles(engine) || (r.kind === 'text' && r.bytes <= REQ_ATTACH_LIMITS.inlineBytes);
   const rows = listAttachments('feature', Number(seq)).filter((r) => r.status === 'failed' && r.error && r.error.code === 'SKIPPED_ENGINE'
     && !isReading(r.id) && canRead(r));
   for (const r of rows) {

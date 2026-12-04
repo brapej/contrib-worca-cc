@@ -8,6 +8,7 @@ import {
   nextModelRoles, nextAskModels, nextNetworkProxy, nextProviders,
   nextSyncSettings, nextNetworkWait, assertHideBuiltinModelsInput, DEFAULT_HIDE_BUILTIN_MODELS, assertExecEnvInput, sealSecrets,
 } from '../settings.mjs';
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 import { settingsErrorReply, userLine, INTERNAL_KEY } from '../settings-errors.mjs';
 import { assertProxyLoginInput, savedLoginRefusal, saveProxyLogin, ProxyLoginError } from '../proxy-credentials.mjs';
 import { brokerRefusal, testProviderConnection, importCopilotModels, importEndpointModels, endpointModelsForImport, pendingImportIds } from '../bridge/provider-ops.mjs';
@@ -216,7 +217,7 @@ export async function planSetupApply(body, deps = {}) {
       else patch.apiKey = typeof a.apiKey === 'string' && !a.apiKey.trim() ? '' : a.apiKey;   // whitespace-only is a clear, never a stored ''
     }
     if (name === 'openai' && own(patch, 'apiKey')) openaiKey = patch.apiKey;
-    if (name === 'copilot') {
+    if (name === COPILOT_PROVIDER) {
       if (own(a, 'signIn') && typeof a.signIn !== 'boolean') throw new SetupFieldError('access.copilot.signIn', '“GitHub Copilot · Sign in” must be true or false.');
       if (a.signIn === true) {
         const err = d.brokerRefusal('sign in to GitHub Copilot');

@@ -104,6 +104,10 @@ export const vendorOf = (name) => own(name)?.vendor ?? null;
 /** Whether `name` loads `.claude/rules` itself (its facts' instructionGlobs). A missing harness is the default one. */
 export const loadsClaudeRules = (name) => (factsOf(name || defaultHarness())?.instructionGlobs || []).includes('.claude/rules/*.md');
 
+/** Whether `name`'s Chat is wired but not yet locked down (its facts' chat.verified is false): it runs no Requirements
+ *  helper call. Strict: a missing or unknown name is no harness. */
+export const chatUnverified = (name) => own(name)?.chat?.verified === false;
+
 /** Whether `name` reports each sub-agent's tool calls through hooks (its facts' hookTelemetry). */
 export const hasHookTelemetry = (name) => own(name)?.hookTelemetry === true;
 

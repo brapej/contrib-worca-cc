@@ -11,6 +11,7 @@
 // pass through here: a key is a ${VAR} reference or nothing, and the Copilot sign-in stays
 // under Models › Providers › GitHub Copilot.
 import { isVaultRef } from '../secrets/refs.mjs';
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 import { modelEnvRef, maskModelEnvValue, isLocalBaseUrl, isTranslatedApi, UPSTREAM_PROVIDERS, effortsForEngine } from '../model-env.mjs';
 
 export const MODEL_CHANGE_KINDS = Object.freeze(['add_model', 'edit_model', 'remove_model', 'provider', 'import_copilot', 'import_endpoint']);
@@ -208,7 +209,7 @@ export function createModelChangeValidator(r) {
       const ready = r.providerReadiness(m.upstream);
       if (!ready.ok && !keyRef) w.push(`${ready.message} — the model shows "needs sign-in" until then`);
       const caps = m.upstream.capabilities || {};
-      const base = m.upstream.baseUrl || (m.upstream.provider !== 'copilot' ? r.providerConfig(m.upstream.provider).baseUrl : null);
+      const base = m.upstream.baseUrl || (m.upstream.provider !== COPILOT_PROVIDER ? r.providerConfig(m.upstream.provider).baseUrl : null);
       if (m.engine === 'codex') {
         // codex reaches the endpoint itself: the bridge's prompt-limit advice does not apply.
       } else if (isTranslatedApi(m.upstream.api) && !caps.maxPromptTokens) {
@@ -334,7 +335,7 @@ export function createModelChangeValidator(r) {
     if (before.githubToken && !after.githubToken) warnings.push('changing the GitHub host signs out of GitHub Copilot — the user signs in again under Models › Providers');
     const keyRef = typeof after.apiKey === 'string' ? modelEnvRef(after.apiKey) : null;
     if (keyRef && !r.envHas(keyRef)) warnings.push(`\${${keyRef}} is not set in worca's environment — set it and restart Worca`);
-    if (name !== 'copilot' && !after.apiKey && !(name === 'openai' && isLocalBaseUrl(after.baseUrl))) {
+    if (name !== COPILOT_PROVIDER && !after.apiKey && !(name === 'openai' && isLocalBaseUrl(after.baseUrl))) {
       warnings.push(`no API key — models through ${name} show "needs sign-in" until the user sets one`);
     }
     const title = { copilot: 'GitHub Copilot', openai: 'OpenAI-compatible', anthropic: 'Anthropic-compatible' }[name];

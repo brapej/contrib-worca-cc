@@ -10,6 +10,7 @@
 // read-bundle.mjs is never imported here (it would pull the assembler into the cycle).
 
 import { join } from 'node:path';
+import { probesSignIn } from '../../shared/harness/index.mjs';
 import { ASK_DENY_RULES } from '../ask/deny-rules.mjs';
 import { mockEnabled } from '../engines/mock.mjs';
 import { makeRequest } from '../harness/request.mjs';
@@ -141,7 +142,7 @@ export function designModelPick(role, { engine = 'claude', design = null, settin
 
 /** Reads Claude Code's sign-in into the role memo, so a sync pick after it sees a definite state. */
 export async function warmDesignAuth(engine = 'claude') {
-  if (engine === 'claude') { try { await claudeAuthForRoles(); } catch { /* unknown: Worca's default applies */ } }
+  if (probesSignIn(engine)) { try { await claudeAuthForRoles(); } catch { /* unknown: Worca's default applies */ } }
 }
 /** The refusal of a design whose lead or builder has no model, from the sync picks (the memo as it is), else null. */
 export function designRoleRefusalNow({ engine = 'claude', design = null } = {}) {

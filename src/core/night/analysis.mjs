@@ -3,6 +3,7 @@
 // an ask on weighted criteria. Inline prompt (like the Auto classifier), NOT a registered agent,
 // so it never appears in the workflow/step catalogs.
 import { mockEnabled } from '../engines/mock.mjs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';
@@ -38,7 +39,7 @@ Reply with ONLY this JSON (no prose, no fences):
  *  (engines/codex-files-mcp.mjs), which take absolute paths. */
 export function nightDeciderSystemPrompt(engine = 'claude', cwd = '') {
   // Never 'cursor': its helper jobs run on Claude (model-env.mjs helperEngineFor).
-  if (!engine || engine === 'claude') return NIGHT_DECIDER_SYSTEM_PROMPT;
+  if (!engine || isDefaultHarness(engine)) return NIGHT_DECIDER_SYSTEM_PROMPT;
   return NIGHT_DECIDER_SYSTEM_PROMPT.replace('You may read the repository (Read, Grep, Glob) to check conventions and scope; never modify anything.',
     `You may read the repository at ${cwd} and the plan files with the read_file, grep and glob tools (absolute paths) to check conventions and scope; never modify anything.`);
 }

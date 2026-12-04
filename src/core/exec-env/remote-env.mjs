@@ -6,6 +6,7 @@
 // BackendClient) is the only thing that knows the provider. Sync runs at the SPAWN boundary
 // (RemoteChild, runInProcess): executors read results right after a spawn.
 import { createHash } from 'node:crypto';
+import { takesRoutingEnv } from '../../shared/harness/index.mjs';
 import { readFile, writeFile, appendFile, mkdir, rename, rm, stat, readdir, lstat } from 'node:fs/promises';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -667,7 +668,7 @@ export class RemoteExecEnv {
     const out = sandboxEnv(env, { keep, engine });
     if (!route) return out;
     let child = { ...out, ...route.env };
-    if ((engine || 'claude') === 'claude') {
+    if (takesRoutingEnv(engine)) {
       child = withStreamTimeouts(child);
       if (route.firstParty && child.ENABLE_TOOL_SEARCH === undefined) {
         child.ENABLE_TOOL_SEARCH = typeof env?.ENABLE_TOOL_SEARCH === 'string' ? env.ENABLE_TOOL_SEARCH : 'true';

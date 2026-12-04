@@ -12,6 +12,7 @@
 // base, per-message mcp json deleted in finally), R-D + B-1 (title call:
 // hardened options + permissionMode 'dontAsk', no signal).
 import { EventEmitter } from 'node:events';
+import { probesSignIn } from '../../shared/harness/index.mjs';
 import { join, dirname, resolve as pathResolve } from 'node:path';
 import { mkdir, writeFile, unlink, rm, readdir, lstat } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
@@ -1438,7 +1439,7 @@ class AskTurn extends EventEmitter {
       // out, the CLI may not even say so (`unrecognized_model` on a first-party id),
       // so claude-auth asks `claude auth status` instead of trusting the text.
       // A Codex chat never asks `claude auth status`: its readiness is codexPreflight (code codex-not-ready).
-      const signedOut = this.engine === 'claude' ? await d.failedBecauseSignedOut({ message, model: this.model }).catch(() => false) : false;
+      const signedOut = probesSignIn(this.engine) ? await d.failedBecauseSignedOut({ message, model: this.model }).catch(() => false) : false;
       // The persisted blocks ride along, mirroring ask-done: the live client
       // must render the same classified notice a reload re-derives — an
       // ask-error frame without them shows the raw message until refresh.

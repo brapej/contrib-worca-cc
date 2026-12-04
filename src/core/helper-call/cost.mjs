@@ -1,5 +1,6 @@
 // src/core/helper-call/cost.mjs — what one helper call cost, and what a step will cost (plans/requirements-9c-design.md D9, D14).
 import * as config from '../config.mjs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { chatModelRates as realChatModelRates } from '../ask/chat-price.mjs';
 import { chatDescriptor as realChatDescriptor } from '../engines/chat.mjs';
 import { recentStepCosts as realRecentStepCosts, recentStepTokens as realRecentStepTokens } from '../requirements/store.mjs';
@@ -15,7 +16,7 @@ const round4 = (n) => Math.round(n * 1e4) / 1e4;
 /** The per-Mtok rates worca prices `model` at on `engine`, or null: Claude's live rates, else the chat engine's. */
 export function ratesFor(engine, model, deps = {}) {
   const live = deps.liveCostRates || config.liveCostRates;
-  if (!engine || engine === 'claude') return live(model);
+  if (!engine || isDefaultHarness(engine)) return live(model);
   const rates = deps.chatModelRates || realChatModelRates;
   const descriptor = deps.chatDescriptor || realChatDescriptor;
   return rates(descriptor(engine), model);

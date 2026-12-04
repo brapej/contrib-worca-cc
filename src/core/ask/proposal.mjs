@@ -3,6 +3,7 @@
 // the server re-runs it on the intercepted card (authoritative). Error strings
 // mirror POST /api/run wherever a counterpart exists. Readers injected.
 import { existsSync } from 'node:fs';
+import { isDefaultHarness, probesSignIn } from '../../shared/harness/index.mjs';
 import { basename } from 'node:path';
 import { listProjects as realListProjects } from '../projects.mjs';
 import { readWorkspace as realReadWorkspace, isGitRepo as realIsGitRepo, memberWorkMode as realMemberWorkMode, WORKSPACE_KEY_RE } from '../workspaces.mjs';
@@ -287,7 +288,7 @@ export function createProposalValidator({
     let all = [];
     try { all = await listModels(target.projectDir || ''); } catch { all = []; }
     let usable = null;
-    if (runEngine === 'claude') {
+    if (isDefaultHarness(runEngine)) {
       // Readiness (needsSignIn) is left out: the MCP child's env lacks `${VAR}` provider keys, so it would read a
       // provider model "not ready" that the parent and the run can use — both processes must answer alike.
       const claudeModels = all.filter((m) => m && runsOn(m, 'claude')).map(({ needsSignIn: _ready, ...m }) => m);
@@ -672,7 +673,7 @@ export function createProposalValidator({
     const handed = AUTH_STATES.has(authAnswer) ? authAnswer : process.env.WORCA_ASK_CLAUDE_AUTH;
     const plainSavedRun = handed === 'signed-out' && !cardNodes && wf.auto !== true && wf.id !== 'wf_auto' && wf.id !== GRAPH_MEMORY_DEFRAG_WORKFLOW.id;
     const signedOutNote = plainSavedRun
-      && (engine || resolveEngine(target.target === 'workspace' ? { workspace: true } : { projectDir: target.projectDir })) === 'claude';
+      && probesSignIn(engine || resolveEngine(target.target === 'workspace' ? { workspace: true } : { projectDir: target.projectDir }));
     return {
       ok: true,
       ...(signedOutNote ? { notes: [PROPOSAL_ERRORS.signedOutPlain] } : {}),
