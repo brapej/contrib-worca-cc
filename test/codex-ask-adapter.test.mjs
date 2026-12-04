@@ -411,7 +411,7 @@ test('"Let Codex decide" (#1450) reaches codex through runOpts and runClaude: no
   const dir = tmp();
   const fake = fakeCodex(dir, 'ok');
   // A step's own options, as the executor builds them (graph/executor.mjs spawnAgent).
-  const opts = (c) => runOpts({ projectDir: dir, claudeOpts: { engine: 'codex', bin: fake.bin, ...c } }, { role: 'implementer', prompt: 'P', systemPrompt: 'S' });
+  const opts = (c) => runOpts({ projectDir: dir, harnessOpts: { engine: 'codex', bin: fake.bin, ...c } }, { role: 'implementer', prompt: 'P', systemPrompt: 'S' });
   const prev = process.env.WORCA_MOCK; delete process.env.WORCA_MOCK;
   try {
     await runLegacy(opts({ cliDefault: true }));

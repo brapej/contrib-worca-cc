@@ -1063,7 +1063,7 @@ export class RunHarness extends EventEmitter {
     this.humanInLoop = !this.auto && this.opts.humanInLoop !== false;
     this.stepModels = null; // { planner:{model,effort}, refiner:{...}, ... } | null until run()
     // Guardrails: resolved by _resolveGuardrails() from run() AND resume(); null
-    // until then, so dispatcher tests that bypass run() get claudeOpts without
+    // until then, so dispatcher tests that bypass run() get harnessOpts without
     // the fields (legacy parity).
     this.guardrails = null;
     this.guardrailPermissionRules = null;
@@ -1689,7 +1689,7 @@ export class RunHarness extends EventEmitter {
     } else if (reason === REASON.USAGE_LIMIT) {
       const key = ctx?.attr?.stepKey ?? ctx?.executionId ?? null;
       const step = key ? this.state.steps.find((s) => s.key === key) : null;
-      this.limitModel = step?.modelUsed || ctx?.claudeOpts?.model || null;
+      this.limitModel = step?.modelUsed || ctx?.harnessOpts?.model || null;
       this.limitScope = limitScopeOf(err?.message || this.pauseDetail);
       this.state.limitModel = this.limitModel;
       this.state.limitScope = this.limitScope;
@@ -1701,9 +1701,9 @@ export class RunHarness extends EventEmitter {
    *  the model (POST /api/resume confirmModel) or switches it. The _capReached pattern: pause, then throw. */
   _premiumGate(nc, ctx) {
     if (nc?.kind !== 'agent') return;
-    const model = ctx?.claudeOpts?.model;
+    const model = ctx?.harnessOpts?.model;
     // The spawn pair's own source (the backstop's Worca default, Model for all's run model) beats the manifest's.
-    const source = ctx?.claudeOpts?.source || nc.modelSource;
+    const source = ctx?.harnessOpts?.source || nc.modelSource;
     const v = preStepVerdict({ model, source, step: nc.meta?.displayName || nc.key || nc.nodeId, confirmed: this._confirmedModels,
       premium: (id) => isPremiumModel(id, { costOf: (m) => modelCostConfig(m) }) });
     if (!v.pause) return;

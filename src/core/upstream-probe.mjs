@@ -34,7 +34,7 @@ function brokerUpstream(deps, { id = null, protocol = null } = {}) {
 
 /**
  * The real upstream a step on `modelId` talks to. Synchronous, never throws, reads no secret.
- * @param {string|null} modelId the step's model (ctx.claudeOpts.model); null = the CLI default
+ * @param {string|null} modelId the step's model (ctx.harnessOpts.model); null = the CLI default
  * @returns {{origin:string, via:'default'|'ambient'|'env'|'bridge'|'broker'}|null} null = do not probe
  */
 export function probeTargetForModel(modelId, { env = process.env, deps = DEFAULT_DEPS } = {}) {

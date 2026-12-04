@@ -334,7 +334,7 @@ test('the node ctx on codex: engine named, fan-out on (codex\'s own spawn_agent,
 });
 
 test('runOpts forwards the engine to runClaude', () => {
-  const opts = runOpts({ projectDir: '/p', claudeOpts: { engine: 'codex' } }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
+  const opts = runOpts({ projectDir: '/p', harnessOpts: { engine: 'codex' } }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
   assert.equal(opts.engine, 'codex');
 });
 
@@ -372,18 +372,18 @@ test('the claude adapter never resumes another engine\'s session', POSIX, async 
 
 test('runOpts names the directories a node writes its outputs to (and reads its bound inputs from)', () => {
   const ctx = {
-    projectDir: '/p', claudeOpts: { engine: 'codex' },
+    projectDir: '/p', harnessOpts: { engine: 'codex' },
     outputs: { plan: { path: '/store/plans/x.md' }, answers: { path: '/pipe/clarify.json' }, done: { path: null } },
     verdict: { path: '/pipe/review.json' },
   };
   const opts = runOpts(ctx, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
   assert.deepEqual(opts.writableDirs, ['/store/plans', '/pipe']);
-  assert.deepEqual(runOpts({ projectDir: '/p', claudeOpts: {} }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] }).writableDirs, []);
+  assert.deepEqual(runOpts({ projectDir: '/p', harnessOpts: {} }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] }).writableDirs, []);
   // A review handle names two files; the clarify step writes into the pipeline dir itself.
-  const review = { projectDir: '/p', claudeOpts: {}, pipelineDir: '/pipe', outputs: { review: { kind: 'review', mdPath: '/store/reviews/r.md', jsonPath: '/pipe/r.json' } }, questionsFile: '/pipe/q.json' };
+  const review = { projectDir: '/p', harnessOpts: {}, pipelineDir: '/pipe', outputs: { review: { kind: 'review', mdPath: '/store/reviews/r.md', jsonPath: '/pipe/r.json' } }, questionsFile: '/pipe/q.json' };
   assert.deepEqual(runOpts(review, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] }).writableDirs, ['/store/reviews', '/pipe']);
   // An implementer or fixer step with no outputs in plans/ still receives its bound input dirs so Copilot/Gemini can read them.
-  const impl = { projectDir: '/p', claudeOpts: { engine: 'copilot' }, pipelineDir: '/pipe', outputs: {}, bindings: { plan: { path: '/store/plans/x.md' }, findings: { mdPath: '/store/reviews/r.md', jsonPath: '/pipe/r.json' } } };
+  const impl = { projectDir: '/p', harnessOpts: { engine: 'copilot' }, pipelineDir: '/pipe', outputs: {}, bindings: { plan: { path: '/store/plans/x.md' }, findings: { mdPath: '/store/reviews/r.md', jsonPath: '/pipe/r.json' } } };
   assert.deepEqual(runOpts(impl, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] }).writableDirs, ['/store/plans', '/store/reviews', '/pipe']);
 });
 
@@ -445,7 +445,7 @@ test('a resume keeps the saved consent; a point without it is refused and stays 
   const models = [];
   const runners = () => ({
     producer: async (ctx) => {
-      models.push(ctx.claudeOpts.model);
+      models.push(ctx.harnessOpts.model);
       ctx.onEvent({ type: 'session', sessionId: 'codex:t-1' });
       if (hang) {
         hang = false;
@@ -549,17 +549,17 @@ test("a single-project codex run's project deny rules reach every codex spawn an
   engine.spyCtx(o, seen);
   assert.equal((await o.run()).status, 'done');
   assert.ok(seen.length >= 3, 'several nodes ran');
-  for (const { key, claudeOpts: c } of seen) assert.deepEqual(c.permissionRules, { deny: ['Bash(git push:*)'] }, key);
+  for (const { key, harnessOpts: c } of seen) assert.deepEqual(c.permissionRules, { deny: ['Bash(git push:*)'] }, key);
   // What the spawn gets lands in the managed CODEX_HOME's rules file.
   const fake = fakeCodex(dir, 'ok');
-  await runLegacy({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', permissionRules: seen[0].claudeOpts.permissionRules, onEvent: () => {} });
+  await runLegacy({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', permissionRules: seen[0].harnessOpts.permissionRules, onEvent: () => {} });
   assert.match(readFileSync(join(fake.env().CODEX_HOME, 'rules', 'worca.rules'), 'utf8'), /pattern=\["git","push"\], decision="forbidden"/);
   // Claude Code reads the project's file itself: its spawns carry no copy.
   const c = make({});
   const claudeSeen = [];
   engine.spyCtx(c, claudeSeen);
   assert.equal((await c.run()).status, 'done');
-  for (const { key, claudeOpts: co } of claudeSeen) assert.equal(co.permissionRules, undefined, key);
+  for (const { key, harnessOpts: co } of claudeSeen) assert.equal(co.permissionRules, undefined, key);
 });
 
 test("a real (non-mock) codex run checks the engine's binary and sign-in before anything else", POSIX, async () => {
@@ -706,7 +706,7 @@ test('engineStartRefusal leaves an unexpected error to run()', async () => {
 
 test('a legacy workspace node may write every member worktree; a detached one has them under its cwd', () => {
   const workspace = { projects: [{ projectKey: 'a', worktreeDir: '/repo-a/.worca-cc/worktrees/p1' }, { projectKey: 'b', worktreeDir: '/repo-b/.worca-cc/worktrees/p1' }] };
-  const base = { projectDir: '/repo-a/.worca-cc/worktrees/p1', claudeOpts: { engine: 'codex' }, pipelineDir: '/pipe', workspace };
+  const base = { projectDir: '/repo-a/.worca-cc/worktrees/p1', harnessOpts: { engine: 'codex' }, pipelineDir: '/pipe', workspace };
   const legacy = runOpts({ ...base, runRoot: null }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
   assert.deepEqual(legacy.writableDirs, ['/pipe', '/repo-a/.worca-cc/worktrees/p1', '/repo-b/.worca-cc/worktrees/p1']);
   const detached = runOpts({ ...base, runRoot: '/runs/p1', projectDir: '/runs/p1' }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });

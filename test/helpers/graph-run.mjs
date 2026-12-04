@@ -1,7 +1,7 @@
 // test/helpers/graph-run.mjs
 // Run a whole v2 graph offline: the real scheduler + the real executor, wired by the
 // same ctx shape P4's GraphOrchestrator._execute will build (minus the ledger, the DB
-// and the harness). Everything spawns through the offline mock (`claudeOpts.mock`).
+// and the harness). Everything spawns through the offline mock (`harnessOpts.mock`).
 import { join } from 'node:path';
 import { createScheduler } from '../../src/core/graph/scheduler.mjs';
 import {
@@ -76,7 +76,7 @@ export async function runGraphOffline({
       runCtx, taskArtifact: { text: taskText },
       projectDir, pipelineDir, taskPrompt: 'BUILD IT', toolInstruction: 'TOOLS',
       extras: [], workspace: null, agentPrompts: {}, checkpointRef: 'abc1234',
-      claudeOpts: { mock: true },
+      harnessOpts: { mock: true },
       ask: async (a) => answer(a),
       // A script card's contract, the way _execCtx builds it (D12: cwd = projectDir).
       script: node.kind === 'script'
@@ -125,7 +125,7 @@ export function agentCtx(key, over = {}) {
     runCtx, taskArtifact: { text: '# Task\n\nBUILD IT\n' },
     projectDir, pipelineDir, taskPrompt: 'BUILD IT', toolInstruction: 'TOOLS',
     extras: [], workspace: null, agentPrompts: {}, checkpointRef: 'abc1234',
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
     ask: async () => ({ answers: [] }),
     onEvent: () => {},
     ...over,

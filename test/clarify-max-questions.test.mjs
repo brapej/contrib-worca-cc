@@ -58,7 +58,7 @@ async function ctxFor({ config, seen }) {
     ordinal: 1,
     executionId: 'x:n_clarify:1',
     runCtx: { pipelineDir, baseName: 'demo' },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
     onEvent: () => {},
     ask: async (q) => { seen.push(q); return { answers: q.questions.map((x) => ({ id: x.id, choice: 'A' })) }; },
   };
@@ -121,7 +121,7 @@ test('carriedClarify: no spawn, no ask; the port file, the result and the clarif
     ctx.pipelineId = `p-carry-${row.name}-${Date.now()}`;
     seedPipelineRow({ id: ctx.pipelineId });
     ctx.ask = async () => { throw new Error('a carried Clarify must not ask'); };
-    ctx.claudeOpts = { mock: false, bin: '/nonexistent/claude-must-not-spawn' };
+    ctx.harnessOpts = { mock: false, bin: '/nonexistent/claude-must-not-spawn' };
     ctx.carriedClarify = row.carried;
     const out = await runClarifierExecution(ctx);
     const written = JSON.parse(await readFile(ctx.outputs.answers.path, 'utf8'));

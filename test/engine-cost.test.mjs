@@ -26,7 +26,7 @@ test('every Codex built-in has live rates and a non-null estimate', () => {
 });
 
 test('a node spawn on codex carries its model to the adapter, which prices the turn', POSIX, async () => {
-  const opts = runOpts({ projectDir: '/p', claudeOpts: { engine: 'codex', model: 'gpt-5.6-sol' } }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
+  const opts = runOpts({ projectDir: '/p', harnessOpts: { engine: 'codex', model: 'gpt-5.6-sol' } }, { role: 'r', prompt: 'P', systemPrompt: 'S', allowedTools: [] });
   assert.equal(opts.model, 'gpt-5.6-sol');
   const dir = tmpDir('worca-eng-cost-');
   dirs.push(dir);

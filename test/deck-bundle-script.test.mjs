@@ -73,7 +73,7 @@ function ctxFor(pdir, { bindings } = {}) {
     pipelineDir: pdir,
     projectDir: pdir,
     script: { meta: META, runtime: META.runtime, file: META.scriptPath, params: {}, timeoutMs: 120000 },
-    claudeOpts: {},
+    harnessOpts: {},
     onEvent: () => {},
   };
 }

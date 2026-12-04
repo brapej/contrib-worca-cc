@@ -169,7 +169,7 @@ export function buildBenchCtx({ id, meta, resolved, ports, bindings, dirs, cwd, 
       timeoutMs: sn.timeoutMs,
       mock: null,                                                  // W13
     },
-    claudeOpts: { mock: false },                                   // W13: always run the program
+    harnessOpts: { mock: false },                                   // W13: always run the program
     bench: true,                                                   // W12
     // Workflow tests 3a (final review I1, D56): a try's Library check runs under the try's outward guard. Absent otherwise.
     ...(tryGuard ? { tryGuard } : {}),

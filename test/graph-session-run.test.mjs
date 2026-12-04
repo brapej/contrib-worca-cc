@@ -88,7 +88,7 @@ test('the seam: with ctx.sessionHost the executor hands its step request to the 
     // v2 — memberInfo(full): every field, C26 reads model and effort (null when the node pins none).
     assert.deepEqual(called.member, { nodeId: 'n_planner', executionId: 'x:n_planner:1', ordinal: 1, label: 'Plan · cycle 1', model: null, effort: null, fanOut: true });
     const base = await agentCtx('implementer');
-    const pinned = cur = { ...base, node: { ...base.node, fanOut: false }, ordinal: 2, claudeOpts: { mock: true, model: 'claude-sonnet-4-6', effort: 'high' }, sessionHost: host, sessionMode: 'subagents' };
+    const pinned = cur = { ...base, node: { ...base.node, fanOut: false }, ordinal: 2, harnessOpts: { mock: true, model: 'claude-sonnet-4-6', effort: 'high' }, sessionHost: host, sessionMode: 'subagents' };
     await runAgentExecution(pinned);
     assert.deepEqual([called.member.ordinal, called.member.label, called.member.model, called.member.effort, called.member.fanOut], [2, 'Implementation · cycle 2', 'claude-sonnet-4-6', 'high', false]);
     assert.equal(called.opts.model.id, 'claude-sonnet-4-6', 'the step reaches the host unchanged');

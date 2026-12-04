@@ -130,7 +130,7 @@ function frontmatterTools(key) {
 }
 
 const ORDINAL = 2;
-function ctxFor(key, { claudeOpts = {}, taskPrompt = 'BUILD THE THING', extra = {} } = {}) {
+function ctxFor(key, { harnessOpts = {}, taskPrompt = 'BUILD THE THING', extra = {} } = {}) {
   const meta = REGISTRY[key];
   const node = {
     id: nodeId(key), kind: 'agent', key, x: 0, y: 0, config: {},
@@ -159,7 +159,7 @@ function ctxFor(key, { claudeOpts = {}, taskPrompt = 'BUILD THE THING', extra = 
     projectDir, pipelineDir, taskPrompt, toolInstruction: 'TOOLS',
     checkpointRef: 'abc1234', extras: [], workspace: null, runRoot: null, template: TPL,
     priorAnswers: [], agentPrompts: {},
-    claudeOpts: { bin: SHIM, mock: false, ...claudeOpts },
+    harnessOpts: { bin: SHIM, mock: false, ...harnessOpts },
     ...extra,
   };
 }
@@ -273,7 +273,7 @@ test('implementer with every pipeline option set', POSIX, async () => {
   cleanEnv();
   const memoryMount = tmp('worca-argv-mem-');
   const { rec, prompt, systemPrompt } = await spawnNode('implementer', {
-    claudeOpts: {
+    harnessOpts: {
       model: 'opus', effort: 'high', permissionMode: 'acceptEdits',
       permissionRules: { deny: ['Bash(curl:*)', 'Read(~/.ssh/**)'], allow: ['Bash(npm test:*)'] },
       envScrub: true, envAllowlist: ['SSH_AUTH_SOCK'],
@@ -320,7 +320,7 @@ test('implementer on a translated (bridged) model', POSIX, async () => {
   try {
     await updateProvider('openai', { apiKey: 'sk-argv-snapshot', baseUrl: 'http://127.0.0.1:9/v1' });
     await addGlobalModel({ id: 'argv-gpt', upstream: { provider: 'openai', api: 'openai-chat', model: 'gpt-x' } });
-    const { rec, prompt, systemPrompt } = await spawnNode('implementer', { claudeOpts: { model: 'argv-gpt' } });
+    const { rec, prompt, systemPrompt } = await spawnNode('implementer', { harnessOpts: { model: 'argv-gpt' } });
     const secret = rec.env.ANTHROPIC_AUTH_TOKEN;
     assert.ok(secret, 'the bridge secret rides the env');
     assertSnapshot('implementer-bridged-model', snapshotOf(rec, { prompt, systemPrompt, secrets: [secret] }));

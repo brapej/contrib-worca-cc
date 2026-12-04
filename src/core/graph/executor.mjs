@@ -751,7 +751,7 @@ async function prepare(ctx) {
   const storedPin = ctxSubagentModel(ctx);
   const pinIgnoredWarning = ctxFanOut(ctx) && ctxEndpointRouted(ctx) && SUBAGENT_MODELS.includes(storedPin)
     ? `sub-agent model pin "${storedPin}" ignored: ${node?.key || node?.id || 'agent'} runs on an ` +
-      `endpoint-routed model (${JSON.stringify(ctx.claudeOpts?.model ?? '')}) — children run without an explicit model`
+      `endpoint-routed model (${JSON.stringify(ctx.harnessOpts?.model ?? '')}) — children run without an explicit model`
     : null;
   return { full, ports, meta, outputs, verdict, role, systemPrompt, prompt, allowedTools, pinIgnoredWarning };
 }
@@ -760,13 +760,13 @@ async function prepare(ctx) {
 export const _testing = { runStep: null, treeBusy: null };
 
 /** The member a SessionHost dispatches (session groups, Task 45): its ids, the label its definition and dispatch line
- *  carry, and its own model and effort (`_nodeModelPair`, through claudeOpts: `null` when the node pins none — C26). */
+ *  carry, and its own model and effort (`_nodeModelPair`, through harnessOpts: `null` when the node pins none — C26). */
 export function memberInfo(full) {
   const f = full || {};
   const ordinal = f.ordinal ?? 1;
   const name = f.meta?.displayName || f.node?.key || f.nodeId || 'Agent';
   return { nodeId: f.nodeId ?? f.node?.id ?? null, executionId: f.executionId, ordinal, label: `${name} · cycle ${ordinal}`,
-    model: f.claudeOpts?.model || null, effort: f.claudeOpts?.effort || null, fanOut: ctxFanOut(f) };
+    model: f.harnessOpts?.model || null, effort: f.harnessOpts?.effort || null, fanOut: ctxFanOut(f) };
 }
 
 /**
@@ -789,7 +789,7 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
   const limit = timeLimitGuard(nodeTimeLimits(full), request.control?.signal, full.node?.id);
   // #1450: the [init] guard (armed by the orchestrator for Claude agent nodes off a session host): stops the step when
   // Claude Code started a premium model nobody chose, or another model than asked for.
-  const modelGuard = initModelGuard(full.claudeOpts?.modelGuard, limit.signal);
+  const modelGuard = initModelGuard(full.harnessOpts?.modelGuard, limit.signal);
   const scope = createScopeWatch(full);            // E9: paths outside the checkout, from the tool calls
   const startedAt = new Date().toISOString();
   let initModel = null;
@@ -840,7 +840,7 @@ async function spawnAgent(full, { role, prompt, systemPrompt, allowedTools }) {
 // ── the [init] model guard (#1450) ────────────────────────────────────────────
 
 /**
- * `guard` is the orchestrator's claudeOpts.modelGuard: `{ requested, source, step, nodeId, stepKey, confirmed,
+ * `guard` is the orchestrator's harnessOpts.modelGuard: `{ requested, source, step, nodeId, stepKey, confirmed,
  * premium(id), routed(id) }`; none → no guard. `check(init)` runs initVerdict once, on the first session event that
  * names a model: on a pause it aborts the spawn with a `model_confirm` error (the failure policy pauses on it) and the
  * caller rethrows that error; it returns the verdict's `note` (a cli-decides premium pick), else null.

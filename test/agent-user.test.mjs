@@ -138,7 +138,7 @@ test('killAgentGroup(Sync): kills the whole group as the agent, never pid 1 or a
 });
 
 test('phases: every role and node asks to run as the agent', () => {
-  assert.equal(runOpts({ projectDir: '/p', claudeOpts: {} }, { role: 'implementer', prompt: 'p', systemPrompt: 's' }).asAgent, true);
+  assert.equal(runOpts({ projectDir: '/p', harnessOpts: {} }, { role: 'implementer', prompt: 'p', systemPrompt: 's' }).asAgent, true);
 });
 
 /** A fake sudo that records its argv, drops the flags up to `--` and runs the rest. */

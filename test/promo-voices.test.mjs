@@ -291,7 +291,7 @@ test('end to end through runScriptExecution: the typed key reaches the child via
     runCtx: { pipelineDir, projectDir: pipelineDir, secretEnv: { ELEVENLABS_API_KEY: KEY, WORCA_PROMO_ELEVENLABS_BASE: `http://127.0.0.1:${server.address().port}` } },
     bindings: { answers: { seq: 1, type: 'json', path: answers } }, trigger: { wireIds: [], freshPorts: ['answers'] },
     script: { meta, runtime: meta.runtime, file: meta.scriptPath, params: effectiveScriptParams(meta, {}), timeoutMs: meta.timeoutMs, mock: null },
-    claudeOpts: {}, onEvent: (e) => events.push(e),
+    harnessOpts: {}, onEvent: (e) => events.push(e),
   });
   const doc = JSON.parse(readFileSync(outputs.voices.path, 'utf8'));
   assert.deepEqual(doc.voices.map((v) => v.id), ['VoiceMaleNarr0002']);

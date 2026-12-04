@@ -16,7 +16,7 @@ function outsOf(ctx) {
 }
 
 function recording(seen) {
-  const note = (ctx) => seen.push({ engine: ctx.claudeOpts?.engine ?? null, model: ctx.claudeOpts?.model ?? null, effort: ctx.claudeOpts?.effort ?? null });
+  const note = (ctx) => seen.push({ engine: ctx.harnessOpts?.engine ?? null, model: ctx.harnessOpts?.model ?? null, effort: ctx.harnessOpts?.effort ?? null });
   const done = (ctx, verdict) => ({ outputs: outsOf(ctx), verdict, summary: '' });
   return {
     clarifier: async (ctx) => { note(ctx); return done(ctx, null); },

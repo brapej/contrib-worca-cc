@@ -35,7 +35,7 @@ test('diffInstruction: the checkpoint-ref arm names the ref, the bare arm does n
 
 test('runOpts is exported and still applies RESUME_HEADER + frontmatter tools', () => {
   const o = runOpts(
-    { projectDir: '/p', resumeSessionId: 's1', node: { tools: ['mcp__x__y'], fanOut: false }, claudeOpts: { mock: true } },
+    { projectDir: '/p', resumeSessionId: 's1', node: { tools: ['mcp__x__y'], fanOut: false }, harnessOpts: { mock: true } },
     { role: 'r', prompt: 'BODY', systemPrompt: 'SYS', allowedTools: READ_WRITE_TOOLS },
   );
   assert.equal(o.cwd, '/p');

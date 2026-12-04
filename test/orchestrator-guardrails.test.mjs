@@ -1,7 +1,7 @@
 // test/orchestrator-guardrails.test.mjs
 // PER-RUN guardrails: the run-selected guardrail set IS
 // the run's policy — member project configs are NOT consulted. Flow:
-// guardrailsId -> _resolveGuardrails (guardrail-store read) -> claudeOpts ->
+// guardrailsId -> _resolveGuardrails (guardrail-store read) -> harnessOpts ->
 // runClaude opts, on run() AND on resume() (Task 8 appends the resume tests).
 // Tested at the runOpts seam (pure) plus mock runs through the real dispatcher
 // with a _nodeCtx spy (the spyNodeCtxs pattern,
@@ -33,7 +33,7 @@ const SET_SETTINGS = {
   protectedPaths: ['.env*'], deny: [],
 };
 
-/** Capture every dispatched execution's claudeOpts — the spyNodeCtxs seam
+/** Capture every dispatched execution's harnessOpts — the spyNodeCtxs seam
  *  (test/orchestrator-workspace.test.mjs:486-495), widened to the fields under
  *  test. The per-engine ctx builder is the engine's own (v1 _nodeCtx, graph
  *  _execCtx), so the body lives in test/helpers/engines.mjs. */
@@ -44,11 +44,11 @@ function spyClaudeOpts(orch, engine) {
 }
 
 for (const engine of ENGINES) {
-test(`[${engine.id}] runOpts maps claudeOpts guardrail fields into runClaude options`, async () => {
+test(`[${engine.id}] runOpts maps harnessOpts guardrail fields into runClaude options`, async () => {
   const { runOpts } = await import('./helpers/legacy-views.mjs');
   const ctx = {
     projectDir: tmpdir(),
-    claudeOpts: {
+    harnessOpts: {
       permissionMode: 'acceptEdits',
       permissionRules: { deny: ['Read(.env*)'] },
       envScrub: true,
@@ -61,18 +61,18 @@ test(`[${engine.id}] runOpts maps claudeOpts guardrail fields into runClaude opt
   assert.deepEqual(o.envAllowlist, ['NPM_TOKEN']);
 });
 
-test(`[${engine.id}] runOpts with no guardrails in claudeOpts leaves the options absent (legacy parity)`, async () => {
+test(`[${engine.id}] runOpts with no guardrails in harnessOpts leaves the options absent (legacy parity)`, async () => {
   const { runOpts } = await import('./helpers/legacy-views.mjs');
-  const o = runOpts({ projectDir: tmpdir(), claudeOpts: {} },
+  const o = runOpts({ projectDir: tmpdir(), harnessOpts: {} },
     { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] });
   assert.equal(o.permissionRules, undefined);
   assert.equal(o.envScrub, undefined);
   assert.equal(o.envAllowlist, undefined);
 });
 
-test(`[${engine.id}] the SELECTED set is the run policy: guardrailsId resolves into claudeOpts on every node + audits run.json`, async () => {
+test(`[${engine.id}] the SELECTED set is the run policy: guardrailsId resolves into harnessOpts on every node + audits run.json`, async () => {
   const prevMode = process.env.WORCA_RUN_ROOT;
-  process.env.WORCA_RUN_ROOT = 'detached'; // needed for the run.json half; the claudeOpts threading is mode-independent
+  process.env.WORCA_RUN_ROOT = 'detached'; // needed for the run.json half; the harnessOpts threading is mode-independent
   try {
     const dir = gitDir(); // NOTE: no per-project guardrails exist in this model — only the selection matters
     const set = await writeGuardrailSet({ name: 'Run Policy', settings: { ...SET_SETTINGS } });
@@ -84,7 +84,7 @@ test(`[${engine.id}] the SELECTED set is the run policy: guardrailsId resolves i
     const res = await orch.run();
     assert.equal(res.status, 'done', JSON.stringify(res));
     assert.ok(seen.length >= 3, `several nodes ran: ${seen.map((s) => s.key).join(',')}`);
-    for (const { key, claudeOpts: c } of seen) {
+    for (const { key, harnessOpts: c } of seen) {
       // protectedPaths expand to Read+Edit ONLY — the CLI never consults a
       // Write(path) deny rule and warns about it on every spawn.
       assert.ok(c.permissionRules?.deny?.includes('Read(.env*)'), `${key}: Read leg present`);
@@ -129,7 +129,7 @@ test(`[${engine.id}] explicit "permissive" spawns with NO guardrail fields (lega
   const seen = spyClaudeOpts(orch, engine);
   assert.equal((await orch.run()).status, 'done');
   assert.ok(seen.length >= 3, 'several nodes ran');
-  for (const { key, claudeOpts: c } of seen) {
+  for (const { key, harnessOpts: c } of seen) {
     assert.equal(c.permissionRules, undefined, `${key}: no rules`);
     assert.equal(c.envScrub, undefined, `${key}: no scrub`);
     assert.equal(c.envAllowlist, undefined, `${key}: no allowlist`);
@@ -145,7 +145,7 @@ test(`[${engine.id}] OMITTED guardrailsId on a fresh install runs Normal (G13): 
   assert.equal((await orch.run()).status, 'done', 'the pipeline roles work under Normal');
   assert.equal(orch.guardrailsId, 'normal');
   assert.ok(seen.length >= 3, 'several nodes ran');
-  for (const { key, claudeOpts: c } of seen) {
+  for (const { key, harnessOpts: c } of seen) {
     assert.ok(c.permissionRules?.deny?.includes('Bash(git push:*)'), `${key}: Normal deny applied`);
     assert.ok(c.permissionRules?.deny?.includes('Read(.env*)'), `${key}: Normal protected path applied`);
     assert.equal(c.envScrub, undefined, `${key}: Normal does not scrub`);
@@ -163,7 +163,7 @@ test(`[${engine.id}] OMITTED guardrailsId on an upgraded install keeps Permissiv
     const seen = spyClaudeOpts(orch, engine);
     assert.equal((await orch.run()).status, 'done');
     assert.equal(orch.guardrailsId, 'permissive');
-    for (const { key, claudeOpts: c } of seen) assert.equal(c.permissionRules, undefined, `${key}: no rules`);
+    for (const { key, harnessOpts: c } of seen) assert.equal(c.permissionRules, undefined, `${key}: no rules`);
   } finally {
     tx(() => { prepare('DELETE FROM store_meta WHERE key = ?').run('guardrails:default'); });
   }
@@ -178,7 +178,7 @@ test(`[${engine.id}] built-in ids resolve from the code table: guardrailsId "sec
   const seen = spyClaudeOpts(orch, engine);
   assert.equal((await orch.run()).status, 'done');
   assert.ok(seen.length >= 3, 'several nodes ran');
-  for (const { key, claudeOpts: c } of seen) {
+  for (const { key, harnessOpts: c } of seen) {
     assert.ok(c.permissionRules?.deny?.includes('Bash(curl:*)'), `${key}: Strict deny applied`);
     assert.ok(c.permissionRules?.deny?.includes('Read(.env*)'), `${key}: Strict protected path applied`);
     assert.equal(c.envScrub, true, `${key}: Strict scrubs`);
@@ -203,7 +203,7 @@ test(`[${engine.id}] a LEGACY per-project guardrails blob in project_config is I
   const seen = spyClaudeOpts(orch, engine);
   assert.equal((await orch.run()).status, 'done');
   assert.ok(seen.length >= 3, 'several nodes ran');
-  for (const { key, claudeOpts: c } of seen) {
+  for (const { key, harnessOpts: c } of seen) {
     assert.equal(c.permissionRules, undefined, `${key}: legacy project blob ignored — the run is Permissive`);
     assert.equal(c.envScrub, undefined, `${key}: no scrub from the legacy blob`);
   }
@@ -225,7 +225,7 @@ test(`[${engine.id}] unknown guardrailsId at run time fails OPEN to Permissive w
     logs.some((l) => l.source === 'guardrails' && l.level === 'warn' && l.text.includes('gr_ghost')),
     `dangling id named in the run log: ${JSON.stringify(logs.filter((l) => l.source === 'guardrails'))}`,
   );
-  for (const { key, claudeOpts: c } of seen) {
+  for (const { key, harnessOpts: c } of seen) {
     assert.equal(c.permissionRules, undefined, `${key}: ran with the empty policy (documented fail-open)`);
   }
 });
@@ -243,7 +243,7 @@ test(`[${engine.id}] RESUME re-reads the selected set BY ID (latest definition),
   let orchRef = null;
   const mkRunners = (captured) => ({
     producer: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       if (hangOnce) {
         hangOnce = false;
         queueMicrotask(() => orchRef.pause());
@@ -255,7 +255,7 @@ test(`[${engine.id}] RESUME re-reads the selected set BY ID (latest definition),
       return { status: 'ok', summary: 'ok' };
     },
     verifier: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       return { status: 'ok', issues: [], review: { issues: [] }, summary: '' };
     },
   });
@@ -267,7 +267,7 @@ test(`[${engine.id}] RESUME re-reads the selected set BY ID (latest definition),
   });
   orchRef = orch1;
   assert.equal((await orch1.run()).status, 'paused');
-  assert.equal(run1[0]?.claudeOpts.envScrub, true, 'pre-pause segment enforced the selection');
+  assert.equal(run1[0]?.harnessOpts.envScrub, true, 'pre-pause segment enforced the selection');
 
   const saved = readPipelineForResume(orch1.state.id);
   assert.equal(saved.row.status, 'paused');
@@ -284,7 +284,7 @@ test(`[${engine.id}] RESUME re-reads the selected set BY ID (latest definition),
   orchRef = orch2;
   assert.equal((await orch2.resume()).status, 'done');
   assert.ok(run2.length >= 1, 'nodes ran after resume');
-  const first = run2[0].claudeOpts;
+  const first = run2[0].harnessOpts;
   assert.equal(first.envScrub, true, 'FRESH instance re-resolved the selection from resume_point');
   assert.ok(first.permissionRules?.deny?.includes('Bash(nc:*)'), 'post-pause nodes carry the EDITED set');
 });
@@ -298,7 +298,7 @@ test(`[${engine.id}] a set deleted while paused: RESUME warns and proceeds Permi
   let orchRef = null;
   const mkRunners = (captured) => ({
     producer: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       if (hangOnce) {
         hangOnce = false;
         queueMicrotask(() => orchRef.pause());
@@ -310,7 +310,7 @@ test(`[${engine.id}] a set deleted while paused: RESUME warns and proceeds Permi
       return { status: 'ok', summary: 'ok' };
     },
     verifier: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       return { status: 'ok', issues: [], review: { issues: [] }, summary: '' };
     },
   });
@@ -341,7 +341,7 @@ test(`[${engine.id}] a set deleted while paused: RESUME warns and proceeds Permi
     `deleted set named in the run log: ${JSON.stringify(logs.filter((l) => l.source === 'guardrails'))}`,
   );
   assert.ok(run2.length >= 1, 'nodes ran after resume');
-  for (const { claudeOpts: c } of run2) {
+  for (const { harnessOpts: c } of run2) {
     assert.equal(c.permissionRules, undefined, 'post-resume nodes run with the empty policy (documented fail-open)');
     assert.equal(c.envScrub, undefined, 'no scrub');
   }
@@ -353,7 +353,7 @@ test(`[${engine.id}] a LEGACY resume point with no guardrailsId resumes Permissi
   let orchRef = null;
   const mkRunners = (captured) => ({
     producer: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       if (hangOnce) {
         hangOnce = false;
         queueMicrotask(() => orchRef.pause());
@@ -365,7 +365,7 @@ test(`[${engine.id}] a LEGACY resume point with no guardrailsId resumes Permissi
       return { status: 'ok', summary: 'ok' };
     },
     verifier: async (ctx) => {
-      captured.push({ nodeId: ctx.nodeId, claudeOpts: ctx.claudeOpts || {} });
+      captured.push({ nodeId: ctx.nodeId, harnessOpts: ctx.harnessOpts || {} });
       return { status: 'ok', issues: [], review: { issues: [] }, summary: '' };
     },
   });
@@ -385,7 +385,7 @@ test(`[${engine.id}] a LEGACY resume point with no guardrailsId resumes Permissi
   assert.equal((await orch2.resume()).status, 'done');
   assert.equal(orch2.guardrailsId, 'permissive');
   assert.ok(run2.length >= 1, 'nodes ran after resume');
-  for (const { claudeOpts: c } of run2) assert.equal(c.permissionRules, undefined, 'the run keeps the policy it started on');
+  for (const { harnessOpts: c } of run2) assert.equal(c.permissionRules, undefined, 'the run keeps the policy it started on');
 });
 
 test(`[${engine.id}] guardrailsId surfaces on every persistence read: column, History list entry, detail state; default runs record the concrete default`, async () => {

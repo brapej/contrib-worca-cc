@@ -59,7 +59,7 @@ function ctxFor(key, pdir, { secretEnv } = {}) {
     projectDir: pdir,
     runCtx: { pipelineDir: pdir, projectDir: pdir, secretEnv },
     script: { meta, runtime: meta.runtime, file: meta.scriptPath, params: {}, timeoutMs: 120000 },
-    claudeOpts: {},
+    harnessOpts: {},
     onEvent: () => {},
   };
 }

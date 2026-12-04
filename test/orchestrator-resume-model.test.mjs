@@ -22,7 +22,7 @@ function outsOf(ctx) {
 
 /** Records every spawn's model; pauses the run once, on the first producer. */
 function recording(getOrch, seen) {
-  const note = (ctx) => seen.models.push(ctx.claudeOpts?.model ?? null);
+  const note = (ctx) => seen.models.push(ctx.harnessOpts?.model ?? null);
   const done = (ctx, verdict) => ({ outputs: outsOf(ctx), verdict, summary: '' });
   return {
     clarifier: async (ctx) => { note(ctx); return done(ctx, null); },

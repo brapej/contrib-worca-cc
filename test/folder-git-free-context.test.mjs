@@ -26,7 +26,7 @@ async function realSpawn(fn) {
 }
 
 test('runOpts carries noGit for a non-git run only (git spawn opts byte-identical)', () => {
-  const base = { projectDir: '/p', claudeOpts: {} };
+  const base = { projectDir: '/p', harnessOpts: {} };
   const args = { role: 'implementer', prompt: 'p', systemPrompt: 's', allowedTools: [] };
   assert.equal('noGit' in runOpts(base, args), false);
   assert.equal('noGit' in runOpts({ ...base, workMode: 'git' }, args), false);

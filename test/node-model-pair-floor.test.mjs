@@ -42,7 +42,7 @@ test('Model for all and a run model still win', () => {
 
 test('runOpts carries cliDefault to the adapter only when the pair set it', async () => {
   const { runOpts } = await import('./helpers/legacy-views.mjs');
-  const opts = (c) => runOpts({ projectDir: '/p', claudeOpts: c }, { role: 'implementer', prompt: 'p', systemPrompt: 's' });
+  const opts = (c) => runOpts({ projectDir: '/p', harnessOpts: c }, { role: 'implementer', prompt: 'p', systemPrompt: 's' });
   assert.equal(opts({ cliDefault: true }).cliDefault, true);
   assert.equal('cliDefault' in opts({ model: 'gpt-5.5' }), false);
 });
@@ -65,8 +65,8 @@ test('Model for all is the run\'s own choice: neither premium guard treats a pre
   const node = nc({ nodeId: 'n_p', model: 'claude-opus-5-5', modelSource: 'worca-default' });
   const pair = all._nodeModelPair(node);
   assert.deepEqual(pair, { model: 'claude-fable-5-2', effort: undefined, source: 'run' });
-  assert.doesNotThrow(() => all._premiumGate(node, { claudeOpts: pair, executionId: 'n_p' }), 'no pre-step pause');
+  assert.doesNotThrow(() => all._premiumGate(node, { harnessOpts: pair, executionId: 'n_p' }), 'no pre-step pause');
   assert.equal(all._modelGuardOpts(node, { id: 'n_p' }, 'n_p', null).modelGuard.source, 'run');
   const plain = orch();
-  assert.throws(() => plain._premiumGate(node, { claudeOpts: { model: 'claude-fable-5-2' }, executionId: 'n_p' }), 'an unchosen premium model still pauses');
+  assert.throws(() => plain._premiumGate(node, { harnessOpts: { model: 'claude-fable-5-2' }, executionId: 'n_p' }), 'an unchosen premium model still pauses');
 });

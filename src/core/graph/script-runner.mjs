@@ -167,7 +167,7 @@ export function buildEnvelope(ctx) {
       // Where the program runs: a remote execution environment (e2b mode) is a Linux sandbox, whatever the host is.
       platform: ctx.execEnv?.remote ? 'linux' : process.platform,
       execEnv: ctx.execEnv?.remote ? ctx.execEnv.kind : null,
-      mock: Boolean(mockEnabled(ctx.claudeOpts)),
+      mock: Boolean(mockEnabled(ctx.harnessOpts)),
       // W12: true only on a test-bench execution, so a side-effect script ("post
       // a comment") can stay quiet under test. Additive — apiVersion stays 1.
       bench: Boolean(ctx.bench),
@@ -225,8 +225,8 @@ export function envForShell(envelope, baseEnv = process.env) {
  *  scrubbedEnv (PATH/HOME, the proxy and CA variables, and the baseline a Windows child needs
  *  to start at all: SYSTEMROOT/COMSPEC/PATHEXT/TEMP…) — a script never sees MORE of the host
  *  environment than the agents beside it. Scrub off: the server's env (D11). */
-export function scriptBaseEnv(claudeOpts, platform = process.platform) {
-  const scrubbed = buildSpawnEnv(claudeOpts?.envScrub, claudeOpts?.envAllowlist);
+export function scriptBaseEnv(harnessOpts, platform = process.platform) {
+  const scrubbed = buildSpawnEnv(harnessOpts?.envScrub, harnessOpts?.envAllowlist);
   // Never a GitHub or Azure DevOps credential, nor a proxy URL with a login, like the agents
   // (src/core/host-credentials.mjs, env-proxy.mjs withoutProxyLogin).
   return withNoGitPath(withoutProxyLogin(stripHostCredentials(scrubbed ? { ...scrubbedEnv(platform), ...scrubbed } : process.env)), { platform });
@@ -556,7 +556,7 @@ export async function runScriptExecution(ctx) {
   for (const path of allocated) await rm(path, { force: true });
 
   const mock = script.mock && typeof script.mock === 'object' ? script.mock : null;
-  if (mockEnabled(ctx.claudeOpts) && mock) {
+  if (mockEnabled(ctx.harnessOpts) && mock) {
     const res = await runMock({ key, meta, ports, outputs, verdict, mock });
     resultEvent({ mock: true, exitCode: 0, durationMs: 0 });
     return { ...res, warnings, sessionId: null, runtime: meta.runtime, exitCode: 0, durationMs: Date.now() - started, envelopePath: null };
@@ -570,7 +570,7 @@ export async function runScriptExecution(ctx) {
   try {
     wiredParams = await resolveWiredParams(ctx);
   } catch (err) {
-    if (!mockEnabled(ctx.claudeOpts) || err?.errorClass !== null) throw err;
+    if (!mockEnabled(ctx.harnessOpts) || err?.errorClass !== null) throw err;
     warnings.push(`${err.message} — ignored on a mock run; the card's own params apply`);
     wiredParams = { params: script.params || {}, wired: [] };
   }
@@ -585,7 +585,7 @@ export async function runScriptExecution(ctx) {
   // `runCtx.secretEnv` is the in-memory home of a typed `secret` form field (see the clarifier
   // executor): merged into the CHILD's environment only. It is deliberately absent from the
   // envelope, its audit copy on disk, `params` and every log line.
-  const env = { ...envForShell(envelope, scriptBaseEnv(ctx.claudeOpts, platform)), ...(ctx.runCtx?.secretEnv || {}), WORCA_ENVELOPE: envelopePath };
+  const env = { ...envForShell(envelope, scriptBaseEnv(ctx.harnessOpts, platform)), ...(ctx.runCtx?.secretEnv || {}), WORCA_ENVELOPE: envelopePath };
   // e2b mode (src/core/exec-env/): the program runs in the run's sandbox at its mirrored path. Built-in scripts
   // import ../src/**, ../ui/public/** (scripts/c4-*.mjs, scripts/workspace-map-*.mjs) and, lazily,
   // ../assets/promo-kit/** (scripts/promo-*.mjs); user and plugin scripts

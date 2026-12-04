@@ -71,8 +71,8 @@ test('ctxSubagentEffort / investigatorAgents / runOpts: fan-out + a valid effort
     } },
     { name: 'runOpts carries agents only for a pinned node', run: () => {
       const call = { role: 'r', prompt: 'p', systemPrompt: 's', allowedTools: ['Read'] };
-      assert.ok(runOpts({ ...pinned(), claudeOpts: {}, projectDir: '/x' }, call).agents[INVESTIGATOR_AGENT]);
-      assert.equal(runOpts({ node: { fanOut: true }, claudeOpts: {}, projectDir: '/x' }, call).agents, undefined);
+      assert.ok(runOpts({ ...pinned(), harnessOpts: {}, projectDir: '/x' }, call).agents[INVESTIGATOR_AGENT]);
+      assert.equal(runOpts({ node: { fanOut: true }, harnessOpts: {}, projectDir: '/x' }, call).agents, undefined);
     } },
   ]);
 });
@@ -128,7 +128,7 @@ test('the executor prompt dispatches worca-investigator for a pinned node', asyn
     bindings: { task: { type: 'md', path: '/abs/task.md' } }, trigger: { wireIds: [], freshPorts: ['task'] },
     outputs: allocateOutputs({ node, ports, ordinal: 1, runCtx }), verdict: allocateVerdict({ node, ports, ordinal: 1, runCtx }),
     expandsPort: null, runCtx, priorAnswers: [], projectDir: pipelineDir, pipelineDir, taskPrompt: 'scan', toolInstruction: 'T',
-    extras: [], checkpointRef: 'abc', workspace: null, agentPrompts: {}, claudeOpts: { mock: true } };
+    extras: [], checkpointRef: 'abc', workspace: null, agentPrompts: {}, harnessOpts: { mock: true } };
   const p = buildAgentPrompt(base);
   assert.match(p, /subagent_type: "worca-investigator"/);
   assert.doesNotMatch(p, /BEST-FIT/);

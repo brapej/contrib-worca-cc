@@ -77,7 +77,7 @@ async function ctxFor({ payload, askImpl, forms = { 'pick-one': FORM }, events =
     ordinal: 1,
     executionId: 'x:n_clarify:1',
     runCtx: { pipelineDir, baseName: 'demo' },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
     onEvent: events ? (e) => events.push(e) : () => {},
     ask: askImpl,
   };

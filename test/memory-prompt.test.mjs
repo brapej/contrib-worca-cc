@@ -19,7 +19,7 @@ test('buildSystemPrompt: the memory block sits after the workspace block and bef
 });
 
 test('runOpts: ctx.memoryBlock becomes appendSubagentSystemPrompt and ctx.memoryMount becomes addDirs; absent ⇒ both undefined (argv unchanged)', () => {
-  const base = { projectDir: '/w', claudeOpts: {}, node: { key: 'planner', tools: [] } };
+  const base = { projectDir: '/w', harnessOpts: {}, node: { key: 'planner', tools: [] } };
   const withBlock = runOpts({ ...base, memoryBlock: BLOCK, memoryMount: '/p/pipe/memory' }, { role: 'planner', prompt: 'p', systemPrompt: 's', allowedTools: ['Read'] });
   assert.equal(withBlock.appendSubagentSystemPrompt, BLOCK);
   assert.deepEqual(withBlock.addDirs, ['/p/pipe/memory'], 'the writable copy is outside the cwd: acceptEdits auto-approves edits only in the working directory and additionalDirectories');

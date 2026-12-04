@@ -33,12 +33,12 @@ after(async () => {
   await Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
 });
 
-const CTX_BASE = { projectDir: '/tmp/p', claudeOpts: {} };
+const CTX_BASE = { projectDir: '/tmp/p', harnessOpts: {} };
 const CALL = { role: 'implementer', prompt: 'p', systemPrompt: 's', allowedTools: ['Read'] };
 
 test('runOpts resolves modelEnv from the dispatched model id', async () => {
   await addGlobalModel({ id: 'routed-model', env: { ANTHROPIC_BASE_URL: 'https://proxy.test/v1' } });
-  const opts = runOpts({ ...CTX_BASE, claudeOpts: { model: 'routed-model' } }, CALL);
+  const opts = runOpts({ ...CTX_BASE, harnessOpts: { model: 'routed-model' } }, CALL);
   assert.equal(opts.model, 'routed-model');
   assert.equal(opts.modelEnv.ANTHROPIC_BASE_URL, 'https://proxy.test/v1');
   // #422: a routed env also carries the CLI tier keys pointed at this id.
@@ -47,7 +47,7 @@ test('runOpts resolves modelEnv from the dispatched model id', async () => {
 
 test('runOpts leaves modelEnv undefined for env-less and unconfigured models', async () => {
   await addGlobalModel({ id: 'plain-model' });
-  assert.equal(runOpts({ ...CTX_BASE, claudeOpts: { model: 'plain-model' } }, CALL).modelEnv, undefined);
-  assert.equal(runOpts({ ...CTX_BASE, claudeOpts: { model: 'claude-opus-5-5' } }, CALL).modelEnv, undefined);
-  assert.equal(runOpts({ ...CTX_BASE, claudeOpts: {} }, CALL).modelEnv, undefined, 'no model -> no env');
+  assert.equal(runOpts({ ...CTX_BASE, harnessOpts: { model: 'plain-model' } }, CALL).modelEnv, undefined);
+  assert.equal(runOpts({ ...CTX_BASE, harnessOpts: { model: 'claude-opus-5-5' } }, CALL).modelEnv, undefined);
+  assert.equal(runOpts({ ...CTX_BASE, harnessOpts: {} }, CALL).modelEnv, undefined, 'no model -> no env');
 });
