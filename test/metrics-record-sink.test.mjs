@@ -61,7 +61,7 @@ test('chained delegateTo records nothing, logs "no chains", ledger says skipped'
 
 test('mock run and preflight-only failure produce no record', async () => {
   const h = fakeHarness({ projectDir: gw, runId: 'runM0001' });
-  h.claude.mock = true;
+  h.harness.mock = true;
   assert.deepEqual(await recordRunMetrics(h, { status: 'done' }), { recorded: false, reason: 'mock' });
   const p = fakeHarness({ projectDir: gw, runId: 'runM0002' });
   p.pipeline = null;

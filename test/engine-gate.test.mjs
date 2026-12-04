@@ -49,7 +49,7 @@ test('an unknown engine fails at construction', () => {
 
 test('claude (the default) passes the gate with nothing to say', () => {
   const o = orch();
-  assert.equal(o.claude.engine, 'claude');
+  assert.equal(o.harness.engine, 'claude');
   o.guardrailPermissionRules = RULES;
   assert.deepEqual(o._engineGate(), []);
 });
@@ -480,7 +480,7 @@ test('a resume keeps the saved consent; a point without it is refused and stays 
 
   // The real saved point: no flags named, the engine and the consent come back.
   ref = engine.create({ projectDir: dir, auto: true, claude: { mock: true }, runners: runners(), resume: kept });
-  assert.equal(ref.claude.engine, 'codex');
+  assert.equal(ref.harness.engine, 'codex');
   assert.equal((await ref.resume()).status, 'done');
   assert.ok(models.slice(1).every((m) => m && !m.startsWith('claude-')), `no Claude id reaches a codex spawn: ${models}`);
 });
@@ -894,7 +894,7 @@ test('an opencode run with no model auto-names worca\'s default OpenCode model: 
     // No ask slot, one model of the person's own: there is nothing to choose between, so it is the run's.
     const viaCatalog = mk();
     assert.equal(await viaCatalog._ensureOpencodeDefaultModel(), 'anthropic/claude-sonnet-4-5', 'never the first-row Zen model');
-    assert.equal(viaCatalog.claude.model, 'anthropic/claude-sonnet-4-5');
+    assert.equal(viaCatalog.harness.model, 'anthropic/claude-sonnet-4-5');
     assert.equal(await viaCatalog._opencodeOnDefaultModel(), false);
     // Two of them: catalogue order says nothing about price or fit, so worca does not choose — the run-start check
     // still refuses the unnamed spawn, and the log says how to name one.
@@ -903,7 +903,7 @@ test('an opencode run with no model auto-names worca\'s default OpenCode model: 
     const logged = [];
     several._log = (_who, level, text) => logged.push([level, text]);
     assert.equal(await several._ensureOpencodeDefaultModel(), null);
-    assert.ok(!several.claude.model, 'no model was named');
+    assert.ok(!several.harness.model, 'no model was named');
     assert.equal(await several._opencodeOnDefaultModel(), true);
     assert.ok(logged.some(([level, text]) => level === 'warn' && /2 OpenCode models/.test(text) && /anthropic\/claude-sonnet-4-5/.test(text) && /openai\/gpt-5\.5-mini/.test(text)), JSON.stringify(logged));
     // The person's OpenCode ask slot wins over the catalog row, and a second call is a no-op.
@@ -911,18 +911,18 @@ test('an opencode run with no model auto-names worca\'s default OpenCode model: 
     const viaAsk = mk();
     assert.equal(await viaAsk._ensureOpencodeDefaultModel(), 'openai/gpt-5.5-mini');
     assert.equal(await viaAsk._ensureOpencodeDefaultModel(), null, 'already named: nothing left to resolve');
-    assert.equal(viaAsk.claude.model, 'openai/gpt-5.5-mini');
+    assert.equal(viaAsk.harness.model, 'openai/gpt-5.5-mini');
     assert.equal(await viaAsk._opencodeOnDefaultModel(), false);
     // A Zen model in the chat slot is not taken either; with two catalogue models left, nothing is named.
     await setAskModels({ opencode: { model: 'opencode/zen-free' } });
     const zenSlot = mk();
     assert.equal(await zenSlot._ensureOpencodeDefaultModel(), null);
-    assert.ok(!zenSlot.claude.model);
+    assert.ok(!zenSlot.harness.model);
     // An explicitly named model is never overridden.
     const named = mk();
-    named.claude.model = 'anthropic/claude-sonnet-4-5';
+    named.harness.model = 'anthropic/claude-sonnet-4-5';
     assert.equal(await named._ensureOpencodeDefaultModel(), null);
-    assert.equal(named.claude.model, 'anthropic/claude-sonnet-4-5');
+    assert.equal(named.harness.model, 'anthropic/claude-sonnet-4-5');
   });
 });
 
@@ -941,7 +941,7 @@ test('the run window lets an opencode run start with no model when worca can nam
       const orch = createOrchestrator({ projectDir: dir, guardrailsId: 'permissive', claude: { engine: 'opencode', bin } });
       const r = await orch.engineStartRefusal();
       assert.equal(r, null, `the gate must not refuse an auto-named opencode run (got ${JSON.stringify(r)})`);
-      assert.match(orch.claude.model, /^anthropic\/claude-sonnet-4-5$/, 'the same orchestrator now carries the named model');
+      assert.match(orch.harness.model, /^anthropic\/claude-sonnet-4-5$/, 'the same orchestrator now carries the named model');
     } finally {
       if (keep.key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = keep.key;
       if (keep.optIn === undefined) delete process.env.WORCA_OPENCODE_ALLOW_DEFAULT_MODEL; else process.env.WORCA_OPENCODE_ALLOW_DEFAULT_MODEL = keep.optIn;

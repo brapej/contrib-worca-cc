@@ -72,7 +72,7 @@ test('an explicit claude beats the project default (Review Focus 1)', async () =
     assert.equal(r.status, 200);
     const { runId } = await r.json();
     const o = runs.get(runId).orch;
-    assert.equal(o.claude.engine, 'claude');
+    assert.equal(o.harness.engine, 'claude');
     assert.equal('engine' in o.opts.claude, false, 'a Claude run\'s options stay byte-identical');
     await post('/api/stop', { runId });
     await untilSettled(runId);

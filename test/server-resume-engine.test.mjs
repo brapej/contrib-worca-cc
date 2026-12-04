@@ -68,7 +68,7 @@ test('a resume from the UI comes back on the run\'s saved engine, with its conse
   const out = await r.json();
   assert.equal(r.status, 200, JSON.stringify(out));
   const o = runs.get(out.runId).orch;
-  assert.equal(o.claude.engine, 'codex');
+  assert.equal(o.harness.engine, 'codex');
   assert.equal(o._allowUnguardedEngine, true);
   assert.equal('engine' in o.opts.claude, false, 'the server names no engine; the point does');
   await untilSettled(out.runId);
@@ -90,7 +90,7 @@ test('"Resume on Claude" of a Codex run names Claude, so the saved engine does n
   assert.equal(r.status, 200, JSON.stringify(out));
   const o = runs.get(out.runId).orch;
   assert.equal(o.opts.claude.engine, 'claude', 'Claude is passed explicitly');
-  assert.equal(o.claude.engine, 'claude');
+  assert.equal(o.harness.engine, 'claude');
   assert.equal(o._allowUnguardedEngine, false, 'the codex consent does not follow the run to another engine');
   await untilSettled(out.runId);
 });
@@ -113,7 +113,7 @@ test('a refused switch answers 409 before anything resumes; the consent re-send 
   const out = await r2.json();
   assert.equal(r2.status, 200, JSON.stringify(out));
   const o = runs.get(out.runId).orch;
-  assert.equal(o.claude.engine, 'codex');
+  assert.equal(o.harness.engine, 'codex');
   assert.equal(o._allowUnguardedEngine, true);
   await untilSettled(out.runId);
 });

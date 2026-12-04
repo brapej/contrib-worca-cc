@@ -253,7 +253,7 @@ test('the sign-in probe says signed in via the broker, without running `claude a
 test('run preflight: every node\'s model is checked against the paying person\'s keys before anything spawns', async () => {
   const { RunHarness } = await import('../src/core/run-harness.mjs');
   useBroker(multi);
-  const fake = { claude: { model: null, mock: false } };
+  const fake = { harness: { model: null, mock: false } };
   const manifest = { nodes: [{ kind: 'agent', model: 'claude-sonnet-5' }, { kind: 'agent', model: '' }] };
   // Ada has no Anthropic key in this broker: refused, naming the key and the model.
   const err = await withBillTo('ada@acme.dev', () => RunHarness.prototype._brokerPreflight.call(fake, manifest, {})).catch((e) => e);
@@ -271,7 +271,7 @@ test('run preflight: every node\'s model is checked against the paying person\'s
 test('run preflight: a workflow of script cards only needs no key; an agent card or an Auto run still does', async () => {
   const { RunHarness } = await import('../src/core/run-harness.mjs');
   useBroker(multi);
-  const fake = { claude: { model: 'claude-sonnet-5', mock: false } };
+  const fake = { harness: { model: 'claude-sonnet-5', mock: false } };
   const graph = (...kinds) => ({ version: 2, graph: { nodes: kinds.map((kind, i) => ({ id: `n${i}`, kind, ...(kind === 'agent' ? { model: '' } : {}) })) } });
   // Ada has no Anthropic key, and the run names a Claude model: a script-only graph still starts.
   await withBillTo('ada@acme.dev', () => RunHarness.prototype._brokerPreflight.call(fake, graph('task', 'script', 'end'), {}));
@@ -282,7 +282,7 @@ test('run preflight: a workflow of script cards only needs no key; an agent card
   const auto = await withBillTo('ada@acme.dev', () => RunHarness.prototype._brokerPreflight.call(fake, { ...graph('task', 'end'), auto: { status: 'deciding' } }, {})).catch((e) => e);
   assert.match(auto?.message || '', /^Preflight failed: missing credentials/);
   // A mock run never needs a key, agent card or not.
-  await withBillTo('ada@acme.dev', () => RunHarness.prototype._brokerPreflight.call({ claude: { model: null, mock: true } }, graph('task', 'agent', 'end'), {}));
+  await withBillTo('ada@acme.dev', () => RunHarness.prototype._brokerPreflight.call({ harness: { model: null, mock: true } }, graph('task', 'agent', 'end'), {}));
 });
 
 // PR #502 merge guard: the credential-broker path (runViaBroker → runReal({...opts})) must keep the

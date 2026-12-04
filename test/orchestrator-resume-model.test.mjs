@@ -69,7 +69,7 @@ test('the run-level model and effort ride the resume point, and a bare resume sp
   const { models, orch } = await resumeWith(dir, saved);
   assert.ok(models.length > 0);
   assert.ok(models.every((m) => m === 'claude-sonnet-5'), JSON.stringify(models));
-  assert.equal(orch.claude.effort, 'high');
+  assert.equal(orch.harness.effort, 'high');
 });
 
 test('a resume that names its own model wins over the saved one', { timeout: 120000 }, async () => {
@@ -100,7 +100,7 @@ test('a mock run rides the resume point, and a resume that passes no mock flag s
   const { dir, saved } = await pausedRun('rmock-keep', {});
   assert.equal(saved.resumePoint.mock, true);
   const orch = createOrchestrator({ projectDir: dir, workflowId: 'wf_default', auto: true, claude: {}, resume: saved });
-  assert.equal(orch.claude.mock, true, 'restored from the resume point');
+  assert.equal(orch.harness.mock, true, 'restored from the resume point');
   const res = await orch.resume();
   assert.equal(res.status, 'done', res.error);
   assert.equal(readPipelineForResume(orch.getState().id).row.status, 'done');
@@ -110,5 +110,5 @@ test('a point without the flag (a real run, or one written before it) resumes re
   const { dir, saved } = await pausedRun('rmock-real', {});
   delete saved.resumePoint.mock;
   const orch = createOrchestrator({ projectDir: dir, workflowId: 'wf_default', auto: true, claude: {}, resume: saved });
-  assert.equal(orch.claude.mock, false);
+  assert.equal(orch.harness.mock, false);
 });

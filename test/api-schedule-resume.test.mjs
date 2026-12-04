@@ -158,7 +158,7 @@ test('engine: a scheduled resume on another engine stores it, fires on it, and a
   getDb().prepare('UPDATE scheduled_runs SET run_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), ticketId);
   assert.ok((await schedulerTick()).fired.includes(ticketId));
   const entry = [...runs.values()].find((e) => e.pipelineId === id);
-  assert.equal(entry.orch.claude.engine, 'codex', 'the ticket resumes on its engine');
+  assert.equal(entry.orch.harness.engine, 'codex', 'the ticket resumes on its engine');
   await cleanupRun(id);
 
   const guarded = await pausedFixture({ pauseReason: 'usage_limit', guardrailsId: 'normal' });

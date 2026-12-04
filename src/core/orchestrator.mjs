@@ -204,7 +204,7 @@ export class GraphOrchestrator extends RunHarness {
     // probe reads Claude's own sign-in. With no run `bin`, the binary a spawn would use (WORCA_CLAUDE_BIN).
     this._claudeAuthInjected = typeof opts?.claudeAuth === 'function';
     this._claudeAuth = this._claudeAuthInjected ? opts.claudeAuth
-      : () => probeClaudeAuth({ bin: ((this.claude.engine || 'claude') === 'claude' && this.claude.bin) || configuredClaudeBin() });
+      : () => probeClaudeAuth({ bin: ((this.harness.engine || 'claude') === 'claude' && this.harness.bin) || configuredClaudeBin() });
     Object.assign(this.state, {
       engine: 2,
       active: [],                // [{nodeId, executionId}]
@@ -281,7 +281,7 @@ export class GraphOrchestrator extends RunHarness {
     this._roleUnset = resolved.roleUnset?.length ? resolved.roleUnset : null;
     // Cascading settings §7: name each node model that came from a step slot, and where it was set
     // (run log + audit), so a model the engine rejects is traceable to its setting.
-    const engineNow = this.claude.engine || 'claude';
+    const engineNow = this.harness.engine || 'claude';
     for (const line of slotSourceLines(engineNow, this.resolved.nodeCtx, stepSlotDefaults(engineNow, { projectDir: this.projectDir, workspace: this.isWorkspace }))) {
       this._log('orchestrator', 'info', line);
       this._pendingAudits.push(`${line}.`);
@@ -324,7 +324,7 @@ export class GraphOrchestrator extends RunHarness {
     // monitor shows exactly what the engine will run.
     const manifest = buildGraphManifest(this.resolved.template, this.resolved.agentsByKey, {
       overlays: { nodes: this.resolved.nodeCtx, wires: this.resolved.wires }, scripts: this.resolved.scriptsByKey,
-      engine: this.claude.engine || 'claude',
+      engine: this.harness.engine || 'claude',
     });
     // What THIS run was told to use over the project's settings, beside the cells it resolved to (the run page marks
     // those pills "this run only"; resume reads the cells, never this).
@@ -404,7 +404,7 @@ export class GraphOrchestrator extends RunHarness {
   _graphResolveOptions({ overlay = null, defrag = null, scan = null } = {}) {
     return {
       use: this.opts && this.opts.workflowUse !== undefined ? this.opts.workflowUse : 'live',
-      engine: this.claude.engine || 'claude', runModel: this.claude.model || null, isWorkspace: this.isWorkspace, scripts: this.scriptRegistry, ...(overlay ? { overlay } : {}), ...(defrag && defrag.pair ? { agentPair: defrag.pair } : {}),
+      engine: this.harness.engine || 'claude', runModel: this.harness.model || null, isWorkspace: this.isWorkspace, scripts: this.scriptRegistry, ...(overlay ? { overlay } : {}), ...(defrag && defrag.pair ? { agentPair: defrag.pair } : {}),
       ...(scan ? { agentPair: scan.agentPair, subagentPin: scan.subagentPin } : {}), claudeAuth: this._resolveClaudeAuth(),
     };
   }
@@ -427,8 +427,8 @@ export class GraphOrchestrator extends RunHarness {
    * @returns {Promise<{pair: ({model:string, effort:(string|null)}|null), warning: (string|null)}>}
    */
   async _defragAgentPair() {
-    const engine = this.claude.engine || 'claude';
-    const explicit = { model: this.claude.model, effort: this.claude.effort };
+    const engine = this.harness.engine || 'claude';
+    const explicit = { model: this.harness.model, effort: this.harness.effort };
     // A start pair or the stored Memory defragment slot only. Neither: no pair, so resolveGraph's step cascade resolves
     // the memoryDefragmenter node (a Quick jobs step) at the template's position — project and team node picks keep
     // beating it, then the role, Worca's Quick default and the run's role refusal apply.
@@ -454,7 +454,7 @@ export class GraphOrchestrator extends RunHarness {
    */
   _scanModelPins() {
     if (!this._isWorkspaceScan()) return null;
-    const engine = this.claude.engine || 'claude';
+    const engine = this.harness.engine || 'claude';
     const m = this.opts.scanModels;
     const picked = m && typeof m === 'object' && (m.scanModel || m.source === 'role') && pickEngine(m) === engine;
     if (!picked && !keepsOwnJobKeys(engine)) {
@@ -529,7 +529,7 @@ export class GraphOrchestrator extends RunHarness {
   async _decideTopologyInner() {
     const registry = this.registry;
     // Node models stay on the run engine; the classifier call runs on the helper engine (Claude on a Cursor run).
-    const engine = this.claude.engine || 'claude';
+    const engine = this.harness.engine || 'claude';
     const helper = helperEngineFor(engine, helperHarness());   // the run's own, else the helper harness setting
     let helperAuth = 'unknown';
     if (probesSignIn(helper)) {
@@ -556,7 +556,7 @@ export class GraphOrchestrator extends RunHarness {
     // first-party default, or a refusal) cannot — it runs on the first routed model, as its stages do (requireModel).
     if (!model && requireModel && callPool.length) model = callPool[0].id;
     // No model at all (the role empty, Claude Code signed out): refused like every job, never Claude Code's own default.
-    if (!model && pick.refusal && !this.claude.mock) throw new JobModelRefusal(pick.refusal);
+    if (!model && pick.refusal && !this.harness.mock) throw new JobModelRefusal(pick.refusal);
     // The pick's effort travels with its model only: not with WORCA_AUTO_MODEL or the first routed model above.
     const effort = (model ? String(model).toLowerCase() === String(pick.model || '').toLowerCase() : pick.source === 'cli-decides') ? pick.effort : undefined;
     const fingerprint = this.isWorkspace
@@ -657,7 +657,7 @@ export class GraphOrchestrator extends RunHarness {
 
   /** One round: classifier call (one assembler-driven retry), match, proposal. */
   async _autoRound({ registry, models, requireModel = false, model, effort, fingerprint, extras, taskText, classify, round }) {
-    const runEngine = this.claude.engine || 'claude';
+    const runEngine = this.harness.engine || 'claude';
     const helper = helperEngineFor(runEngine, helperHarness());
     const input = {
       taskText, extras, fingerprint, models, requireModel, registry,
@@ -671,8 +671,8 @@ export class GraphOrchestrator extends RunHarness {
       // falls back to the scratch dir, text-only, exactly as before. (A workspace run adds
       // `workspace` (members + each checkout, ./repos/<key> under a detached run root) and,
       // under legacy mode, the non-primary worktrees as `addDirs`.)
-      model, ...(effort ? { effort } : {}), cwd: this.runCwd || this.pipeline.dir, repoLook: !!this.runCwd, mock: this.claude.mock,
-      ...(helper === runEngine && this.claude.bin ? { bin: this.claude.bin } : {}),   // the run's bin is the run engine's
+      model, ...(effort ? { effort } : {}), cwd: this.runCwd || this.pipeline.dir, repoLook: !!this.runCwd, mock: this.harness.mock,
+      ...(helper === runEngine && this.harness.bin ? { bin: this.harness.bin } : {}),   // the run's bin is the run engine's
       ...this._autoWorkspaceInput(),
       // Stop OR pause ends the call (the same composition every node spawn uses).
       signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal]),
@@ -817,7 +817,7 @@ export class GraphOrchestrator extends RunHarness {
     // (runnableOf); pinning that number keeps the node ids the tunables were remapped onto, even if Use moved meanwhile.
     const use = match && Number.isInteger(match.candidate.versionNo) ? match.candidate.versionNo : 'live';
     const resolved = await resolveGraph(this.projectDir, workflowId, registry, this.agentsDir, {
-      use, engine: this.claude.engine || 'claude', runModel: this.claude.model || null, isWorkspace: this.isWorkspace, overlay: { nodes: overlayNodes }, ignoreProjectOverrides: true, scripts: this.scriptRegistry,
+      use, engine: this.harness.engine || 'claude', runModel: this.harness.model || null, isWorkspace: this.isWorkspace, overlay: { nodes: overlayNodes }, ignoreProjectOverrides: true, scripts: this.scriptRegistry,
       claudeAuth: this._autoAuthState && this._resolveClaudeAuth() ? async () => ({ state: this._autoAuthState }) : this._resolveClaudeAuth(),
     });
     if (!this.humanInLoop) {
@@ -833,7 +833,7 @@ export class GraphOrchestrator extends RunHarness {
     await this._noteFactoryFallbacks(resolved.factoryNotes);
     const manifest = buildGraphManifest(this.resolved.template, this.resolved.agentsByKey, {
       overlays: { nodes: this.resolved.nodeCtx, wires: this.resolved.wires }, scripts: this.resolved.scriptsByKey,
-      engine: this.claude.engine || 'claude',
+      engine: this.harness.engine || 'claude',
     });
     // A fallback records what it saved (`saved`) and why (`reason`) beside via 'fallback'.
     manifest.auto = fallback
@@ -984,7 +984,7 @@ export class GraphOrchestrator extends RunHarness {
   /** The sign-in seam resolveGraph probes with: an injected `claudeAuth` always; the real probe only off mock, so a mock
    *  run (tools/test.mjs never sets WORCA_MOCK) never spawns `claude auth status`. */
   _resolveClaudeAuth() {
-    return this._claudeAuthInjected || !this.claude.mock ? this._claudeAuth : undefined;
+    return this._claudeAuthInjected || !this.harness.mock ? this._claudeAuth : undefined;
   }
 
   /** Model id → catalog label, for the factory warnings and the sign-in refusal. */
@@ -1009,7 +1009,7 @@ export class GraphOrchestrator extends RunHarness {
    *  logged, audited and kept with the pick warnings, as _noteFactoryFallbacks keeps its lines. Synchronous.
    *  @returns {string[]} the lines */
   _noteAutoPins(nodeCtx) {
-    const lines = autoPinWarnings(nodeCtx, { engine: this.claude.engine || 'claude', roleLabel: declaredRoleLabel });
+    const lines = autoPinWarnings(nodeCtx, { engine: this.harness.engine || 'claude', roleLabel: declaredRoleLabel });
     if (!lines.length) return lines;
     this._pickWarnings = [...(this._pickWarnings || []), ...lines];
     this.state.warnings = [...new Set([...lines, ...(this.state.warnings || [])])];
@@ -1028,7 +1028,7 @@ export class GraphOrchestrator extends RunHarness {
    *  @returns {string[]} the lines */
   _notePickDrops(saved) {
     this._pickWarnings = saved ?? pickDropWarnings(this.resolved.nodeCtx, {
-      engine: this.claude.engine || 'claude', quietTemplate: isReservedWorkflowId(this.workflowId), roleLabel: declaredRoleLabel,
+      engine: this.harness.engine || 'claude', quietTemplate: isReservedWorkflowId(this.workflowId), roleLabel: declaredRoleLabel,
     });
     this.state.warnings = [...new Set([...this._pickWarnings, ...(this.state.warnings || [])])];
     return this._pickWarnings;
@@ -1105,7 +1105,7 @@ export class GraphOrchestrator extends RunHarness {
   async _preflightScriptRuntimes() {
     // D13: in a mock run a card with a DECLARED mock spawns nothing (runScriptExecution returns before it
     // probes), so it needs no interpreter — the same condition, read the same way.
-    const mocked = mockEnabled({ mock: this.claude?.mock });
+    const mocked = mockEnabled({ mock: this.harness?.mock });
     const keys = [];
     for (const nc of Object.values(this.resolved?.nodeCtx || {})) {
       if (nc?.kind !== 'script' || nc.runtime !== 'python' || !nc.key || keys.includes(nc.key)) continue;
@@ -1126,7 +1126,7 @@ export class GraphOrchestrator extends RunHarness {
    */
   async _preflightMediaTools() {
     const lines = await mediaToolProblems(this.resolved?.nodeCtx, {
-      mocked: mockEnabled({ mock: this.claude?.mock }),
+      mocked: mockEnabled({ mock: this.harness?.mock }),
       tools: this.opts?.mediaTools || null,
     });
     if (lines.length) throw new Error(lines.join('\n'));
@@ -1413,7 +1413,7 @@ export class GraphOrchestrator extends RunHarness {
       // Claude run's point is unchanged and an older reader sees none.
       ...this._resumePointClaude(),
       // A run started as mock (a per-request `mock: true`) resumes as mock (the harness constructor).
-      ...(this.claude.mock ? { mock: true } : {}),
+      ...(this.harness.mock ? { mock: true } : {}),
       // Where the run executes (e2b only; a local point gains no key). Before the sandbox exists (a pause in
       // setup or in the capacity queue) the kind alone, so the run never resumes as local. A resumed run that
       // pauses again before it reconnected keeps the saved record (its parked sandbox).
@@ -1470,14 +1470,14 @@ export class GraphOrchestrator extends RunHarness {
 
   /** The resume point's `claude` blob, or nothing when every field is the default. */
   _resumePointClaude() {
-    const engine = this.claude.engine && !isDefaultHarness(this.claude.engine) ? this.claude.engine : null;
+    const engine = this.harness.engine && !isDefaultHarness(this.harness.engine) ? this.harness.engine : null;
     const c = {
-      ...(this.claude.model ? { model: this.claude.model } : {}),
-      ...(this.claude.effort ? { effort: this.claude.effort } : {}),
+      ...(this.harness.model ? { model: this.harness.model } : {}),
+      ...(this.harness.effort ? { effort: this.harness.effort } : {}),
       ...(engine ? { engine } : {}),
       // The consent rides while some step runs on a harness that needs it, a Claude-default run included.
       ...((engine || this._harnessPlan().engines.some((e) => !isDefaultHarness(e))) && this._allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
-      ...(this._modelForAll && this.claude.model ? { modelForAll: true } : {}),
+      ...(this._modelForAll && this.harness.model ? { modelForAll: true } : {}),
     };
     return Object.keys(c).length ? { claude: c } : {};
   }
@@ -2152,12 +2152,12 @@ export class GraphOrchestrator extends RunHarness {
         let designId = rec.prototype?.designId;
         if (!designId) {
           designId = createPrototypeDesign({ projectKey: this.state.projectKey || null, title: this.state.title || 'Feature', by,
-            models: this.claude?.model ? { model: this.claude.model, effort: this.claude.effort } : null });
+            models: this.harness?.model ? { model: this.harness.model, effort: this.harness.effort } : null });
           await keep(designId);
         }
         const text = await readReqs();
         const brief = prototypeBrief({ title: this.state.title, requirements: screenRequirements(criteriaList(text)), examples: criteriaExamples(text),
-          fail: this.claude?.mock === true && process.env.WORCA_MOCK_PROTO_FAIL === '1' });
+          fail: this.harness?.mock === true && process.env.WORCA_MOCK_PROTO_FAIL === '1' });
         const s = await startPrototypeBuild({ designId, brief, by, deps });
         return s.refused ? s : { ...s, designId };
       }),
@@ -2857,15 +2857,15 @@ export class GraphOrchestrator extends RunHarness {
    *  `request.internal`, where a fired ticket's model is read (F24). Effort has no /api/run field. */
   async _sliceRequestBase(featureId) {
     const extrasPaths = this.extrasFiles?.length ? await stageFeatureFiles(this.pipeline.dir, this.extrasFiles.map((f) => f.name), featureId) : [];
-    const engine = this.claude.engine;
+    const engine = this.harness.engine;
     const overlay = this._runOverlay();
     return {
       ...(this.guardrailsId ? { guardrailsId: this.guardrailsId } : {}),
-      ...(this.claude.model ? { model: this.claude.model } : {}),
+      ...(this.harness.model ? { model: this.harness.model } : {}),
       ...(engine && !isDefaultHarness(engine) ? { engine } : {}),
       // The person's OK to run an engine that cannot enforce the guardrails goes with that engine and guardrail set.
       ...(this._allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
-      ...(this.claude.mock ? { mock: true } : {}),
+      ...(this.harness.mock ? { mock: true } : {}),
       ...(this._night.optIn ? { nightMode: true } : {}),      // the run's mark; "Never on this run" stays on its one run
       // What the person gave this run that every later run of the feature needs too (a mockup attached to run 1 is
       // the brief of runs 2..N): the attached files (copies staged now for this feature, which outlive Archive), the
@@ -3339,7 +3339,7 @@ export class GraphOrchestrator extends RunHarness {
         // model the spawn will actually use, global default included. Live
         // catalog on purpose — a resume re-resolves the env the same way. One
         // settings + plugins-lock read per dispatch; never call this per entry.
-        endpointRouted: nc.kind === 'agent' ? modelHasBaseUrlRouting((modelPair ? modelPair.model : nc.model) || this.claude.model) : false,
+        endpointRouted: nc.kind === 'agent' ? modelHasBaseUrlRouting((modelPair ? modelPair.model : nc.model) || this.harness.model) : false,
         agentPrompt: nc.agentPrompt,
         tools: nc.tools,               // frontmatter grants MUST be stamped
         promptHints: nc.promptHints || '',
@@ -3389,9 +3389,9 @@ export class GraphOrchestrator extends RunHarness {
       onEvent: (e) => this._onAgentEvent(nc.key || node.kind, e, attr),
       harnessOpts: {
         // The run's bin belongs to the run's engine (as _helperSpawn rules): a step on another harness gets none.
-        bin: stepEngine === (this.claude.engine || 'claude') ? this.claude.bin : undefined,
+        bin: stepEngine === (this.harness.engine || 'claude') ? this.harness.bin : undefined,
         engine: stepEngine,
-        permissionMode: this.claude.permissionMode,
+        permissionMode: this.harness.permissionMode,
         ...(modelPair || this._nodeModelPair(nc)),
         ...this._modelGuardOpts(nc, node, executionId, modelPair, slice),
         permissionRules: this._spawnPermissionRules(stepEngine),
@@ -3400,7 +3400,7 @@ export class GraphOrchestrator extends RunHarness {
         envAllowlist: this.guardrails?.envScrub
           ? (this.mcpLayer?.allowlist?.length ? [...this.guardrails.envAllowlist, ...this.mcpLayer.allowlist] : this.guardrails.envAllowlist)
           : undefined,
-        mock: this.claude.mock,
+        mock: this.harness.mock,
         execEnv: this.execEnv || undefined,
       },
     };
@@ -4652,7 +4652,7 @@ export class GraphOrchestrator extends RunHarness {
    *  a memory defragment and a workspace scan answer the default harness alone, and so does a resolve that throws.
    *  Sets `this._gateNodes` to the resolved agent nodes. Calls only resolveGraph: it logs nothing and pushes no audit. */
   async _earlyHarnesses() {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     const alone = { engines: [dflt], steps: {}, signInBlocked: null };
     if (this.workflowId === AUTO_WORKFLOW_ID || this.memoryScope || this._isWorkspaceScan()) return alone;
     try {
@@ -4737,12 +4737,12 @@ export class GraphOrchestrator extends RunHarness {
       for (const [id, old] of Object.entries(this.resolved.nodeCtx || {})) {
         if (!nodes[id] || old.kind !== 'agent') continue;
         // A kept model keeps its harness (and its pin mark), so a one-harness run's cells stay byte-equal.
-        nodes[id] = { ...nodes[id], model: old.model, effort: old.effort, modelSource: old.modelSource, engine: old.engine || this.claude.engine || 'claude' };
+        nodes[id] = { ...nodes[id], model: old.model, effort: old.effort, modelSource: old.modelSource, engine: old.engine || this.harness.engine || 'claude' };
         if (old.pinned) nodes[id].pinned = true;
         else delete nodes[id].pinned;
       }
       const next = buildGraphManifest(fresh.template, fresh.agentsByKey, {
-        overlays: { nodes, wires: fresh.wires }, scripts: fresh.scriptsByKey, engine: this.claude.engine || 'claude',
+        overlays: { nodes, wires: fresh.wires }, scripts: fresh.scriptsByKey, engine: this.harness.engine || 'claude',
       });
       Object.assign(manifest, next);
       this._adoptResolvedGraph({ ...fresh, nodes });
@@ -4796,7 +4796,7 @@ export class GraphOrchestrator extends RunHarness {
           readStory({
             storyKey: this.pipeline.id, text: refine.text, register: guideRegister(refine.role || this.runShape.lead),
             viewer: this._runStarter(),
-          }, { mock: !!this.claude.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, read.skip.signal]) }),
+          }, { mock: !!this.harness.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, read.skip.signal]) }),
           new Promise((resolve) => read.skip.signal.addEventListener('abort', () => resolve(null), { once: true })),
         ]);
       } finally {
@@ -4918,7 +4918,7 @@ export class GraphOrchestrator extends RunHarness {
       const ids = storyOpenIds(story);
       const result = await fillStory({
         storyKey: this.pipeline.id, text, kept: story.parts, register: story.register, viewer: this._runStarter(), ids,
-      }, { mock: !!this.claude.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, call.abort.signal]) });
+      }, { mock: !!this.harness.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, call.abort.signal]) });
       if (this._storyCall !== call) return { ok: false, code: 'STORY_STALE' };
       this._storyCall = null;
       if (this.abort.signal.aborted || this.pauseAbort.signal.aborted || !this._storyEditOpen()) return { ok: false, code: 'STORY_NOT_OPEN' };
@@ -4994,7 +4994,7 @@ export class GraphOrchestrator extends RunHarness {
       const result = await sizeStory({
         storyKey: this.pipeline.id, text, kept: story.parts, open: storyOpenIds(story), register: story.register,
         viewer: this._runStarter(),
-      }, { mock: !!this.claude.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, call.abort.signal]) });
+      }, { mock: !!this.harness.mock, signal: AbortSignal.any([this.abort.signal, this.pauseAbort.signal, call.abort.signal]) });
       if (this._storyCall !== call) return;
       this._storyCall = null;
       if (this.abort.signal.aborted || this.pauseAbort.signal.aborted || !this._storyEditOpen()) return;
@@ -5041,7 +5041,7 @@ export class GraphOrchestrator extends RunHarness {
       ? careSizeOf({ runSize: this.runShape?.size, requirementsRun: shapeRequirementsEligible(this.runShape), story: this._shapeRec.story })
       : this.runShape?.size;
     const start = await careStartAsk({
-      prompt: this.pipeline?.promptText, size, projectDir: this.projectDir, engine: this.claude.engine || 'claude',
+      prompt: this.pipeline?.promptText, size, projectDir: this.projectDir, engine: this.harness.engine || 'claude',
       fillNotes, effort: shaperSmallRunsOn(), criteria: this._recordMarked() && shaperSmallRunsOn(), deps: { warn: (m) => this._log('orchestrator', 'warn', m) },
     });
     const validate = careAnswerValidator(start, { effort: shaperSmallRunsOn(), sizedAt: () => this._careSizedAt ?? null, storyAt: () => this._careStoryAt ?? null });

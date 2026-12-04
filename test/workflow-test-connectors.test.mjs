@@ -255,9 +255,9 @@ test('a pretend try: only stand-ins in mcp.json, no secret anywhere in the spawn
   assert.deepEqual(Object.keys(orch.mcpLayer.servers), [pg]);
   assert.equal(orch.mcpLayer.servers[pg].command, process.execPath);
   // An engine that attaches stdio servers only judges the stand-in, never sentry's http server it never starts.
-  const engine = orch.claude.engine;
-  orch.claude.engine = 'codex';
-  try { assert.equal(orch._engineMcpRefusal(orch.mcpLayer), null); } finally { orch.claude.engine = engine; }
+  const engine = orch.harness.engine;
+  orch.harness.engine = 'codex';
+  try { assert.equal(orch._engineMcpRefusal(orch.mcpLayer), null); } finally { orch.harness.engine = engine; }
   // After that init, the switched-off copy is not "blocked by managed MCP policy"; only the stand-in has a status.
   const m = await readRunManifest(pipelineDir);
   assert.deepEqual((m.warnings || []).filter((w) => w.includes('blocked by managed MCP policy')), []);

@@ -4,7 +4,7 @@
 // reaches the very next review.
 //   model:  1. the configured deciderModel, while it is in the catalog AND runnable on this
 //              install (a bridged entry whose provider is not set up carries `needsSignIn`)
-//           2. the run's model (this.claude.model), verbatim like --model everywhere
+//           2. the run's model (this.harness.model), verbatim like --model everywhere
 //           3. null: the CLI's own default model
 //   effort: the configured deciderEffort, else medium (what the decider always ran at). An effort
 //           the resolved model's catalog entry does not offer falls back to medium too.

@@ -80,7 +80,7 @@ test('engine: a default body, or Claude named, passes no engine option', async (
     const o = runs.get(runId).orch;
     assert.equal('engine' in o.opts.claude, false, JSON.stringify(extra));
     assert.equal('allowUnguardedEngine' in o.opts.claude, false, JSON.stringify(extra));
-    assert.equal(o.claude.engine, 'claude');
+    assert.equal(o.harness.engine, 'claude');
     // wf_default's clarify node always asks a human (only `auto: true` skips it, and a
     // direct POST never sets that) — stop the run instead of waiting for it to finish on
     // its own; the wiring asserted above is this test's whole point.
@@ -121,7 +121,7 @@ test('engine: with the consent the same run starts on codex', async () => {
   assert.equal(r.status, 200);
   const { runId } = await r.json();
   const o = runs.get(runId).orch;
-  assert.equal(o.claude.engine, 'codex');
+  assert.equal(o.harness.engine, 'codex');
   assert.equal(o.opts.claude.allowUnguardedEngine, true);
   // Same reason as the test above: wf_default's clarify node blocks on a human answer.
   await post('/api/stop', { runId });
