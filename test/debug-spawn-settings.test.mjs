@@ -11,7 +11,7 @@ import {
   settingsFile, debugSpawnEnabled, setDebugSpawnEnabled, effectiveDebugSpawn,
   assertDebugSpawnInput, DEFAULT_DEBUG_SPAWN_ENABLED,
 } from '../src/core/settings.mjs';
-import { debugSpawnEnabled as gateEnabled } from '../src/core/claude-runner.mjs';
+import { debugSpawnEnabled as gateEnabled } from '../src/core/engines/claude.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 

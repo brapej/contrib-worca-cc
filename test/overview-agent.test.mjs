@@ -7,7 +7,7 @@ import { normalizeOverview, generateOverview } from '../src/core/overview-agent.
 import { _resetForTests } from '../src/core/db.mjs';
 import { seedPipeline } from './helpers/db-seed.mjs';
 import { persistResults, persistDiffPatch } from '../src/core/results.mjs';
-import { buildClaudeArgs } from '../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 

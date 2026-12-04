@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { CAPTURE_KIT, crewFile, designDir, designWorkDir, kitDir } from '../src/core/design/paths.mjs';
 import { DESIGN_MAX_TURNS, DESIGN_TOOLS } from '../src/core/design/spawn-options.mjs';
 import { getBuild, getDesign, listAgents } from '../src/core/design/store.mjs';
@@ -14,8 +13,8 @@ import { designCaps } from '../src/core/design/limits.mjs';
 import { ASK_DENY_RULES } from '../src/core/ask/deny-rules.mjs';
 import { defaultGuardrailSetId, readGuardrailSet } from '../src/core/guardrail-store.mjs';
 import { guardrailsToPermissionRules } from '../src/core/guardrails.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
@@ -220,7 +219,7 @@ test('a kit contract on disk is named to the lead', async () => {
   assert.doesNotMatch(bare.calls[0].prompt, /Kit contract:/, 'no file, no line');
 });
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const classed = (message, errorClass) => Object.assign(new Error(message), { errorClass });
 
 test('a transient error resumes the lead once: the continue prompt on its session, the first prompt with none', async () => {
@@ -291,7 +290,7 @@ test('M8: auth, quota and model errors pause the whole build as usage_limit does
   for (const c of ['auth', 'quota', 'model']) {
     const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=2', deps: {
       maxBuildersFor: () => 1,
-      runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') ? Promise.reject(classed(`mock ${c}`, c)) : runClaude({ ...o, mock: true }))),
+      runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') ? Promise.reject(classed(`mock ${c}`, c)) : runLegacy({ ...o, mock: true }))),
     } });
     assert.deepEqual(await build.run(), { status: 'paused', reason: c }, c);
     assert.equal(calls.some((o) => o.cwd.endsWith('features')), false, `${c}: nothing more spawns`);
@@ -302,7 +301,7 @@ test('M8: auth, quota and model errors pause the whole build as usage_limit does
 test('M8: a network error resumes that agent once, as a rate limit does; a retry before any session starts over', async () => {
   let n = 0;
   const { build, calls } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: {
-    runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') && ++n === 1 ? Promise.reject(classed('fetch failed', 'network')) : runClaude({ ...o, mock: true }))),
+    runStep: asLegacyRunner((o) => (o.cwd.endsWith('hero') && ++n === 1 ? Promise.reject(classed('fetch failed', 'network')) : runLegacy({ ...o, mock: true }))),
   } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   const hero = calls.filter((o) => o.cwd.endsWith('hero'));

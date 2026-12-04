@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { cleanRunEnv, composeSpawnEnv } from '../src/core/engines/spawn.mjs';
 import { isReservedModelEnvKey } from '../src/core/model-env.mjs';
 import { runScratchDir, removeRunScratch, scanStrayEntries, playwrightSocketsDir } from '../src/core/run-manifest.mjs';

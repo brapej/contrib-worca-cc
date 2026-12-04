@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { runOpencodeProcess, createOpencodeNormalizer, opencodeChat, opencodeProviderSignInEnv, OPENCODE_ASK_LOCKDOWN } from '../src/core/engines/opencode.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { runGooseProcess, buildGooseArgs, gooseChat, gooseChatModelProblem, GOOSE_ASK_LOCKDOWN } from '../src/core/engines/goose.mjs';
 import { providerEnvPrefixes, chatSignInEnv } from '../src/core/engines/chat-descriptor.mjs';
 import { buildSpawnEnv } from '../src/core/engines/spawn.mjs';
@@ -107,7 +107,7 @@ test('runClaude forwards the thread\'s serverAliasSeed to an opencode chat spawn
     const fake = fakeOpencode(dir, 'hi', { version: '2.3.2' });
     process.env.ANTHROPIC_API_KEY = 'sk-ant-test';
     try {
-      await runClaude({ cwd: dir, bin: fake.bin, prompt: 'p', model: 'aifarm-msp/DeepSeek-V4-Flash-0731', askLockdown: true, sandbox: 'read-only',
+      await runLegacy({ cwd: dir, bin: fake.bin, prompt: 'p', model: 'aifarm-msp/DeepSeek-V4-Flash-0731', askLockdown: true, sandbox: 'read-only',
         engine: 'opencode', mcpConfigPath: mcpFile(dir), envScrub: true, envAllowlist: [], serverAliasSeed: 'ask_2867fe2b' });
     } finally { delete process.env.ANTHROPIC_API_KEY; }
     return Object.keys(fake.config().mcp)[0];

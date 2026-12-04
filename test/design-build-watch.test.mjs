@@ -9,17 +9,16 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { countLayers } from '../src/core/design/draft.mjs';
 import { designWorkDir, distDir, sectionDir } from '../src/core/design/paths.mjs';
 import { getBuild, getDesign } from '../src/core/design/store.mjs';
 import { createWorkWatcher } from '../src/core/design/watch.mjs';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const isBuilder = (o, id) => o.cwd.endsWith(`${sep}sections${sep}${id}`);
 const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
 

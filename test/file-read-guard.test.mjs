@@ -9,8 +9,8 @@ import { join, posix } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateFileRead, readGuardHookEntry, guardDecisionsCover, readGuardDecisions } from '../src/core/file-read-guard.mjs';
-import { buildSettingsPayload, buildClaudeArgs, planClaudeInvocation, runClaude } from '../src/core/claude-runner.mjs';
-import { stageClaudeInvocation } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { stageClaudeInvocation, buildSettingsPayload, buildClaudeArgs, planClaudeInvocation } from '../src/core/engines/claude.mjs';
 import { REQUIREMENTS_READ_DENY_RULES, ASK_DENY_RULES, askPathDenied } from '../src/core/ask/deny-rules.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -284,7 +284,7 @@ test('the decision log lives in a private folder the server chooses, named in th
 
 test('runClaude refuses readGuard on an engine that cannot carry it', async () => {
   for (const engine of ['codex', 'cursor', 'gemini']) {
-    await assert.rejects(runClaude({ cwd: tmpdir(), prompt: 'p', engine, readGuard: join(tmpdir(), 'a.pdf') }), /readGuard/, engine);
+    await assert.rejects(runLegacy({ cwd: tmpdir(), prompt: 'p', engine, readGuard: join(tmpdir(), 'a.pdf') }), /readGuard/, engine);
   }
 });
 
@@ -325,7 +325,7 @@ test('runClaude forwards readGuard into the spawn argv (fake claude)', POSIX, as
   const prev = { mock: process.env.WORCA_MOCK, orch: process.env.ORCH_MOCK, broker: process.env.WORCA_BROKER_URL };
   delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; delete process.env.WORCA_BROKER_URL;
   try {
-    await runClaude({ cwd: dir, prompt: 'hi', bin, readGuard: join(dir, 'ratt_0123456789ab.pdf'), permissionRules: { deny: ['Read(~/.aws/**)'] }, noSessionPersistence: true });
+    await runLegacy({ cwd: dir, prompt: 'hi', bin, readGuard: join(dir, 'ratt_0123456789ab.pdf'), permissionRules: { deny: ['Read(~/.aws/**)'] }, noSessionPersistence: true });
   } finally {
     for (const [k, v] of [['WORCA_MOCK', prev.mock], ['ORCH_MOCK', prev.orch], ['WORCA_BROKER_URL', prev.broker]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
@@ -360,7 +360,7 @@ console.log(JSON.stringify({ type: 'result', result: codes.join(','), total_cost
   const events = [];
   let res;
   try {
-    res = await runClaude({ cwd: dir, prompt: 'hi', bin, readGuard: copy, onEvent: (e) => events.push(e) });
+    res = await runLegacy({ cwd: dir, prompt: 'hi', bin, readGuard: copy, onEvent: (e) => events.push(e) });
   } finally {
     for (const [k, v] of [['WORCA_MOCK', prev.mock], ['ORCH_MOCK', prev.orch], ['WORCA_BROKER_URL', prev.broker]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }

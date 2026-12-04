@@ -11,7 +11,6 @@ import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from
 import { join } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
 import { encodePNG } from '../assets/promo-kit/tools/analyze.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { stagePictureKit } from '../src/core/design/kit.mjs';
@@ -19,7 +18,7 @@ import { PICTURE_KIT, designWorkDir, distDir, madeDir, picturesDir } from '../sr
 import { createPictureDesk, readKeptPicture } from '../src/core/design/pictures.mjs';
 import { getBuild, getDesign, listAgents, listPictures, updateDesign } from '../src/core/design/store.mjs';
 import { ImagesError } from '../src/core/images.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const png = (w, h) => Buffer.from(encodePNG(w, h, new Uint8Array(w * h * 3).fill(90)));
@@ -31,7 +30,7 @@ const kit = (cwd, args) => new Promise((res) => execFile(process.execPath, [join
 const planning = (o) => o.prompt.startsWith('Plan a new design') && /^Picture kit: \.kit\/picture\.mjs$/m.test(o.prompt);
 const asking = (list, seen = []) => async (o) => {
   if (planning(o)) for (const [name, shape] of list) seen.push(await kit(o.cwd, [name, shape, `A test picture of ${name}, no text`]));
-  return runClaude({ ...o, mock: true });
+  return runLegacy({ ...o, mock: true });
 };
 const pictureLedger = (bid) => prepare("SELECT COUNT(*) AS n FROM design_cost_ledger WHERE build_id = ? AND model = 'gpt-image-2.6-flare'").get(bid).n;
 
@@ -74,7 +73,7 @@ test('3 a hand-written ask with a bad shape gets its done file only, and the rou
       writeFileSync(t, JSON.stringify({ v: 1, name: 'x', shape: 'round', prompt: 'p', at: new Date().toISOString() })); renameSync(t, join(P, 'x.ask.json'));
       await waitUntil(() => { try { done = JSON.parse(readFileSync(join(P, 'x.done.json'), 'utf8')); return true; } catch { return false; } });
     }
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   };
   const { build, frames } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(runClaudeX) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
@@ -152,7 +151,7 @@ const askingLong = (h, seen = [], then = () => {}) => async (o) => {
     await waitUntil(() => h.signal !== null);
     then();
   }
-  return runClaude({ ...o, mock: true });
+  return runLegacy({ ...o, mock: true });
 };
 const doneOf = (d, name) => JSON.parse(readFileSync(join(picturesDir(d.id), `${name}.done.json`), 'utf8'));
 const lastOf = (frames, type) => frames.findLastIndex((f) => f.type === type);
@@ -165,7 +164,7 @@ test('4b a booking writes the round\'s cost at once, and a limit it reaches halt
       abortedAtAnswer = o.signal.aborted;
       rowCost = getBuild(build.id).costUsd;
     }
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   };
   const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(asks), readCaps: async () => ({ perRunCapUsd: 0.03, totalCapUsd: null }) } });
   assert.deepEqual(await build.run(), { status: 'paused', reason: 'total-limit' });
@@ -194,7 +193,7 @@ test('5b a Stop while the call waits on the spend gate: the service is never han
       void build.stop();
       release();
     }
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   };
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...h.deps, teamTotalGate, runStep: asLegacyRunner(lead) } });
   let timer;
@@ -289,7 +288,7 @@ test('10 the switch turned off mid-round takes effect at the next ask: refused, 
       updateDesign(d.id, { pictures: false });
       seen.push(await kit(o.cwd, ['a', 'wide', 'A test picture of a, no text']));
     }
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   };
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=1', deps: { ...on, runStep: asLegacyRunner(lead) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });

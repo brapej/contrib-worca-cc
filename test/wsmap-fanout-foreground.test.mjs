@@ -14,8 +14,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { useTempHome } from './helpers/temp-home.mjs';
-import { _runOptsForTests as runOpts, fanOutSpawnEnv } from '../src/core/phases.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { fanOutSpawnEnv } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { resolveGraph } from '../src/core/workflows.mjs';
 import { loadAgentRegistry, DEFAULT_AGENTS_DIR } from '../src/core/agent-registry.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -76,7 +77,7 @@ async function childFlag(node, { ambient, claudeOpts = {} } = {}) {
   delete process.env.WORCA_MOCK;                                   // must reach runReal, not runMock
   if (ambient === undefined) delete process.env[FLAG]; else process.env[FLAG] = ambient;
   try {
-    await runClaude({ ...runOpts({ projectDir: dir, claudeOpts: { ...claudeOpts, bin }, node }, CALL), onEvent: () => {} });
+    await runLegacy({ ...runOpts({ projectDir: dir, claudeOpts: { ...claudeOpts, bin }, node }, CALL), onEvent: () => {} });
   } finally {
     if (prev.mock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prev.mock;
     if (prev.flag === undefined) delete process.env[FLAG]; else process.env[FLAG] = prev.flag;

@@ -12,14 +12,13 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { writeGraphWorkflow } from '../src/core/workflows.mjs';
 import { writeState } from '../src/core/artifacts.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { reviewQuality } from '../src/core/stats.mjs';
 import { roleCounts } from '../src/shared/review/findings.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -82,7 +81,7 @@ let orch = null;
 before(async () => {
   const { id: workflowId } = await writeGraphWorkflow({ ...GRAPH });
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     // The recorded verdict replaces the mock reviewer's: the orchestrator reads it only after every slice has returned.
     const role = marker(o.prompt, 'MOCK_PERSPECTIVE');
     const json = marker(o.prompt, 'MOCK_JSON');

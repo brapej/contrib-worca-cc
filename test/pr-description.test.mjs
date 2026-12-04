@@ -15,7 +15,7 @@ import { seedPipeline } from './helpers/db-seed.mjs';
 import { persistResults, persistDiffPatch } from '../src/core/results.mjs';
 import { writeReview } from '../src/core/artifacts.mjs';
 import { AUX_EFFORT } from '../src/core/model-env.mjs';
-import { buildClaudeArgs } from '../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 

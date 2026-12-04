@@ -6,7 +6,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -21,7 +21,7 @@ test('§7.6 the mock produces the three-part MCP labels the pills render', async
   const attr = { nodeId: 'n1', stepIndex: 0, cycle: 1, stepKey: '0:n1' };
   const orch = createOrchestrator({ projectDir: dir });
   orch.state.steps.push({ key: attr.stepKey, nodeId: attr.nodeId, cycle: attr.cycle, status: 'running' });
-  await runClaude({ cwd: dir, mock: true, prompt: 'MOCK_ROLE: implementer',
+  await runLegacy({ cwd: dir, mock: true, prompt: 'MOCK_ROLE: implementer',
     onEvent: (e) => orch._onAgentEvent('implementer', e, attr) });
 
   // MAIN agent: a named skill AND an MCP tool (so the group-header row exercises both).

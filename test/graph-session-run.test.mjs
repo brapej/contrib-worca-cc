@@ -12,8 +12,7 @@ import { tracePath, readTrace } from '../src/core/session-trace.mjs';
 import { runAgentExecution, memberInfo, _testing as execT } from '../src/core/graph/executor.mjs';
 import { _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { skillSetFixture } from './helpers/skill-sets.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const SID = 's_aaaaaaaa';
@@ -156,7 +155,7 @@ test('v2 — C30: a session degraded by repeated no-dispatch turns runs its retr
   mockT.behave = ({ agentType }) => (agentType.startsWith('worca-x-n_impl-1-') ? 'no-dispatch' : null);
   const plain = [];
   const execs = [];
-  execT.runStep = asLegacyRunner(async (opts) => { plain.push(opts); return runClaude(opts); });
+  execT.runStep = asLegacyRunner(async (opts) => { plain.push(opts); return runLegacy(opts); });
   try {
     const orch = createOrchestrator({ projectDir: gitDir('sessdeg'), workflowId: 'wf_sess_run', prompt: 'demo', auto: true, claude: { mock: true } });
     orch.on('exec', (e) => execs.push(e));

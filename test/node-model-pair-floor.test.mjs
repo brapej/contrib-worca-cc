@@ -41,7 +41,7 @@ test('Model for all and a run model still win', () => {
 });
 
 test('runOpts carries cliDefault to the adapter only when the pair set it', async () => {
-  const { runOpts } = await import('../src/core/phases.mjs');
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
   const opts = (c) => runOpts({ projectDir: '/p', claudeOpts: c }, { role: 'implementer', prompt: 'p', systemPrompt: 's' });
   assert.equal(opts({ cliDefault: true }).cliDefault, true);
   assert.equal('cliDefault' in opts({ model: 'gpt-5.5' }), false);

@@ -11,13 +11,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
 import { encodePNG } from '../assets/promo-kit/tools/analyze.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { picturesDir } from '../src/core/design/paths.mjs';
 import { listPictures } from '../src/core/design/store.mjs';
 import { imagesReady } from '../src/core/images.mjs';
 import { updateImages } from '../src/core/settings.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 
 useDesignEnv(after);
@@ -37,7 +36,7 @@ const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, WO
 const sandbox = tmpDir('worca-mock-pictures-');
 before(() => { process.env.HOME = sandbox; process.env.USERPROFILE = sandbox; process.env.WORCA_TEST_ALLOW_HOME_FALLBACK = '1'; });
 after(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; rmSync(sandbox, { recursive: true, force: true }); });
-const seenRun = (texts) => async (o) => { const r = await runClaude({ ...o, mock: true }); texts.push(r?.text ?? ''); return r; };
+const seenRun = (texts) => async (o) => { const r = await runLegacy({ ...o, mock: true }); texts.push(r?.text ?? ''); return r; };
 test('1 a slow picture: the command ends with 3, the lead waits again with the name alone, one ask, one picture', async () => {
   const slow = { ...on, generatePicture: async (o) => { await sleep(900, o.signal); return gen(o); } };
   const d = newDesign(); const texts = [];
@@ -91,7 +90,7 @@ function stubWork(codes) {
   return w;
 }
 const argvOf = (w) => (existsSync(join(w, 'argv.ndjson')) ? readFileSync(join(w, 'argv.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
-const lead = (w, prompt, extra = {}) => { const ev = []; return runClaude({ mock: true, cwd: w, systemPrompt: 'MOCK_ROLE: design-lead', prompt, onEvent: (e) => ev.push(e), ...extra }).then((r) => ({ r, ev })); };
+const lead = (w, prompt, extra = {}) => { const ev = []; return runLegacy({ mock: true, cwd: w, systemPrompt: 'MOCK_ROLE: design-lead', prompt, onEvent: (e) => ev.push(e), ...extra }).then((r) => ({ r, ev })); };
 
 test('4 the kit gets one argument per field, the name alone after a 3, a wait only from 1 to 100000, once per session', async () => {
   const w = stubWork([1, 3, 0]);
@@ -129,7 +128,7 @@ test('5 a last code other than 0 or 1 fails the lead, the name alone runs 20 tim
   assert.equal(argvOf(u).length, 1);
   const h = stubWork(['hang']);
   const ac = new AbortController(); const ev = [];
-  const p = runClaude({ mock: true, cwd: h, systemPrompt: 'MOCK_ROLE: design-lead', prompt, signal: ac.signal, onEvent: (e) => ev.push(e) });
+  const p = runLegacy({ mock: true, cwd: h, systemPrompt: 'MOCK_ROLE: design-lead', prompt, signal: ac.signal, onEvent: (e) => ev.push(e) });
   await waitUntil(() => existsSync(join(h, 'argv.ndjson')));
   const t0 = Date.now();
   ac.abort();

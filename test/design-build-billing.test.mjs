@@ -10,14 +10,13 @@ import { basename } from 'node:path';
 import express from 'express';
 import { framesOf, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
 import { currentBillTo, currentOwner, withBillTo } from '../src/core/billing.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { processBudgetUsd } from '../src/core/design/cost.mjs';
 import { designDir, designWorkDir } from '../src/core/design/paths.mjs';
 import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild, getDesign, updateBuild } from '../src/core/design/store.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 const registries = [];
 const servers = [];
@@ -43,7 +42,7 @@ function mk({ claimDir = () => {}, deps = {} } = {}) {
       ...deps,
       runStep: asLegacyRunner((o) => {
         spawns.push({ bill: currentBillTo(), owner: currentOwner(), max: o.maxBudgetUsd, kind: o.spawnKind });
-        return runClaude({ ...o, mock: true });
+        return runLegacy({ ...o, mock: true });
       }),
     },
   });

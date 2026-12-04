@@ -10,7 +10,6 @@ import { runStep } from '../harness/run-step.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 import { helperCall } from '../helper-call/index.mjs';
 import { capabilities, stepNotices } from '../helper-call/profiles.mjs';
 import { addCost } from '../helper-call/cost.mjs';
@@ -233,20 +232,20 @@ const CALL_KEYS = new Set(['cwd', 'prompt', 'model', 'systemPrompt', 'tools', 'a
  * @returns {Readonly<object>}
  */
 export function interviewCallRequest(kind, args = {}, { keepUserSettings = false } = {}) {
-  if (!Object.hasOwn(CALL_KINDS, kind)) throw new TypeError(`interviewCallOptions: unknown kind ${JSON.stringify(kind)}`);
-  for (const k of Object.keys(args)) if (!CALL_KEYS.has(k)) throw new TypeError(`interviewCallOptions: unknown option "${k}"`);
+  if (!Object.hasOwn(CALL_KINDS, kind)) throw new TypeError(`interviewCallRequest: unknown kind ${JSON.stringify(kind)}`);
+  for (const k of Object.keys(args)) if (!CALL_KEYS.has(k)) throw new TypeError(`interviewCallRequest: unknown option "${k}"`);
   const guarded = Object.hasOwn(args, 'readGuard');
   if (guarded && (typeof args.readGuard !== 'string' || !isAbsolute(args.readGuard))) {
-    throw new TypeError('interviewCallOptions: readGuard must be the absolute path of the one file the call may read');
+    throw new TypeError('interviewCallRequest: readGuard must be the absolute path of the one file the call may read');
   }
   const def = CALL_KINDS[kind]();
   const { cwd, prompt, model } = args;
   const pick = (k) => (args[k] !== undefined ? args[k] : def[k]);
   const tools = pick('tools');
-  if (!Array.isArray(tools)) throw new TypeError('interviewCallOptions: tools must be an array');
+  if (!Array.isArray(tools)) throw new TypeError('interviewCallRequest: tools must be an array');
   // A8 §9: a file read allows one Read rule naming its copy; without the override the allow list is the tools, as before.
   const allowed = args.allowedTools !== undefined ? args.allowedTools : tools;
-  if (!Array.isArray(allowed)) throw new TypeError('interviewCallOptions: allowedTools must be an array');
+  if (!Array.isArray(allowed)) throw new TypeError('interviewCallRequest: allowedTools must be an array');
   const maxTurns = pick('maxTurns');
   const rules = args.permissionRules ? rulesFromClaude(args.permissionRules) : null;
   return makeRequest({
@@ -267,11 +266,6 @@ export function interviewCallRequest(kind, args = {}, { keepUserSettings = false
       },
     },
   });
-}
-
-/** interviewCallRequest as the runner's older options (keys whose value is undefined left out): what tests and the replay tool read. */
-export function interviewCallOptions(kind, args = {}, opts = {}) {
-  return legacyFromRequest(interviewCallRequest(kind, args, opts));
 }
 
 /**

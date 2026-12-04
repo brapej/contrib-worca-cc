@@ -22,10 +22,9 @@ import {
   isReservedModelEnvKey, prepareModelEnv,
 } from '../src/core/model-env.mjs';
 import {
-  ctxSubagentModel, subagentModelDirective, fanOutDirective,
-  ctxEndpointRouted, sameEndpointSubagentDirective,
-  _runOptsForTests as runOpts,
+  ctxSubagentModel, subagentModelDirective, fanOutDirective, ctxEndpointRouted, sameEndpointSubagentDirective,
 } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { setStep, setNodeModel, readConfig, readRunConfig } from '../src/core/config.mjs';
 import { sanitizeNodeDefaults, resolveGraph, writeGraphWorkflow } from '../src/core/workflows.mjs';
 import { _resetForTests } from '../src/core/db.mjs';

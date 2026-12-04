@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { portsFnFor } from '../../src/shared/graph/ports.mjs';
 import { indexByKey, normalizeAgentMeta } from '../../src/shared/graph/agent-meta.mjs';
-import { MOCK_WRITER_ROLES } from '../../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../../src/core/engines/mock.mjs';
 import { loadScriptRegistry } from '../../src/core/script-registry.mjs';
 
 const AGENTS_DIR = fileURLToPath(new URL('../../agents/', import.meta.url));

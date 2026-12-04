@@ -13,8 +13,9 @@ import { openTryLog, pendingTryLogRedactor, redactTryLog, redactTryLogRetrying, 
 import { RunHarness } from '../src/core/run-harness.mjs';
 import { composeSpawnEnv } from '../src/core/engines/spawn.mjs';
 import { SETTINGS_IGNORED_FILE, isSettingsIgnoredFile } from '../src/core/workflow-tests/try-guard-env.mjs';
-import { runOpts, taskHeader, fanOutDirective, PLUGINS_OFF_SOURCES } from '../src/core/phases.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { taskHeader, fanOutDirective, PLUGINS_OFF_SOURCES } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 process.env.WORCA_HOST_GUARD = '0';   // as spawn-args.test.mjs: this file's feature only
@@ -155,7 +156,7 @@ test('runClaude forwards pluginsOff: --setting-sources project,local, the helper
   delete process.env.WORCA_MOCK;
   process.env.CLAUDE_CONFIG_DIR = cfg;
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', allowedTools: ['Bash'], settingSources: [...PLUGINS_OFF_SOURCES], pluginsOff: true });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', allowedTools: ['Bash'], settingSources: [...PLUGINS_OFF_SOURCES], pluginsOff: true });
   } finally {
     if (prev.mock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prev.mock;
     if (prev.cfg === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = prev.cfg;

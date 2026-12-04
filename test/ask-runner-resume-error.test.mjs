@@ -5,7 +5,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createTurnReducer } from '../src/core/ask/events.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -41,7 +41,7 @@ test('bogus --resume: the runner rejects with the stderr text; the reducer shows
   const frames = [];
   const reducer = createTurnReducer({ onFrame: (f) => frames.push(f) });
   await assert.rejects(
-    () => runClaude({ bin, cwd: dir, prompt: 'hi', resumeSessionId: ZERO, onEvent: (e) => reducer.push(e) }),
+    () => runLegacy({ bin, cwd: dir, prompt: 'hi', resumeSessionId: ZERO, onEvent: (e) => reducer.push(e) }),
     (err) => {
       assert.match(err.message, /exited with code 1: No conversation found with session ID/);
       assert.equal(err.stream, 'err');
@@ -67,7 +67,7 @@ test('a healthy run through the same fake-bin path resolves and the reducer sees
   ].join('\n');
   const bin = await fakeBin(dir, { stdout: ok, code: 0 });
   const reducer = createTurnReducer({ onFrame: () => {} });
-  const r = await runClaude({ bin, cwd: dir, prompt: 'hi', resumeSessionId: 'sess-1', onEvent: (e) => reducer.push(e) });
+  const r = await runLegacy({ bin, cwd: dir, prompt: 'hi', resumeSessionId: 'sess-1', onEvent: (e) => reducer.push(e) });
   assert.deepEqual(r, { text: 'hi back', exitCode: 0 });
   const s = reducer.finish();
   assert.equal(s.sawAssistant, true);
@@ -78,7 +78,7 @@ test('a healthy run through the same fake-bin path resolves and the reducer sees
 test('a claude binary that is not there: the network class (a run pauses), plus the reason in words for a chat', async () => {
   const dir = tmpDir('ask-no-claude-');
   const missing = join(dir, 'claude');
-  const err = await runClaude({ bin: missing, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
+  const err = await runLegacy({ bin: missing, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
   assert.ok(err instanceof Error);
   assert.equal(err.errorClass, 'network');
   assert.equal(err.notInstalled, `Claude Code is not installed: ${missing} was not found. Install it, or set WORCA_CLAUDE_BIN to its path.`);

@@ -316,7 +316,7 @@ test('renderMemoryBlock: parser contract (heading, one intro line, one dir line 
 });
 
 import { setMemoryExtra, memoryBlockTeamSentence } from '../src/core/memory-store.mjs';
-import { memoryDirsFromPrompt } from '../src/core/claude-runner.mjs';
+import { memoryDirsFromPrompt } from '../src/core/engines/mock.mjs';
 
 test('setMemoryExtra: one extra key set or dropped in place — source/updated/body kept, no snapshot, no counter bump, compare-and-swap', async () => {
   const r = await root();

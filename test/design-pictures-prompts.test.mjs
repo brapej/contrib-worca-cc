@@ -7,7 +7,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import {
   MADE_PICTURES, builderSystemPrompt, integratePrompt, leadChangePrompt, leadPlanPrompt, leadSystemPrompt,
 } from '../src/core/design/prompts.mjs';
-import { designSpawnOptions } from '../src/core/design/spawn-options.mjs';
+import { designSpawnOptions } from './helpers/legacy-views.mjs';
 
 useTempHome(after);
 const D = 'd_0123456789ab';

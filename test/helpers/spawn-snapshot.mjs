@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { _spawnTap } from '../../src/core/claude-runner.mjs';
+import { _spawnTap } from '../../src/core/harness/run-step.mjs';
 
 export const REPO = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 export const ARGV_DIR = join(REPO, 'test', 'fixtures', 'argv-snapshots');

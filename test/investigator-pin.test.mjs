@@ -10,8 +10,9 @@ import { join } from 'node:path';
 
 import { useTempHome } from './helpers/temp-home.mjs';
 import { checkRows } from './helpers/rows.mjs';
-import { buildClaudeArgs, planClaudeInvocation } from '../src/core/claude-runner.mjs';
-import { INVESTIGATOR_AGENT, ctxSubagentEffort, investigatorAgents, fanOutDirective, runOpts } from '../src/core/phases.mjs';
+import { buildClaudeArgs, planClaudeInvocation } from '../src/core/engines/claude.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { INVESTIGATOR_AGENT, ctxSubagentEffort, investigatorAgents, fanOutDirective } from '../src/core/phases.mjs';
 import { resolveGraph } from '../src/core/workflows.mjs';
 import { loadAgentRegistry, DEFAULT_AGENTS_DIR } from '../src/core/agent-registry.mjs';
 import { createOrchestrator, resolvedFromManifest } from '../src/core/orchestrator.mjs';

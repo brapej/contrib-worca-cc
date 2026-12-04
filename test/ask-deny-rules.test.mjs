@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASK_DENY_RULES, RUN_READ_DENY_RULES, REQUIREMENTS_READ_DENY_RULES, askDenyGlobs, askPathDenied, globMatcher } from '../src/core/ask/deny-rules.mjs';
-import { ASK_DENY_RULES as SPAWN_RULES, buildAskSpawnOptions } from '../src/core/ask/spawn.mjs';
+import { ASK_DENY_RULES as SPAWN_RULES } from '../src/core/ask/spawn.mjs';
+import { buildAskSpawnOptions } from './helpers/legacy-views.mjs';
 
 const HOME = '/Users/zed';
 const W = '/Users/zed/.worca-cc';

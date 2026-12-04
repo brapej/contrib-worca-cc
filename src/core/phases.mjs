@@ -14,7 +14,6 @@
 // prompt so the system prompt is never empty. Interface is locked by docs/ARCHITECTURE.md §3.5.
 
 import { makeRequest } from './harness/request.mjs';
-import { legacyFromRequest } from './harness/legacy.mjs';
 import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';
 import { rulesFromClaude } from './harness/rules.mjs';
 import { resolveModelEnv, bridgedModelInfo } from './config.mjs';
@@ -832,7 +831,7 @@ export function askFormsBlock(forms, { path: askPath } = {}) {
 
 /**
  * The one repair round a refused form ask gets (spec §5 gate 2): the exact error
- * list plus the data schema, and the SAME file to rewrite. Rendered by runOpts
+ * list plus the data schema, and the SAME file to rewrite. Rendered by stepRequest
  * for BOTH engines — a clarifier never has questionsEnabled, so it could not
  * ride questionsPromptBlock. '' when nothing is being repaired, which is what
  * keeps every other prompt byte-identical. PURE.
@@ -854,7 +853,7 @@ export function formRepairBlock(ctx) {
 
 /**
  * Ask-then-resume prompt block for a questions-enabled node (spec 2026-07-11).
- * Appended by runOpts, so EVERY producer/verifier runner inherits it with no
+ * Appended by stepRequest, so EVERY producer/verifier runner inherits it with no
  * per-runner edits. ctx fields (set by the orchestrator per attempt):
  *   questionsEnabled  gate (node.askQuestions minus clarifier/decomposed/auto)
  *   questionsFile     absolute path for THIS round's questions JSON; null when
@@ -1129,13 +1128,6 @@ export function stepRequest(ctx, { role, prompt, systemPrompt, allowedTools }) {
     test: { mock: c.mock, mockWriteTargets: workspaceWriteTargetsFor(ctx) },
   });
 }
-
-/** A pipeline step's options in the runner's older shape (tests read it): the step request, read back. */
-export function runOpts(ctx, args) {
-  return legacyFromRequest(stepRequest(ctx, args));
-}
-
-export const _runOptsForTests = runOpts;
 
 /** P1 (S9): a Folder run's task-prompt note — the copy has no git, even where the role instructions say "run git".
  *  '' unless ctx.workMode === 'folder' (P3 adds its 'none' note beside it). Exported for testing. */

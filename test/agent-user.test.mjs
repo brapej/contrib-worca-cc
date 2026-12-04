@@ -10,8 +10,8 @@ import { join, delimiter } from 'node:path';
 import {
   agentIdentity, resolveOnPath, agentSpawn, killAgentGroup, killAgentGroupSync, shareWithAgent, assertOwnFolders,
 } from '../src/core/agent-user.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
-import { runOpts } from '../src/core/phases.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const POSIX = { skip: process.platform === 'win32' ? 'sudo and the fake bins are POSIX' : false };
@@ -170,7 +170,7 @@ test('runClaude asAgent: the spawn goes through sudo as the agent, with the agen
   await chmod(bin, 0o755);
   await fakeSudo(dir, log);
   await withAgentEnv(dir, async () => {
-    await runClaude({ cwd: dir, bin, prompt: 'p', asAgent: true });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', asAgent: true });
   });
   const argv = (await readFile(log, 'utf8')).trim();
   assert.ok(argv.startsWith(`-n -E -u worca-agent -- ${bin} `), argv);
@@ -186,9 +186,9 @@ test('runClaude without asAgent, or with no agent user configured, never calls s
   await writeFile(bin, '#!/bin/sh\nexit 0\n');
   await chmod(bin, 0o755);
   await fakeSudo(dir, log);
-  await withAgentEnv(dir, () => runClaude({ cwd: dir, bin, prompt: 'p' }));   // a server-side helper
+  await withAgentEnv(dir, () => runLegacy({ cwd: dir, bin, prompt: 'p' }));   // a server-side helper
   const prev = process.env.PATH;
   process.env.PATH = `${dir}${delimiter}${prev}`;
-  try { await runClaude({ cwd: dir, bin, prompt: 'p', asAgent: true }); } finally { process.env.PATH = prev; }   // no WORCA_AGENT_USER
+  try { await runLegacy({ cwd: dir, bin, prompt: 'p', asAgent: true }); } finally { process.env.PATH = prev; }   // no WORCA_AGENT_USER
   await assert.rejects(readFile(log, 'utf8'), { code: 'ENOENT' });
 });

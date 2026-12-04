@@ -12,7 +12,7 @@ import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { _testing, buildAgentPrompt } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { resolveShapeRequest } from '../src/core/shape/run.mjs';
 import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { snapshotVersion } from '../src/core/design/versions.mjs';

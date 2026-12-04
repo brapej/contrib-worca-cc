@@ -6,11 +6,10 @@ import { basename } from 'node:path';
 import { gitDir } from './git-dir.mjs';
 import { createOrchestrator } from '../../src/core/orchestrator.mjs';
 import { BRIEF_DIVIDER, SHARED_SESSION_PREAMBLE, SHARED_ROLE_HEADING } from '../../src/core/engines/session-dispatch.mjs';
-import { runClaude } from '../../src/core/claude-runner.mjs';
 import { _testing as execT } from '../../src/core/graph/executor.mjs';
 import { _testing as hostT } from '../../src/core/session-host.mjs';
 import { projectKey } from '../../src/core/store.mjs';
-import { asLegacyRunner, legacyOptionsOf } from './legacy-runner.mjs';
+import { asLegacyRunner, legacyOptionsOf, runLegacy } from './legacy-runner.mjs';
 
 /** → { starts, tokens, raw, hostedOk, sharedOk, briefs, rows, deliveries, artifacts }. `raw`/`briefs` hold every brief of the
  *  run as `systemPrompt + BRIEF_DIVIDER + prompt` of the step's own runOpts: a plain spawn's, a hosted member's (its
@@ -22,7 +21,7 @@ export async function runOnce(workflowId) {
   const orch = createOrchestrator({ projectDir, workflowId, prompt: 'demo', auto: true, claude: { mock: true } });
   orch.on('exec', (e) => { if (e.status === 'start') facts.starts.push([e.nodeId, e.executionId]); });
   orch.on('token', (e) => facts.tokens.push([e.from.node, e.from.port]));          // scheduler.mjs:268-279
-  execT.runStep = asLegacyRunner(async (opts) => { facts.raw.push(opts.systemPrompt + BRIEF_DIVIDER + opts.prompt); return runClaude(opts); });
+  execT.runStep = asLegacyRunner(async (opts) => { facts.raw.push(opts.systemPrompt + BRIEF_DIVIDER + opts.prompt); return runLegacy(opts); });
   hostT.onDefinitions = (defs, memberRequest, member) => {
     const memberOpts = legacyOptionsOf(memberRequest);
     const [type, def] = Object.entries(defs).find(([k]) => k.startsWith('worca-x-'));

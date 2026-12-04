@@ -16,7 +16,8 @@ import { addManualServer, createSet, putMember, setProjectAssignment, recordTest
 import { materializeForTest } from '../src/core/mcp/test.mjs';
 import { viewContext } from '../src/core/mcp/views.mjs';
 import { MOCK_CONNECTOR_PATH } from '../src/core/mcp/mock-connector.mjs';
-import { runOpts, CLAUDE_AI_TOOLS } from '../src/core/phases.mjs';
+import { CLAUDE_AI_TOOLS } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
 import { openTryLog, _testing as tryLogTesting } from '../src/core/engines/try-log-redaction.mjs';
 import { createRedactor } from '../src/core/redact.mjs';

@@ -11,7 +11,7 @@
 // any node whose output is wired into an `expands` input. Everything that used to be
 // a bespoke per-role runner is now data on the sidecar.
 //
-// The prompt machinery deliberately REUSES phases.mjs (taskHeader, runOpts,
+// The prompt machinery deliberately REUSES phases.mjs (taskHeader, stepRequest,
 // buildSystemPrompt, mockMarkers, siblingsBlock, diffInstruction, the fan-out
 // directives) rather than forking it, so the v2 prompts keep today's load-bearing
 // bytes. `test/graph-prompt-parity.test.mjs` is the contract.
@@ -46,7 +46,7 @@ import { byActor } from '../identity.mjs';
 import { readReview, classifyAskPayload, readAskFile, safeParseJson } from '../protocol.mjs';
 import { prepareFormAsk, formAnswerValidator, downgradeQuestion, redactSecrets } from '../ask-forms.mjs';
 import {
-  taskHeader, buildSystemPrompt, resolveAgentBody, mockMarkers, runOpts, stepRequest,
+  taskHeader, buildSystemPrompt, resolveAgentBody, mockMarkers, stepRequest,
   fanOutDirective, ctxParentModel, ctxFanOut, ctxSubagentModel, ctxSubagentEffort, ctxEndpointRouted, workspaceFanOutDirective, workspaceDiffInstruction,
   renderAnswers, siblingsBlock, diffInstruction, READ_WRITE_TOOLS, IMPLEMENTER_TOOLS, MEMORY_TOOLS,
   askFormsBlock,
@@ -1013,7 +1013,7 @@ function normalizeAnswers(payload, questions) {
  * refusal — resumed on the SAME session (`sessionId` is the id captured off the
  * FIRST spawn; the repair re-attaches it exactly as _questionsLoop resumes a
  * producer), with formRepairBlock rendering the error list and the schema through
- * runOpts — then a downgrade to one generic free-text question. Never throws. The
+ * stepRequest — then a downgrade to one generic free-text question. Never throws. The
  * returned `sessionId` is the repair's own when it reported one, else the first's.
  * @returns {Promise<{ask:object|null, autoValues:object|null, questions:Array, sessionId:string|null}>}
  */

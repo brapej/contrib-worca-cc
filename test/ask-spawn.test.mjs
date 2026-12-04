@@ -6,12 +6,13 @@ import { checkRows } from './helpers/rows.mjs';
 import { writeFile, readFile, chmod } from 'node:fs/promises';
 import { join, resolve, isAbsolute } from 'node:path';
 import {
-  buildAskSpawnOptions, buildMcpConfig, buildMockMarkers, MCP_FORWARD_ENV,
-  ASK_DENY_RULES, ASK_SPAWN_ENV, SANDBOX_NOTE, ASK_PERMISSION_MODE, ASK_MCP_SERVER_PATH,
-  askWorktreeAllowRules, webMcpEnv, webKeyVar, SANDBOX_NOTE_WEB,
+  buildMcpConfig, buildMockMarkers, MCP_FORWARD_ENV, ASK_DENY_RULES, ASK_SPAWN_ENV, SANDBOX_NOTE, ASK_PERMISSION_MODE,
+  ASK_MCP_SERVER_PATH, askWorktreeAllowRules, webMcpEnv, webKeyVar, SANDBOX_NOTE_WEB,
 } from '../src/core/ask/spawn.mjs';
-import { buildClaudeArgs, runClaude, buildSpawnEnv } from '../src/core/claude-runner.mjs';
-import { agentHome } from '../src/core/engines/spawn.mjs';
+import { buildAskSpawnOptions } from './helpers/legacy-views.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { agentHome, buildSpawnEnv } from '../src/core/engines/spawn.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
 
@@ -180,7 +181,7 @@ test('fake bin: the recipe (with a memoryDir) reaches the spawned argv and env â
   try {
     const o = buildAskSpawnOptions({ ...base(), scratchDir: dir, mcpConfigPath: join(dir, 'mcp.json'), memoryDir,
       turn: { ...base().turn, modelEnv: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '0', ANTHROPIC_BASE_URL: 'http://proxy' } } });
-    await runClaude({ ...o, bin });
+    await runLegacy({ ...o, bin });
   } finally {
     if (prevHome === undefined) delete process.env.WORCA_HOME; else process.env.WORCA_HOME = prevHome;
     delete process.env.WORCA_ASK_PROBE;

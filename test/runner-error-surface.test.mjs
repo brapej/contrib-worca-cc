@@ -7,7 +7,7 @@ import { test, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { classifyError } from '../src/core/recoverable-error.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -61,7 +61,7 @@ test('non-zero exit + empty stderr: surfaces the stdout is_error result text', P
   });
 
   await assert.rejects(
-    () => runClaude({ bin, prompt: 'hi', cwd: dir }),
+    () => runLegacy({ bin, prompt: 'hi', cwd: dir }),
     (err) => {
       assert.match(err.message, /exited with code 1/);
       assert.match(err.message, /Not logged in · Please run \/login/, 'real cause must appear');
@@ -79,7 +79,7 @@ test('real stderr still takes precedence when present', POSIX_SHIM, async () => 
     stdout: '{"type":"result","is_error":true,"result":"stdout error text"}',
   });
   await assert.rejects(
-    () => runClaude({ bin, prompt: 'hi', cwd: dir }),
+    () => runLegacy({ bin, prompt: 'hi', cwd: dir }),
     /exited with code 1: boom from stderr/,
   );
 });
@@ -106,7 +106,7 @@ test('stderr lines are emitted as stream:"err" events on a SUCCESSFUL run', POSI
     'exit 0',
   ]);
   const events = [];
-  const out = await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+  const out = await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
   assert.equal(out.exitCode, 0, 'the run still succeeds');
   assert.deepEqual(stderrEvents(events), [
     { type: 'stderr', stream: 'err', text: 'Overloaded, retrying in 4s' },
@@ -122,7 +122,7 @@ test('stderr framing: one event per line, blank lines dropped, an unterminated f
         'exit 0',
       ]);
       const events = [];
-      await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+      await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
       assert.deepEqual(stderrEvents(events).map((e) => e.text), ['first', 'second']);
     } },
     { name: 'a final stderr line with NO trailing newline is still emitted', run: async () => {
@@ -130,14 +130,14 @@ test('stderr framing: one event per line, blank lines dropped, an unterminated f
       // printf without \n: the line only exists in the carry buffer until close.
       const bin = await fakeShell(dir, [`printf '%s' 'no trailing newline' 1>&2`, 'exit 0']);
       const events = [];
-      await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+      await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
       assert.deepEqual(stderrEvents(events).map((e) => e.text), ['no trailing newline']);
     } },
     { name: 'CR-rewriting progress output is framed live, one event per update', run: async () => {
       const dir = await makeTmpDir();
       const bin = await fakeShell(dir, [`printf '10%%\\r20%%\\r30%%\\n' 1>&2`, 'exit 0']);
       const events = [];
-      await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+      await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
       assert.deepEqual(stderrEvents(events).map((e) => e.text), ['10%', '20%', '30%']);
     } },
   ]);
@@ -156,7 +156,7 @@ test('chunk-split lines and multi-byte characters are reassembled, never torn', 
         'exit 0',
       ]);
       const events = [];
-      await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+      await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
       assert.deepEqual(stderrEvents(events).map((e) => e.text), ['one half and the rest']);
     } },
     { name: 'a multi-byte UTF-8 character split across write boundaries is not torn into U+FFFD', run: async () => {
@@ -169,7 +169,7 @@ test('chunk-split lines and multi-byte characters are reassembled, never torn', 
         'exit 0',
       ]);
       const events = [];
-      await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+      await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
       assert.deepEqual(stderrEvents(events).map((e) => e.text), ['…']);
     } },
   ]);
@@ -180,7 +180,7 @@ test('the exit-code stderr detail also survives chunk-split multi-byte character
   const bin = await fakeShell(dir, [
     `printf '\\342\\200' 1>&2`, 'sleep 0.2', `printf '\\246\\n' 1>&2`, 'exit 1',
   ]);
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /…/);
     assert.doesNotMatch(err.message, /�/);
     return true;
@@ -191,7 +191,7 @@ test('the non-zero-exit error is marked stream:"err" only when stderr fed it', P
   const dir = await makeTmpDir();
   const fromStderr = await fakeBin(dir, { code: 1, stderr: 'boom from stderr' });
   await assert.rejects(
-    () => runClaude({ bin: fromStderr, prompt: 'hi', cwd: dir }),
+    () => runLegacy({ bin: fromStderr, prompt: 'hi', cwd: dir }),
     (err) => { assert.equal(err.stream, 'err'); return true; },
   );
 
@@ -201,7 +201,7 @@ test('the non-zero-exit error is marked stream:"err" only when stderr fed it', P
     stdout: '{"type":"result","is_error":true,"result":"Not logged in"}',
   });
   await assert.rejects(
-    () => runClaude({ bin: fromStdout, prompt: 'hi', cwd: dir2 }),
+    () => runLegacy({ bin: fromStdout, prompt: 'hi', cwd: dir2 }),
     (err) => {
       assert.equal(err.stream, undefined, 'a stdout-borne failure is not an stderr line');
       return true;
@@ -220,7 +220,7 @@ test('stderr chatter after an abort is not logged into a paused run', POSIX_SHIM
   ]);
   const ac = new AbortController();
   const events = [];
-  const p = runClaude({ bin, prompt: 'hi', cwd: dir, signal: ac.signal, onEvent: (e) => events.push(e) });
+  const p = runLegacy({ bin, prompt: 'hi', cwd: dir, signal: ac.signal, onEvent: (e) => events.push(e) });
   setTimeout(() => ac.abort(), 250);
   await assert.rejects(p, (err) => { assert.equal(err.name, 'AbortError'); return true; });
   assert.deepEqual(stderrEvents(events), [], 'the torn fragment must not surface as a warn line');
@@ -233,7 +233,7 @@ test('the non-zero-exit detail is tail-capped so err.message stays bounded', POS
     `printf '%s\\n' 'FINAL CAUSE: boom' 1>&2`,
     'exit 1',
   ]);
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.ok(err.message.length < 2200, `message stays bounded (got ${err.message.length})`);
     assert.match(err.message, /FINAL CAUSE: boom/, 'the tail — the actual cause — survives');
     assert.equal(err.stream, 'err');
@@ -254,7 +254,7 @@ test('a usage-limit marker that scrolled past the tail cap still classifies', PO
     `i=0; while [ $i -lt 300 ]; do printf 'chatter line %s padded padded padded padded\\n' $i 1>&2; i=$((i+1)); done`,
     'exit 1',
   ]);
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.ok(err.message.length < 2200, `message stays bounded (got ${err.message.length})`);
     assert.doesNotMatch(err.message, /session limit/, 'precondition: the marker really scrolled past the cap');
     assert.equal(err.errorClass, 'usage_limit', 'class stamped from the full stream');
@@ -277,7 +277,7 @@ test('public runner terminates a lingering CLI on a synthetic subscription-limit
     'exec sleep 30',
   ]);
   const started = Date.now();
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.equal(err.errorClass, 'usage_limit');
     assert.equal(classifyError(err), 'usage_limit');
     assert.match(err.message, /session limit.*resets 6pm/i);
@@ -293,7 +293,7 @@ test('an early auth error is not misrouted to network by connection chatter in t
     `i=0; while [ $i -lt 300 ]; do printf 'MCP chatter %s: connection reset by peer, retrying\\n' $i 1>&2; i=$((i+1)); done`,
     'exit 1',
   ]);
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.equal(err.errorClass, 'auth', 'auth outranks the network chatter that filled the tail');
     assert.equal(classifyError(err), 'auth');
     return true;
@@ -307,7 +307,7 @@ test('a long stdout is_error detail keeps its class when the marker is capped aw
     code: 1,
     stdout: JSON.stringify({ type: 'result', is_error: true, result: detail }),
   });
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.doesNotMatch(err.message, /Not logged in/, 'precondition: marker capped out of the message');
     assert.equal(err.errorClass, 'auth', 'classified against the full errorDetail, not the capped message');
     assert.equal(err.stream, undefined, 'stdout-borne failure is still not stream:err');
@@ -321,7 +321,7 @@ test('a long stdout is_error detail keeps its class when the marker is capped aw
 test('spawn failure (ENOENT) stamps errorClass so the run can pause, not hard-fail', async () => {
   const dir = await makeTmpDir();
   const bin = join(dir, 'no-such-claude');
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /ENOENT/, 'the spawn cause stays in the message');
     assert.equal(err.errorClass, 'network', 'unspawnable CLI is stamped recoverable');
     assert.equal(classifyError(err), 'network', 'the stamp is authoritative for the gate');
@@ -346,7 +346,7 @@ test('a benign CLI notice on stderr does not mask the stdout API error', POSIX_S
       `{"type":"assistant","message":{"content":[{"type":"text","text":${JSON.stringify(API_429)}}]}}\n` +
       `{"type":"result","is_error":true,"result":${JSON.stringify(API_429)}}`,
   });
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /exited with code 1: API Error: Request rejected \(429\)/);
     assert.doesNotMatch(err.message, /unrecognized_model/, 'the notice is not the cause');
     assert.equal(err.errorClass, 'rate_limit', 'the 429 on the stream classifies');
@@ -363,7 +363,7 @@ test('an API error that only arrives as assistant text still reaches the detail'
     stderr: NOTICE,
     stdout: `{"type":"assistant","message":{"content":[{"type":"text","text":${JSON.stringify(API_429)}}]}}`,
   });
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /API Error: Request rejected \(429\)/);
     assert.equal(err.errorClass, 'rate_limit');
     return true;
@@ -377,7 +377,7 @@ test('real stderr beside a benign notice still wins, without the notice', POSIX_
     `printf '%s\\n' 'boom from stderr' 1>&2`,
     'exit 1',
   ]);
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /exited with code 1: boom from stderr$/);
     assert.equal(err.stream, 'err');
     return true;
@@ -387,7 +387,7 @@ test('real stderr beside a benign notice still wins, without the notice', POSIX_
 test('a benign notice alone (no other evidence) is still reported rather than "no stderr"', POSIX_SHIM, async () => {
   const dir = await makeTmpDir();
   const bin = await fakeBin(dir, { code: 1, stderr: NOTICE });
-  await assert.rejects(() => runClaude({ bin, prompt: 'hi', cwd: dir }), (err) => {
+  await assert.rejects(() => runLegacy({ bin, prompt: 'hi', cwd: dir }), (err) => {
     assert.match(err.message, /unrecognized_model/);
     assert.equal(err.errorClass, null);
     return true;
@@ -405,7 +405,7 @@ test('a bridged spawn with only the notice reports the bridge failure for its mo
   await writeFile(bin, `#!/bin/sh\nsleep 0.4\nprintf '%s\\n' ${JSON.stringify(NOTICE)} 1>&2\nexit 1\n`, 'utf8');
   await chmod(bin, 0o755);
   const modelEnv = { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9/m/local-inkling-free/r/x%3An_plan%3A1', ANTHROPIC_AUTH_TOKEN: 't', ANTHROPIC_MODEL: 'local-inkling-free' };
-  const p = runClaude({ bin, prompt: 'hi', cwd: dir, model: 'local-inkling-free', modelEnv });
+  const p = runLegacy({ bin, prompt: 'hi', cwd: dir, model: 'local-inkling-free', modelEnv });
   setTimeout(() => {
     // another tag on the same model, and another model on this tag: both ignored
     recordBridgeError({ tag: 'x:n_other:1', catalogId: 'local-inkling-free', provider: 'openai', status: 500, message: 'openai: not this one' });

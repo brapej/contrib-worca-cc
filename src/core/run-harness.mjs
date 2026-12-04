@@ -4914,7 +4914,7 @@ export class RunHarness extends EventEmitter {
 
   /**
    * Skills registry (design §4.3): the set-skill layer of this run, recorded. On Claude each set's copy is spawned
-   * with one `--plugin-dir` (_execCtx → runOpts); on another engine the assembly mounted the copies in
+   * with one `--plugin-dir` (_execCtx → stepRequest); on another engine the assembly mounted the copies in
    * `.agents/skills`, and `mountedAs` maps each `<plugin>:<skill>` to the name it got there (null: the run has no
    * such mount, a legacy run or a member without a checkout). Re-run on every resume: the mount is rebuilt from the
    * live sets minus the stored opt-out, BEFORE the first spawn (the CLI silently ignores a missing --plugin-dir
@@ -10009,7 +10009,7 @@ export class RunHarness extends EventEmitter {
 
   /**
    * Options for the title-generation spawn. The title call is the one claude
-   * process a RUN starts outside runOpts, so it must mirror the run's claude
+   * process a RUN starts outside stepRequest, so it must mirror the run's claude
    * policy (bin, mock, env scrub) rather than inherit runClaude's PATH/env
    * defaults — a run built with claude:{mock:true} spawned the developer's REAL
    * binary 157x per `npm test` until 2026-08-30. Exposed as a method so the

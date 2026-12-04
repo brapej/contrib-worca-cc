@@ -15,9 +15,14 @@ import assert from 'node:assert/strict';
 import { rm, writeFile, readFile, chmod, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildClaudeArgs, runClaude, debugSpawnEnabled, redactArgvForLog, cleanRunEnv } from '../src/core/claude-runner.mjs';
+import {
+  buildClaudeArgs, debugSpawnEnabled, redactArgvForLog, buildSettingsArgs, planClaudeInvocation, buildSettingsPayload,
+} from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { cleanRunEnv, buildSpawnEnv } from '../src/core/engines/spawn.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { checkRows } from './helpers/rows.mjs';
-import { runOpts, builtinToolsFor, strictMcpFor, READ_WRITE_TOOLS, MEMORY_TOOLS } from '../src/core/phases.mjs';
+import { builtinToolsFor, strictMcpFor, READ_WRITE_TOOLS, MEMORY_TOOLS } from '../src/core/phases.mjs';
 import { assembleRunContext } from '../src/core/run-context.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
@@ -114,7 +119,7 @@ test('runClaude FORWARDS every argv field to runReal: mcpConfigPath, mcpServerGr
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;                       // must reach runReal, not runMock
   try {
-    await runClaude({
+    await runLegacy({
       cwd: dir, bin, prompt: 'p',
       allowedTools: ['Read'],
       mcpConfigPath: join(dir, 'mcp.json'),
@@ -161,7 +166,7 @@ test('runClaude FORWARDS tryGuard to runReal: the try-guard hook reaches --setti
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', allowedTools: ['Bash'], tryGuard: { logFile: join(dir, 'calls.ndjson') } });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', allowedTools: ['Bash'], tryGuard: { logFile: join(dir, 'calls.ndjson') } });
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prevMock;
   }
@@ -184,7 +189,7 @@ test('workspaceWriteTargets: the mock implementer writes into each target (never
       const t2 = join(dir, 'repos', 'b-2222');
       await mkdir(t1, { recursive: true });
       await mkdir(t2, { recursive: true });
-      await runClaude({
+      await runLegacy({
         cwd: dir, mock: true, onEvent: () => {},
         prompt: 'MOCK_ROLE: implementer\nMOCK_IN: /plan.md',
         workspaceWriteTargets: [t1, t2],
@@ -198,7 +203,7 @@ test('workspaceWriteTargets: the mock implementer writes into each target (never
     { name: 'runClaude with empty/absent workspaceWriteTargets falls back to the cwd (byte-identical)', run: async () => {
       for (const extra of [{}, { workspaceWriteTargets: [] }, { workspaceWriteTargets: undefined }]) {
         const dir = await tmp();
-        await runClaude({
+        await runLegacy({
           cwd: dir, mock: true, onEvent: () => {},
           prompt: 'MOCK_ROLE: implementer\nMOCK_IN: /plan.md',
           ...extra,
@@ -216,7 +221,7 @@ test('runReal IGNORES workspaceWriteTargets — argv is byte-identical (never a 
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;
   try {
-    await runClaude({
+    await runLegacy({
       cwd: dir, bin, prompt: 'p', allowedTools: ['Read', 'Bash'],
       workspaceWriteTargets: ['/rr/repos/a', '/rr/repos/b'],
     });
@@ -232,7 +237,6 @@ test('runReal IGNORES workspaceWriteTargets — argv is byte-identical (never a 
 });
 
 // ── guardrails: permissionRules -> ONE --settings payload ────────────────────
-import { buildSettingsArgs } from '../src/core/claude-runner.mjs';
 
 test('buildClaudeArgs: permissionRules emit a single --settings with permissions', () => {
   const args = buildClaudeArgs({
@@ -286,7 +290,7 @@ test('buildSettingsArgs: malformed rules warn once and fall through; empty stays
 
 test('runClaude mock path is unaffected by permissionRules and modelEnv (no spawn, no error)', async () => {
   const dir = await tmp();
-  const r = await runClaude({
+  const r = await runLegacy({
     cwd: dir, mock: true, onEvent: () => {},
     prompt: 'MOCK_ROLE: implementer\nMOCK_IN: /plan.md',
     permissionRules: { deny: ['Read(.env*)'] },
@@ -326,9 +330,9 @@ test('runClaude FORWARDS redactValues: every event, the result text and the erro
   // no 8-char piece of the secret either: a cut that splits a value leaves a piece no value matches
   const partial = (s) => [...Array(9).keys()].some((i) => String(s).includes('s3cret-value-123'.slice(i, i + 8)));
   try {
-    const ok = await runClaude({ cwd: dir, bin: await fakeLeakBin(dir, 0), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent });
+    const ok = await runLegacy({ cwd: dir, bin: await fakeLeakBin(dir, 0), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent });
     assert.equal(ok.text, 'done [redacted]');
-    await assert.rejects(runClaude({ cwd: dir, bin: await fakeLeakBin(dir, 3), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
+    await assert.rejects(runLegacy({ cwd: dir, bin: await fakeLeakBin(dir, 3), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
       (err) => /exited with code 3/.test(err.message) && !partial(err.message) && !partial(err.stack));
     // Past 8000 chars the stderr buffer keeps its last 4000, which can cut a secret in two; with the lines after it
     // benign (left out of the detail), that piece would be the whole detail.
@@ -336,18 +340,18 @@ test('runClaude FORWARDS redactValues: every event, the result text and the erro
     await writeFile(trimBin, `#!/bin/sh\necho '${'p'.repeat(4100)}' >&2\necho 'stderr s3cret-value-123' >&2\n`
       + `echo '[claude-code:unrecognized_model] ${'q'.repeat(3951)}' >&2\nexit 5\n`, 'utf8');
     await chmod(trimBin, 0o755);
-    await assert.rejects(runClaude({ cwd: dir, bin: trimBin, prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
+    await assert.rejects(runLegacy({ cwd: dir, bin: trimBin, prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
       (err) => /exited with code 5/.test(err.message) && !partial(err.message) && !partial(err.stack));
     // A stdout-borne detail (the result envelope of a failed run) takes the same 2000-char tail cut.
     const resultBin = join(dir, 'fake-claude-leak-result.sh');
     await writeFile(resultBin, `#!/bin/sh\necho '{"type":"result","is_error":true,"result":"err s3cret-value-123${'p'.repeat(1986)}"}'\nexit 6\n`, 'utf8');
     await chmod(resultBin, 0o755);
-    await assert.rejects(runClaude({ cwd: dir, bin: resultBin, prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
+    await assert.rejects(runLegacy({ cwd: dir, bin: resultBin, prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
       (err) => /exited with code 6/.test(err.message) && !partial(err.message) && !partial(err.stack));
     // A spawn that fails before any output names its bin in the message: only rejectP's own redaction covers that.
-    await assert.rejects(runClaude({ cwd: dir, bin: join(dir, 'no-claude-s3cret-value-123'), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
+    await assert.rejects(runLegacy({ cwd: dir, bin: join(dir, 'no-claude-s3cret-value-123'), prompt: 'p', redactValues: ['s3cret-value-123'], onEvent }),
       (err) => /ENOENT/.test(err.message) && !partial(err.message) && !partial(err.stack));
-    const plain = await runClaude({ cwd: dir, bin: await fakeLeakBin(dir, 0), prompt: 'p' });
+    const plain = await runLegacy({ cwd: dir, bin: await fakeLeakBin(dir, 0), prompt: 'p' });
     assert.equal(plain.text, 'done s3cret-value-123', 'absent ⇒ nothing is redacted');
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prevMock;
@@ -357,7 +361,6 @@ test('runClaude FORWARDS redactValues: every event, the result text and the erro
   assert.ok(!JSON.stringify(events).includes('s3cret-value-123'));
 });
 // ── guardrails: env scrub ────────────────────────────────────────────────────
-import { buildSpawnEnv } from '../src/core/claude-runner.mjs';
 
 /** A fake `claude` that dumps its own environment (KEY=VALUE lines) to a file. */
 async function fakeEnvBin(dir, outFile) {
@@ -394,7 +397,7 @@ test('runClaude FORWARDS envScrub/envAllowlist to the spawn env (drop-at-gate gu
   delete process.env.WORCA_MOCK;
   process.env.WORCA_TEST_LEAK = 'should-not-appear';
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', envScrub: true, envAllowlist: [] });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', envScrub: true, envAllowlist: [] });
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prevMock;
     if (prevLeak === undefined) delete process.env.WORCA_TEST_LEAK; else process.env.WORCA_TEST_LEAK = prevLeak;
@@ -421,7 +424,7 @@ async function runWithEnvDump(extraOpts, { leak } = {}) {
   delete process.env.WORCA_MOCK;
   if (leak !== undefined) process.env.WORCA_TEST_LEAK = leak;
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', ...extraOpts });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', ...extraOpts });
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prevMock;
     if (prevLeak === undefined) delete process.env.WORCA_TEST_LEAK; else process.env.WORCA_TEST_LEAK = prevLeak;
@@ -596,7 +599,7 @@ async function runWithArgvDump(extraOpts, { events } = {}) {
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', ...(events ? { onEvent: (e) => events.push(e) } : {}), ...extraOpts });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', ...(events ? { onEvent: (e) => events.push(e) } : {}), ...extraOpts });
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prevMock;
   }
@@ -845,7 +848,6 @@ test('no GitHub or Azure DevOps credential reaches claude: scrub off, scrub on w
 });
 
 // ── skills registry §4.1: --plugin-dir per generated set plugin; extraSettings in the ONE --settings ────
-import { planClaudeInvocation, buildSettingsPayload } from '../src/core/claude-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 test('buildClaudeArgs: pluginDirs → one --plugin-dir per entry after --agents and before --add-dir; absent/[]/junk ⇒ byte-identical', async () => {
@@ -920,7 +922,7 @@ test('runClaude FORWARDS pluginDirs and extraSettings to runReal (both reach the
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;                       // must reach runReal, not runMock
   try {
-    await runClaude({ cwd: dir, bin, prompt: 'p', pluginDirs: plugins, extraSettings: { disableSkillShellExecution: true },
+    await runLegacy({ cwd: dir, bin, prompt: 'p', pluginDirs: plugins, extraSettings: { disableSkillShellExecution: true },
       permissionRules: { deny: ['Read(.env*)'] } });
   } finally {
     if (prevMock === undefined) delete process.env.WORCA_MOCK;
@@ -939,7 +941,7 @@ test('runClaude FORWARDS systemPromptMode to runReal (--system-prompt reaches th
     const dir = await tmp();
     const out = join(dir, 'argv.txt');
     const bin = await fakeBin(dir, out);
-    await runClaude({ cwd: dir, bin, prompt: 'p', systemPrompt: 'SYS', ...extra });
+    await runLegacy({ cwd: dir, bin, prompt: 'p', systemPrompt: 'SYS', ...extra });
     return (await readFile(out, 'utf8')).split('\0').filter(Boolean);
   };
   try {

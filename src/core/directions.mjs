@@ -78,7 +78,7 @@ export function pendingDirections(parsed) {
   return parsed.directions.filter((d) => !parsed.consumed.has(d.id));
 }
 
-/** The prompt block phases.runOpts appends. '' when nothing is pending, so the
+/** The prompt block phases.stepRequest appends. '' when nothing is pending, so the
  *  byte-equality prompt snapshots (test/graph-prompt-parity) are untouched.
  *
  *  `pipelineDir` is interpolated into the instruction as an ABSOLUTE path. The

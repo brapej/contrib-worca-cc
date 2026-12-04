@@ -10,7 +10,6 @@ import express from 'express';
 import { newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
 import { addAttachment, appendMessage, createThread } from '../src/core/ask/store.mjs';
 import { currentBillTo } from '../src/core/billing.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { DesignRefusal } from '../src/core/design/build.mjs';
 import { createDesignChatActions } from '../src/core/design/chat-actions.mjs';
@@ -20,8 +19,8 @@ import { designDir, designWorkDir } from '../src/core/design/paths.mjs';
 import { createDesignBuilds, ROUND_STARTING } from '../src/core/design/registry.mjs';
 import { DESIGN_ROUTES, registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild, getDesign, listAgents, updateBuild, updateDesign } from '../src/core/design/store.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 const servers = [];
 const registries = [];
@@ -423,7 +422,7 @@ test('continue: 202 with sections or with no body; 409, 422, 403, 503, credentia
 
   // `by` is the person asking: their Continue is billed to them.
   const billed = [];
-  const billing = registry({ deps: { runStep: asLegacyRunner((o) => { billed.push(currentBillTo()); return runClaude({ ...o, mock: true }); }) } });
+  const billing = registry({ deps: { runStep: asLegacyRunner((o) => { billed.push(currentBillTo()); return runLegacy({ ...o, mock: true }); }) } });
   const billApp = await mkApp({ designBuilds: billing });
   const prevHeader = process.env.WORCA_IDENTITY_HEADER;
   process.env.WORCA_IDENTITY_HEADER = 'x-test-user';

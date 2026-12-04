@@ -11,12 +11,11 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { gitDir, templateRepo } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { writeGraphWorkflow, readWorkflow } from '../src/core/workflows.mjs';
 import { setNodeModel } from '../src/core/config.mjs';
 import { getDb } from '../src/core/db.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -70,7 +69,7 @@ const marker = (p, k) => (new RegExp(`^${k}: (.*)$`, 'm').exec(p) || [])[1] || '
 /** One mock run of the hand-built graph; every spawn's prompt and the pair its runner was handed. */
 async function runOnce({ dir = gitDir('role-engine'), overlay } = {}) {
   const spawns = [];
-  _testing.runStep = asLegacyRunner((o) => { spawns.push({ prompt: o.prompt, model: o.model, effort: o.effort }); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { spawns.push({ prompt: o.prompt, model: o.model, effort: o.effort }); return runLegacy(o); });
   const orch = createOrchestrator({ projectDir: dir, workflowId, prompt: 'demo', claude: { mock: true }, ...(overlay ? { overlay } : {}) });
   const execs = [];
   orch.on('exec', (e) => execs.push(e));
@@ -138,7 +137,7 @@ test('a role that names only an effort runs on the node\'s model with the role\'
   const { id } = await writeGraphWorkflow({ ...GRAPH, name: 'Effort-only reviewers',
     nodes: GRAPH.nodes.map((n) => (n.id === 'n_reviewer' ? { ...n, config: { ...n.config, roleReview } } : n)) });
   const spawns = [];
-  _testing.runStep = asLegacyRunner((o) => { spawns.push({ prompt: o.prompt, model: o.model, effort: o.effort }); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { spawns.push({ prompt: o.prompt, model: o.model, effort: o.effort }); return runLegacy(o); });
   const orch = createOrchestrator({ projectDir: gitDir('role-engine-effort'), workflowId: id, prompt: 'demo', claude: { mock: true } });
   orch.on('question', (q) => setImmediate(() => orch.answer(q.id, q.kind === 'plan' ? { decision: 'approve' } : { answers: [] })));
   const res = await orch.run();
@@ -155,7 +154,7 @@ const LIMIT_ERR = () => new Error("claude exited with code 1: You've hit your se
 async function limitedRun(limitedRole) {
   const { addGlobalModel, listGlobalModels } = await import('../src/core/settings.mjs');
   if (!listGlobalModels().some((m) => m.id === 'gw-role-limited')) await addGlobalModel({ id: 'gw-role-limited', upstream: { provider: 'openai', api: 'openai-chat', model: 'x', baseUrl: 'http://127.0.0.1:9/v1' } });
-  _testing.runStep = asLegacyRunner((o) => { if (marker(o.prompt, 'MOCK_PERSPECTIVE') === limitedRole) throw LIMIT_ERR(); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { if (marker(o.prompt, 'MOCK_PERSPECTIVE') === limitedRole) throw LIMIT_ERR(); return runLegacy(o); });
   const orch = createOrchestrator({
     projectDir: gitDir('role-limit'), workflowId, prompt: 'demo', claude: { mock: true },
     overlay: { nodes: { n_reviewer: { roles: { security: { model: 'gw-role-limited' } } } } },
@@ -203,7 +202,7 @@ async function runWith({ id = workflowId, dir = gitDir('role-engine-disp'), onSp
   _testing.runStep = asLegacyRunner(async (o) => {
     spawns.push(o.prompt);
     if (onSpawn) await onSpawn(o, orch);
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     if (afterSpawn) await afterSpawn(o, orch);
     return out;
   });

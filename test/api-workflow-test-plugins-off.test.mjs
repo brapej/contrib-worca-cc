@@ -62,7 +62,7 @@ before(async () => {
   process.env.WORCA_MOCK = '1';
   process.env.WORCA_FLAGS = 'workflowTests';
   executor = await import('../src/core/graph/executor.mjs');
-  ({ runClaude: realRunClaude } = await import('../src/core/claude-runner.mjs'));
+  ({ runLegacy: realRunClaude } = await import('./helpers/legacy-runner.mjs'));
   rootDir = tmpDir('worca-cc-wftpoff-root-');
   mkdirSync(join(rootDir, '.claude', 'skills', 'hooky'), { recursive: true });
   writeFileSync(join(rootDir, '.claude', 'skills', 'hooky', 'SKILL.md'), ROOT_SKILL);

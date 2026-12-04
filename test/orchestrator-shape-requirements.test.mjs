@@ -13,15 +13,14 @@ import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { resolveShapeRequest } from '../src/core/shape/run.mjs';
 import { projectKey, projectStorePath } from '../src/core/store.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { getTicket } from '../src/core/scheduler.mjs';
 import { slicePrPreamble } from '../src/core/shape/features.mjs';
 import { normalizeDecisions } from '../src/shared/review/decisions.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -130,7 +129,7 @@ test('a bad pick is refused and writes nothing: 422, the file bytes equal, the a
 test('an unreadable decisions file asks with plan.error; Try again after the fix asks with the criteria', async () => {
   let decisionsPath = null;
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUTS: (.+)$/m.exec(o.prompt);
     if (m) { decisionsPath = m[1].split('|')[0]; await writeFile(decisionsPath, '{ not json', 'utf8'); }
     return out;
@@ -166,7 +165,7 @@ async function repeatCriterion(file) {
 test('a failing criteria check refuses approve; Ask for changes redrafts, and an edit during the hold is checked again at approve', async () => {
   let refined = 0;
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUT: (.+)$/m.exec(o.prompt);
     if (m && (refined += 1) === 1) await repeatCriterion(m[1].trim());
     return out;
@@ -302,7 +301,7 @@ const isOutlineAsk = (q) => q.kind === 'plan' && !!q.plan?.outline;
 const SLICE1 = ['R-po-1', 'R-po-2', 'R-arch-1', 'R-ux-1'];
 const capturePrompts = () => {
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   return prompts;
 };
 const checklistOf = (prompts, role) => prompts.filter((p) => new RegExp(`^MOCK_PERSPECTIVE: ${role}$`, 'm').test(p))
@@ -363,7 +362,7 @@ test('the slice 2 ticket\'s prompt contains `Satisfies: R-qa-1, R-sec-1, R-sec-2
 
 test('code review: R-arch-1 met by Requirements does not satisfy the plan\'s R-arch-1', async () => {
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const role = /^MOCK_ROLE: code-review$/m.test(o.prompt) && (/^MOCK_PERSPECTIVE: (\w+)$/m.exec(o.prompt) || [])[1];
     const json = role && /^MOCK_CYCLE: 1$/m.test(o.prompt) && (/^MOCK_JSON: (.+)$/m.exec(o.prompt) || [])[1];
     if (json) {
@@ -390,7 +389,7 @@ const reviewRounds = (orch) => orch.state.roleReviews.rounds.filter((r) => r.nod
 test('code review: a round 2 that re-runs only Requirements keeps the skipped roles\' plan checklist; one fix, then done', async () => {
   process.env.WORCA_MOCK_DIFF_UNCOVERED = 'R-ux-1';
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const role = /^MOCK_ROLE: code-review$/m.test(o.prompt) && (/^MOCK_PERSPECTIVE: (\w+)$/m.exec(o.prompt) || [])[1];
     const json = role && role !== 'requirements' && /^MOCK_CYCLE: 1$/m.test(o.prompt) && (/^MOCK_JSON: (.+)$/m.exec(o.prompt) || [])[1];
     if (json) {
@@ -804,7 +803,7 @@ test('slice 13: a long question is stored cut to 200 characters in the pick\'s f
   const long = `Which of these ${'very '.repeat(45)}long choices applies?`;
   assert.ok(long.length > 200 && long.length <= 300, String(long.length));
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const m = /^MOCK_ROLE: requirements-refine$/m.test(o.prompt) && /^MOCK_OUTS: (.+)$/m.exec(o.prompt);
     if (m) {
       await writeFile(m[1].split('|')[0], JSON.stringify({ decisions: [

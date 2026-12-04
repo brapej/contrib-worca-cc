@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import {
   resolveClaudeBin, explainUnspawnableClaude, isNativeExe, NPM_CLAUDE_EXE_SEGMENTS, _testing,
 } from '../src/core/preflight.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
@@ -129,7 +129,7 @@ test('runClaude on a faked win32 host spawns the npm package\'s claude.exe inste
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
   _testing.set({ isNativeExe: (p) => p === exe });
   const events = [];
-  const out = await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+  const out = await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
   assert.equal(out.exitCode, 0);
   assert.ok(existsSync(join(dir, 'argv.txt')), 'the resolved binary ran');
   const argv = readFileSync(join(dir, 'argv.txt'), 'utf8').split('\0').filter(Boolean);
@@ -143,7 +143,7 @@ test('runClaude on a faked win32 host with the placeholder binary: ENOENT carrie
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
   _testing.set({ isNativeExe: () => false });        // "still the placeholder"
   await assert.rejects(
-    runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: () => {} }),
+    runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: () => {} }),
     (err) => /ENOENT/.test(err.message) && /postinstall did not run/.test(err.message) && /install\.cjs/.test(err.message),
   );
 });

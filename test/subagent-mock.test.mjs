@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const dirs = [];
@@ -18,7 +18,7 @@ function subBlocks(events) {
 test('the implementer mock emits ≥2 sub-agent spawns each with a matching finish', async () => {
   const dir = await tmp();
   const events = [];
-  await runClaude({ cwd: dir, mock: true, onEvent: (e) => events.push(e),
+  await runLegacy({ cwd: dir, mock: true, onEvent: (e) => events.push(e),
     prompt: 'MOCK_ROLE: implementer' });
   const { spawns, finishes } = subBlocks(events);
   assert.ok(spawns.length >= 2, `expected ≥2 fake spawns, got ${spawns.length}`);

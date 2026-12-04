@@ -12,9 +12,11 @@ import {
 } from '../src/core/requirements/store.mjs';
 import { REPO_LOOK_TOOLS, REPO_LOOK_MAX_TURNS, REPO_LOOK_TIMEOUT_MS } from '../src/core/auto/classify.mjs';
 import {
-  startOrientation, submitAnswers, finishInterview, followUp, maybeFollowUpFiles, retry, settled, isBusy, recoverInterrupted, MAX_JOBS, interviewCallOptions, callModel,
-  userClaudeSignIn, interviewModel, DEFAULT_INTERVIEW_EFFORT, assertCapacity, holdSlot,
+  startOrientation, submitAnswers, finishInterview, followUp, maybeFollowUpFiles, retry, settled, isBusy,
+  recoverInterrupted, MAX_JOBS, callModel, userClaudeSignIn, interviewModel, DEFAULT_INTERVIEW_EFFORT, assertCapacity,
+  holdSlot,
 } from '../src/core/requirements/interview.mjs';
+import { interviewCallOptions } from './helpers/legacy-views.mjs';
 import { addAttachments, removeAttachment, readsSettled } from '../src/core/requirements/attachment-job.mjs';
 import { ATTACHMENT_SYSTEM_PROMPT } from '../src/core/requirements/attachments.mjs';
 import { requirementsWindowedSpendUsd } from '../src/core/cost-budget.mjs';

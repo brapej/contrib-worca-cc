@@ -3,8 +3,9 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildAskSpawnOptions, buildMcpConfig, ASK_MCP_SERVER_PATH } from '../src/core/ask/spawn.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { buildMcpConfig, ASK_MCP_SERVER_PATH } from '../src/core/ask/spawn.mjs';
+import { buildAskSpawnOptions } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { fakeCodex } from './helpers/fake-codex.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -54,7 +55,7 @@ test('no MCP env value rides the codex argv', POSIX, async () => {
     const o = buildAskSpawnOptions({ ...base({ mcpConfigPath: cfg, scratchDir: dir }), engine: 'codex' });
     // Task 0 (a) was NOT CONFIRMED: CODEX_ASK_LOCKDOWN is null and askLockdown:true refuses (codex-ask-adapter test), so
     // the spawn passes the candidate list explicitly to reach the argv.
-    await runClaude({ ...o, askLockdown: ['--disable', 'shell_tool', '--disable', 'unified_exec', '-c', 'web_search="disabled"'], bin: fake.bin });
+    await runLegacy({ ...o, askLockdown: ['--disable', 'shell_tool', '--disable', 'unified_exec', '-c', 'web_search="disabled"'], bin: fake.bin });
     const argv = fake.args().join(' ');
     assert.match(argv, /--sandbox read-only/);
     assert.match(argv, /mcp_servers\.worca\.command=/);
@@ -75,7 +76,7 @@ test('agent mode on a Codex chat: the bridge URL rides the MCP config, the token
     writeFileSync(cfg, JSON.stringify(buildMcpConfig({ homeBase: dir, threadId: 'ask_00000001', serverPath: ASK_MCP_SERVER_PATH, env: {}, engine: 'codex', commands })));
     const o = buildAskSpawnOptions({ ...base({ mcpConfigPath: cfg, scratchDir: dir }), engine: 'codex', commands });
     assert.deepEqual(o.spawnEnv, { ASK_COMMAND_TOKEN: 'tok-secret-123' });
-    await runClaude({ ...o, askLockdown: ['--disable', 'shell_tool', '--disable', 'unified_exec', '-c', 'web_search="disabled"'], bin: fake.bin });
+    await runLegacy({ ...o, askLockdown: ['--disable', 'shell_tool', '--disable', 'unified_exec', '-c', 'web_search="disabled"'], bin: fake.bin });
     const argv = fake.args().join(' ');
     assert.match(argv, /mcp_servers\.worca\.env_vars=\[[^\]]*"ASK_COMMAND_TOKEN"/);
     assert.match(argv, /mcp_servers\.worca\.env_vars=\[[^\]]*"WORCA_ASK_COMMANDS"/);

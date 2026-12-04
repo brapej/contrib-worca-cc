@@ -295,7 +295,8 @@ test('S31: a folder\'s own skill stays the folder\'s — never re-mounted over t
 
 test('S30: a folder run\'s node ctx carries workMode — its prompts get the no-git note, its spawns noGit', async () => {
   const dir = plainFolder(); const seen = [];
-  const { taskHeader, runOpts } = await import('../src/core/phases.mjs');
+  const { taskHeader } = await import('../src/core/phases.mjs');
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
   const orch = ENGINES[0].create({ projectDir: dir, prompt: 'x', auto: true, claude: { mock: true }, workMode: 'folder',
     runners: { producer: async (ctx) => {
       seen.push([ctx.workMode, taskHeader(ctx, 'T').includes('Never run git here'), runOpts(ctx, { role: 'implementer', prompt: 'p', systemPrompt: 's', allowedTools: [] }).noGit]);

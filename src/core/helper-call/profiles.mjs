@@ -7,7 +7,6 @@ import { REPO_LOOK_TOOLS } from '../auto/classify.mjs';
 import { REQ_ATTACH_LIMITS } from '../requirements/attachments.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 
 export const PROFILES = Object.freeze(['none', 'repo', 'file']);
 
@@ -34,12 +33,12 @@ export function capabilities(engine) {
  * @returns {Readonly<object>}
  */
 export function launchRequest(o) {
-  if (!o.engine || o.engine === 'claude') throw new TypeError('launchOptions: Claude calls use interviewCallOptions');
-  if (o.engine === 'cursor') throw new TypeError('launchOptions: Cursor is never offered');
-  if (o.profile !== 'none' && o.profile !== 'repo') throw new TypeError(`launchOptions: profile ${JSON.stringify(o.profile)} runs on Claude only`);
+  if (!o.engine || o.engine === 'claude') throw new TypeError('launchRequest: Claude calls use interviewCallRequest');
+  if (o.engine === 'cursor') throw new TypeError('launchRequest: Cursor is never offered');
+  if (o.profile !== 'none' && o.profile !== 'repo') throw new TypeError(`launchRequest: profile ${JSON.stringify(o.profile)} runs on Claude only`);
   const repo = o.profile === 'repo';
-  if (repo && !capabilities(o.engine).repo) throw new TypeError(`launchOptions: ${o.engine} cannot read the repo`);
-  if (repo && !o.mcpConfigPath) throw new TypeError('launchOptions: a repo look needs the files server');
+  if (repo && !capabilities(o.engine).repo) throw new TypeError(`launchRequest: ${o.engine} cannot read the repo`);
+  if (repo && !o.mcpConfigPath) throw new TypeError('launchRequest: a repo look needs the files server');
   return makeRequest({
     harness: o.engine,
     task: { instructions: o.systemPrompt, prompt: o.prompt },
@@ -53,11 +52,6 @@ export function launchRequest(o) {
     billing: { kind: 'aux' },
     extras: { claude: { permissionMode: 'acceptEdits', toolLists: repo ? { allowed: [...REPO_LOOK_TOOLS], offered: [...REPO_LOOK_TOOLS] } : { allowed: [] } } },
   });
-}
-
-/** launchRequest as the runner's older options (keys whose value is undefined left out): what tests read. */
-export function launchOptions(o) {
-  return legacyFromRequest(launchRequest(o));
 }
 
 /** D12 notices, in order: repo, each file, keeps-copy, cost estimated. */

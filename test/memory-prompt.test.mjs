@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSystemPrompt, _runOptsForTests as runOpts } from '../src/core/phases.mjs';
-import { buildClaudeArgs, memoryDirsFromPrompt } from '../src/core/claude-runner.mjs';
+import { buildSystemPrompt } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
+import { memoryDirsFromPrompt } from '../src/core/engines/mock.mjs';
 
 const BLOCK = '## Worca memory\nintro\nGlobal — /m/global:\n';
 

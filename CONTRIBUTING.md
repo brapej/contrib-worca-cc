@@ -241,7 +241,7 @@ The Claude Code version baked into the image is pinned in
 
 ```
 src/core/        engine: protocol, store (SQLite), artifacts, preflight,
-                 claude-runner, phases, orchestrator
+                 harness (step requests, runStep), engines, phases, orchestrator
 src/cli/         worca-cc.mjs — the `worca` bin
 ui/              server.mjs (express + ws) + public/ (vanilla single-page UI)
 agents/          data-driven agent set: prompt (worca-cc-<role>.md)

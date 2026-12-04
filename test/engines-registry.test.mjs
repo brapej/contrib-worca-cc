@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { getEngine, listEngines, CAPABILITY_KEYS } from '../src/core/engines/index.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { CURSOR_RULE_TERMS } from '../src/core/engines/cursor.mjs';
 import { GEMINI_RULE_TERMS } from '../src/core/engines/gemini.mjs';
 import { QWEN_RULE_TERMS } from '../src/core/engines/qwen.mjs';
@@ -65,7 +65,7 @@ test('claude and mock declare every key true, so nothing degrades', () => {
 test('WORCA_MOCK=1 routes runClaude to the mock adapter (no process spawned)', async () => {
   process.env.WORCA_MOCK = '1';
   const events = [];
-  const r = await runClaude({ cwd: process.cwd(), prompt: 'x\nMOCK_ROLE: registrytest', onEvent: (e) => events.push(e) });
+  const r = await runLegacy({ cwd: process.cwd(), prompt: 'x\nMOCK_ROLE: registrytest', onEvent: (e) => events.push(e) });
   assert.equal(r.exitCode, 0);
   assert.ok(events.some((e) => e.type === 'session' && e.sessionId === 'mock-session-registrytest-c1'));
 });
@@ -78,7 +78,7 @@ test('runClaude emits only the normalized vocabulary (mock implementer: session,
   const cwd = tmpDir('worca-registry-');
   try {
     const events = [];
-    await runClaude({ cwd, mock: true, prompt: 'x\nMOCK_ROLE: implementer', onEvent: (e) => events.push(e) });
+    await runLegacy({ cwd, mock: true, prompt: 'x\nMOCK_ROLE: implementer', onEvent: (e) => events.push(e) });
     assert.ok(events.length > 0);
     for (const e of events) assert.ok(isNormalized(e), `not normalized: ${JSON.stringify(e).slice(0, 120)}`);
     const types = new Set(events.map((e) => e.type));

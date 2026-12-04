@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { designSpawnOptions } from './helpers/legacy-views.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { DESIGN_ENGINES } from '../src/core/design/engines.mjs';
 import { stageDesignKit } from '../src/core/design/kit.mjs';
@@ -17,13 +17,13 @@ import { asksDir, builderWriteDirs, crewFile, designWorkDir, distDir, kitDir, se
 import { builderPrompt, builderSystemPrompt, leadPlanPrompt } from '../src/core/design/prompts.mjs';
 import { asksFileFor, readAskFile, removeAskFile } from '../src/core/design/questions.mjs';
 import { removeReadBundle, stageReadBundle } from '../src/core/design/read-bundle.mjs';
-import { DESIGN_TOOLS, designSpawnOptions } from '../src/core/design/spawn-options.mjs';
+import { DESIGN_TOOLS } from '../src/core/design/spawn-options.mjs';
 import { getAgent, getBuild, listAgents } from '../src/core/design/store.mjs';
 import { codexResumeNotFound } from '../src/core/engines/codex.mjs';
 import { stopBridge } from '../src/core/bridge/server.mjs';
 import { addGlobalModel, updateProvider } from '../src/core/settings.mjs';
+import { asLegacyRunner, legacyOptionsOf, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const D = newDesign();
@@ -38,7 +38,7 @@ const base = (o = {}) => ({
   prompt: 'P', model: null, effort: 'medium', maxBudgetUsd: 3, denyRules: ['Read(//**/.env*)'],
   signal: new AbortController().signal, onEvent: () => {}, ...o,
 });
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
 const isHero = (o) => o.cwd.endsWith(`${sep}hero`);
 /** A rehydrated build of `buildId` on a recording runner over the mock. */

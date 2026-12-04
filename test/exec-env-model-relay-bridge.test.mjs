@@ -11,7 +11,7 @@ import { _resetForTests } from '../src/core/db.mjs';
 import { addGlobalModel, updateProvider } from '../src/core/settings.mjs';
 import { startBridge, stopBridge, bridgeSecret } from '../src/core/bridge/server.mjs';
 import { resolveModelEnv } from '../src/core/config.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createFakeE2b } from '../src/core/exec-env/e2b-fake.mjs';
 import { E2bExecEnv } from '../src/core/exec-env/e2b-env.mjs';
 import { scratchDirs, fixture, makeEnvOpts } from './helpers/e2b-fixture.mjs';
@@ -77,7 +77,7 @@ test('a bridged model runs in a sandbox: the bridge secret and the provider key 
     const modelEnv = resolveModelEnv('gw-gpt', { tag: 'exec-1' });
     assert.match(modelEnv.ANTHROPIC_BASE_URL, /^http:\/\/127\.0\.0\.1:\d+\/m\/gw-gpt\/r\/exec-1$/);
     assert.equal(modelEnv.ANTHROPIC_AUTH_TOKEN, bridgeSecret());
-    const r = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'gw-gpt', modelEnv, execEnv });
+    const r = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'gw-gpt', modelEnv, execEnv });
     assert.match(r.text, /^200 /, r.text);
     assert.match(r.text, /hello from openai/);
     const m = /^http:\/\/127\.0\.0\.1:\d+\/r\/([A-Za-z0-9_-]{43})$/.exec(sandboxEnv.ANTHROPIC_BASE_URL);

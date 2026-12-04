@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { checkRows } from './helpers/rows.mjs';
 
 const tmp = () => mkdtemp(join(tmpdir(), 'worca-ask-form-mock-'));
@@ -22,7 +22,7 @@ test('MOCK_ASK_FORM in the producer and clarify arms: verbatim, canned fallback,
           const dir = await tmp();
           const file = join(dir, 'q-r1.json');
           const logs = [];
-          const out = await runClaude({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n',
+          const out = await runLegacy({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n',
             prompt: `Do the work.\n\nMOCK_ASK: ${file}\nMOCK_ASK_FORM: ${JSON.stringify(FORM)}\n`, onEvent: (e) => logs.push(e) });
           assert.deepEqual(out, { text: '[mock] asked questions', exitCode: 0 }, 'the resolved text the ask-mock pins read is unchanged');
           assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), FORM);
@@ -31,7 +31,7 @@ test('MOCK_ASK_FORM in the producer and clarify arms: verbatim, canned fallback,
         { name: 'producer arm: WITHOUT the form marker the canned questions body is byte-identical to today', run: async () => {
           const dir = await tmp();
           const file = join(dir, 'q-r1.json');
-          await runClaude({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n', prompt: `Work.\n\nMOCK_ASK: ${file}\n`, onEvent: () => {} });
+          await runLegacy({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n', prompt: `Work.\n\nMOCK_ASK: ${file}\n`, onEvent: () => {} });
           assert.equal(await readFile(file, 'utf8'), JSON.stringify({
             questions: [{ id: 'q1', question: 'Mock question from implementer?', options: ['Option A', 'Option B'], allowFreeText: true }],
           }, null, 2) + '\n');
@@ -39,7 +39,7 @@ test('MOCK_ASK_FORM in the producer and clarify arms: verbatim, canned fallback,
         { name: 'producer arm: an UNPARSEABLE form marker degrades to the canned body, never throws', run: async () => {
           const dir = await tmp();
           const file = join(dir, 'q-r1.json');
-          await runClaude({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n',
+          await runLegacy({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: implementer\n',
             prompt: `Work.\n\nMOCK_ASK: ${file}\nMOCK_ASK_FORM: {not json\n`, onEvent: () => {} });
           assert.ok(Array.isArray(JSON.parse(await readFile(file, 'utf8')).questions));
         } },
@@ -51,7 +51,7 @@ test('MOCK_ASK_FORM in the producer and clarify arms: verbatim, canned fallback,
           const dir = await tmp();
           const out = join(dir, 'clarify.json');
           const logs = [];
-          const r = await runClaude({ cwd: dir, mock: true,
+          const r = await runLegacy({ cwd: dir, mock: true,
             systemPrompt: `You clarify.\n\nMOCK_ROLE: clarify\nMOCK_ASK_FORM: ${JSON.stringify(FORM)}\n`,
             prompt: `MOCK_ROLE: clarify\nMOCK_OUT: ${out}\nMOCK_PRIOR: 0\n`, onEvent: (e) => logs.push(e) });
           assert.equal(r.exitCode, 0);
@@ -61,7 +61,7 @@ test('MOCK_ASK_FORM in the producer and clarify arms: verbatim, canned fallback,
         { name: 'clarify arm: without the form marker the canned two questions are written as today', run: async () => {
           const dir = await tmp();
           const out = join(dir, 'clarify.json');
-          await runClaude({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: clarify\n',
+          await runLegacy({ cwd: dir, mock: true, systemPrompt: 'MOCK_ROLE: clarify\n',
             prompt: `MOCK_OUT: ${out}\nMOCK_PRIOR: 0\n`, onEvent: () => {} });
           const body = JSON.parse(await readFile(out, 'utf8'));
           assert.equal(body.questions.length, 2);

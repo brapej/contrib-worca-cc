@@ -12,7 +12,7 @@ import { createFakeE2b } from '../src/core/exec-env/e2b-fake.mjs';
 import { E2bExecEnv } from '../src/core/exec-env/e2b-env.mjs';
 import { createRouteMeter, priceRelayUsage } from '../src/core/exec-env/relay-usage.mjs';
 import { UNPRICED_RATES } from '../src/broker/usage.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createClaudeNormalizer } from '../src/core/engines/claude-events.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { addGlobalModel } from '../src/core/settings.mjs';
@@ -106,7 +106,7 @@ async function sandboxClaude(t, { calls = 1, lines }) {
   t.after(() => env.close('test'));
   const events = [];
   const normalize = createClaudeNormalizer();
-  await runClaude({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env,
+  await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env,
     modelEnv: { ANTHROPIC_BASE_URL: up.url, ANTHROPIC_API_KEY: KEY }, onEvent: (e) => events.push(...normalize(e)) });
   return { env, events };
 }
@@ -208,7 +208,7 @@ async function sandboxLetsGo(t, how) {
   t.after(() => env.close('test'));
   const events = [];
   const normalize = createClaudeNormalizer();
-  await runClaude({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env,
+  await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env,
     modelEnv: { ANTHROPIC_BASE_URL: up.url, ANTHROPIC_API_KEY: KEY }, onEvent: (e) => events.push(...normalize(e)) });
   return { env, events };
 }

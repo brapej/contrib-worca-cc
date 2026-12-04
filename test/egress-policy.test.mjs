@@ -19,7 +19,7 @@ import {
   startEgressPolicy, egressChildEnv, inheritsEgressProxy, egressNotice, egressSummary, EGRESS_PROXY_VAR,
 } from '../src/core/egress-policy.mjs';
 import { deploymentFacts } from '../src/core/deployment.mjs';
-import { buildSpawnEnv } from '../src/core/claude-runner.mjs';
+import { buildSpawnEnv } from '../src/core/engines/spawn.mjs';
 
 const PLATFORM_ALLOW = 'app.worca.dev,worca-run-broker.railway.internal';
 

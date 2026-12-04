@@ -5,15 +5,14 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, recordMockBuild, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { crewFile, designDir, designWorkDir, distDir, sectionDir } from '../src/core/design/paths.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
 import { DESIGN_MAX_TURNS } from '../src/core/design/spawn-options.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const isSection = (o) => o.cwd.includes('sections');
 
 test('a full round: lead, builders in plan order, integrate, dist, end stats', async () => {
@@ -41,7 +40,7 @@ test('M6: the lead never runs beside builders; the count is processes now; the l
     if (isLead) lead++; else builders++;
     if (lead && builders) overlap = true;
     peak = Math.max(peak, builders);
-    try { await new Promise((r) => setTimeout(r, 3)); return await runClaude({ ...o, mock: true }); } finally { if (isLead) lead--; else builders--; }
+    try { await new Promise((r) => setTimeout(r, 3)); return await runLegacy({ ...o, mock: true }); } finally { if (isLead) lead--; else builders--; }
   }) } });
   assert.deepEqual(await build.run(), { status: 'done', reason: null });
   assert.equal(overlap, false, 'lead and builders at once (an assert inside runClaude would only fail a section)');
@@ -70,7 +69,7 @@ test('M10: the folder exists before the spawn, paths are absolute, .crew.json tr
   const d = newDesign(); const seen = [];
   const { build } = newBuild(d, { brief: 'MOCK_SECTIONS=2', deps: { maxBuildersFor: () => 1, runStep: asLegacyRunner((o) => {
     if (o.cwd.includes('sections')) seen.push([existsSync(o.cwd), isAbsolute(o.cwd), o.writeGuard.allowedDirs.every(isAbsolute), JSON.parse(readFileSync(crewFile(d.id), 'utf8')).map((c) => c.status)]);
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   }) } });
   await build.run();
   assert.deepEqual(seen, [[true, true, true, ['writing', 'planned']], [true, true, true, ['done', 'writing']]]);
@@ -97,7 +96,7 @@ test('.crew.json is replaced whole at every change, and a write that fails never
 
 test('never more than the cap at once, and the queue is plan order', async () => {
   let now = 0; let peak = 0; const order = [];
-  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=5', deps: { maxBuildersFor: () => 2, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { order.push(o.cwd.split(sep).at(-1)); now++; peak = Math.max(peak, now); } try { await new Promise((r) => setTimeout(r, 5)); return await runClaude({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
+  const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=5', deps: { maxBuildersFor: () => 2, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { order.push(o.cwd.split(sep).at(-1)); now++; peak = Math.max(peak, now); } try { await new Promise((r) => setTimeout(r, 5)); return await runLegacy({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
   await build.run();
   assert.equal(peak, 2);
   assert.deepEqual(order.slice(0, 5), ['hero', 'features', 'pricing', 'faq', 'team']);
@@ -115,7 +114,7 @@ test('spawns are staggered', async () => {
   const { build } = newBuild(newDesign(), { brief: 'MOCK_SECTIONS=3', deps: {
     staggerMs: 100,
     acquireGlobal: async () => { first ??= performance.now(); },
-    runStep: asLegacyRunner((o) => { if (o.cwd.includes('sections')) at.push(performance.now()); return runClaude({ ...o, mock: true }); }),
+    runStep: asLegacyRunner((o) => { if (o.cwd.includes('sections')) at.push(performance.now()); return runLegacy({ ...o, mock: true }); }),
   } });
   await build.run();
   const after = at.map((t) => Math.round(t - first));
@@ -128,7 +127,7 @@ test('M7: setFast raises the cap for the next spawn and never kills', async () =
   const running = new Set(); const aborted = [];
   const { build, frames } = newBuild(newDesign({ fast: false }), { brief: 'MOCK_SECTIONS=6', deps: { maxBuildersFor: (f) => (f ? 5 : 2), runStep: asLegacyRunner(async (o) => {
     if (o.cwd.includes('sections')) { running.add(o.cwd); o.signal.addEventListener('abort', () => aborted.push(o.cwd)); await gate; }
-    return runClaude({ ...o, mock: true });
+    return runLegacy({ ...o, mock: true });
   }) } });
   const p = build.run();
   await waitUntil(() => running.size === 2);

@@ -173,7 +173,7 @@ async function generate() {
 }
 
 test('POST /api/agents/generate runs on the setting read at click time; unset and stale run on the Everyday tasks role', async () => {
-  const { mockSpawnLog } = await import('../src/core/claude-runner.mjs');
+  const { mockSpawnLog } = await import('../src/core/engines/mock.mjs');
   const warn = console.warn;
   const warnings = [];
   console.warn = (...a) => { warnings.push(a.join(' ')); };

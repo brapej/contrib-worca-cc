@@ -5,7 +5,7 @@ import { rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { questionsPromptBlock } from '../src/core/phases.mjs';
 import { readQuestionsFile } from '../src/core/protocol.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -77,7 +77,7 @@ test('runMock MOCK_ASK: writes one canned question and performs NO role side eff
   const d = await tmp();
   const qPath = join(d, 'questions-0-n1-c1-r1.json');
   const outPath = join(d, 'plan.md');
-  const { exitCode } = await runClaude({
+  const { exitCode } = await runLegacy({
     cwd: d, mock: true,
     prompt: `MOCK_ROLE: planner-plan\nMOCK_OUT: ${outPath}\nMOCK_ASK: ${qPath}\n`,
   });

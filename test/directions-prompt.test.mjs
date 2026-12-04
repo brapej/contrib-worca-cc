@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsPromptBlock, runOpts } from '../src/core/phases.mjs';
+import { directionsPromptBlock } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { checkRows } from './helpers/rows.mjs';
 
 test('directionsPromptBlock: "" with nothing pending; renders and names the file without a pipelineDir', async () => {

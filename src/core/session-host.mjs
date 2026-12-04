@@ -543,7 +543,7 @@ export class SessionHost {
           memberUsage.set(e.messageId ?? `n${memberUsage.size}`, e.usage);
           if (typeof e.model === 'string' && e.model) memberMsgModel = e.model;
         }
-        emit(e);                                // the member's row; runOpts stamps the role
+        emit(e);                                // the member's row; stepRequest stamps the role
       },
       onInit: ({ hostSessionId, model }) => {   // C43: adopt the id the moment it arrives; C35: the main agent's real model
         if (hostSessionId) this.hostSessionId = hostSessionId;

@@ -4,7 +4,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createTurnReducer } from '../src/core/ask/events.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -15,7 +15,7 @@ async function turn(prompt) {
   const dir = tmpDir('demo-mock-');
   const events = [];
   const reducer = createTurnReducer({ onFrame: () => {}, onProposal: () => {} });
-  const out = await runClaude({ cwd: dir, mock: true, systemPrompt: SYS, prompt, onEvent: (e) => { events.push(e); reducer.push(e); } });
+  const out = await runLegacy({ cwd: dir, mock: true, systemPrompt: SYS, prompt, onEvent: (e) => { events.push(e); reducer.push(e); } });
   return { out, events, summary: reducer.finish() };
 }
 

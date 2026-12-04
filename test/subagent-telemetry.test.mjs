@@ -1,7 +1,7 @@
 // test/subagent-telemetry.test.mjs — gated hook-event telemetry (the hooks-off baseline finish is subagent-lifecycle's finish test)
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { subagentHooksEnabled, buildHookArgs } from '../src/core/claude-runner.mjs';
+import { subagentHooksEnabled, buildHookArgs } from '../src/core/engines/claude.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { checkRows } from './helpers/rows.mjs';
 

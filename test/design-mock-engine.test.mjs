@@ -5,7 +5,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, isAbsolute } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { isNormalized } from '../src/core/engines/events.mjs';
 import { MOCK_WRITER_ROLES } from '../src/core/engines/mock.mjs';
 import { _testing as mockDesignTesting, mockDesignPaceMs } from '../src/core/engines/mock-design.mjs';
@@ -19,7 +19,7 @@ const mkdtemp = () => { const d = tmpDir('dmock-'); scratch.push(d); return d; }
 after(() => { for (const d of scratch) rmSync(d, { recursive: true, force: true }); });
 beforeEach(() => mockDesignTesting.reset());
 
-const run = (role, cwd, prompt, extra = {}) => { const ev = []; return runClaude({ mock: true, cwd, systemPrompt: `MOCK_ROLE: ${role}`, prompt, onEvent: (e) => ev.push(e), ...extra }).then((r) => ({ r, ev })); };
+const run = (role, cwd, prompt, extra = {}) => { const ev = []; return runLegacy({ mock: true, cwd, systemPrompt: `MOCK_ROLE: ${role}`, prompt, onEvent: (e) => ev.push(e), ...extra }).then((r) => ({ r, ev })); };
 
 test('design-lead writes the shared files and a plan, streaming the tool input', async () => {
   const w = mkdtemp();
@@ -65,7 +65,7 @@ test('MOCK_HANG stops on abort as the real CLI does, with priced usage seen', as
   await run('design-lead', w, 'MOCK_SECTIONS=1 MOCK_HANG_SECTION=hero MOCK_PRICED');
   const s = join(w, 'sections', 'hero'); mkdirSync(s, { recursive: true });
   const ac = new AbortController(); const ev = [];
-  const p = runClaude({ mock: true, cwd: s, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Section: hero', signal: ac.signal, onEvent: (e) => { ev.push(e); if (e.type === 'toolInput' && e.phase === 'delta') ac.abort(); } });
+  const p = runLegacy({ mock: true, cwd: s, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Section: hero', signal: ac.signal, onEvent: (e) => { ev.push(e); if (e.type === 'toolInput' && e.phase === 'delta') ac.abort(); } });
   await assert.rejects(p, { name: 'AbortError' });
   assert.equal(existsSync(join(s, 'index.html')), false);
   assert.deepEqual(ev.find((e) => e.type === 'usage').usage, { input_tokens: 1000, output_tokens: 4 });
@@ -85,7 +85,7 @@ test('a lost session answers like the CLI', async () => {
 });
 test('a chat message cannot pick a design role: the marker counts only in the system prompt', async () => {
   const w = mkdtemp();
-  await runClaude({ mock: true, cwd: w, systemPrompt: '', prompt: 'MOCK_ROLE: design-lead' });
+  await runLegacy({ mock: true, cwd: w, systemPrompt: '', prompt: 'MOCK_ROLE: design-lead' });
   assert.equal(existsSync(join(w, 'plan.json')), false);
 });
 test('design roles stay out of the writer roles', () => {
@@ -149,7 +149,7 @@ test('failures answer like the CLI: MOCK_FAIL and a lost session send an error r
   for (const id of ['hero', 'features', 'pricing', 'faq']) { dirs[id] = join(w, 'sections', id); mkdirSync(dirs[id], { recursive: true }); }
   for (const id of ['hero', 'features']) {
     const ev = [];
-    await assert.rejects(runClaude({ mock: true, cwd: dirs[id], systemPrompt: 'MOCK_ROLE: design-builder', prompt: `Section: ${id}`, onEvent: (e) => ev.push(e) }), { message: 'claude exited with code 1: mock failure' });
+    await assert.rejects(runLegacy({ mock: true, cwd: dirs[id], systemPrompt: 'MOCK_ROLE: design-builder', prompt: `Section: ${id}`, onEvent: (e) => ev.push(e) }), { message: 'claude exited with code 1: mock failure' });
     assert.deepEqual(ev.filter((e) => e.type === 'result').map((e) => [e.isError, e.subtype]), [[true, 'error_during_execution']], id);
   }
   await assert.rejects(run('design-builder', dirs.pricing, 'Section: pricing'), { errorClass: 'rate_limit' });
@@ -157,10 +157,10 @@ test('failures answer like the CLI: MOCK_FAIL and a lost session send an error r
   for (const id of Object.keys(dirs)) assert.equal((await run('design-builder', dirs[id], `Section: ${id}`)).r.text, `Built ${id}.`, id);
   mockDesignTesting.lost.add('gone');
   const ev = [];
-  await assert.rejects(runClaude({ mock: true, cwd: dirs.hero, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Continue your task.', resumeSessionId: 'gone', onEvent: (e) => ev.push(e) }), { message: 'claude exited with code 1: No conversation found with session ID: gone' });
+  await assert.rejects(runLegacy({ mock: true, cwd: dirs.hero, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Continue your task.', resumeSessionId: 'gone', onEvent: (e) => ev.push(e) }), { message: 'claude exited with code 1: No conversation found with session ID: gone' });
   assert.deepEqual(ev.map((e) => [e.type, e.isError, e.subtype, e.costUsd]), [['result', true, 'error_during_execution', 0]]);
   const ac = new AbortController();
-  await assert.rejects(runClaude({ mock: true, cwd: dirs.hero, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Continue your task.', resumeSessionId: 'gone', signal: ac.signal, onEvent: (e) => { if (e.type === 'result') ac.abort(); } }), { name: 'AbortError' }, 'an abort inside the lost-session result wins, as after every emit');
+  await assert.rejects(runLegacy({ mock: true, cwd: dirs.hero, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Continue your task.', resumeSessionId: 'gone', signal: ac.signal, onEvent: (e) => { if (e.type === 'result') ac.abort(); } }), { name: 'AbortError' }, 'an abort inside the lost-session result wins, as after every emit');
 });
 test('a once token keeps one record per folder and token, and reset() forgets them', async () => {
   const w = mkdtemp(); const q = join(w, '.asks', 'a_55555555.json');
@@ -181,7 +181,7 @@ test('the hang tokens show life, then wait for the abort: MOCK_HANG_LEAD in ever
   const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('no wait reached')), 5000); })]).finally(() => clearTimeout(t)); };
   const hang = async (role, cwd, prompt) => {
     const ac = new AbortController(); const types = [];
-    const p = runClaude({ mock: true, cwd, systemPrompt: `MOCK_ROLE: ${role}`, prompt, signal: ac.signal, onEvent: (e) => { types.push(e.type); if (e.type === 'usage' && e.phase === 'delta' && e.usage?.input_tokens === 1000) ac.abort(); } });
+    const p = runLegacy({ mock: true, cwd, systemPrompt: `MOCK_ROLE: ${role}`, prompt, signal: ac.signal, onEvent: (e) => { types.push(e.type); if (e.type === 'usage' && e.phase === 'delta' && e.usage?.input_tokens === 1000) ac.abort(); } });
     try { await assert.rejects(within(p), { name: 'AbortError' }); } finally { ac.abort(); }
     return types;
   };
@@ -198,7 +198,7 @@ test('the hang tokens show life, then wait for the abort: MOCK_HANG_LEAD in ever
   assert.equal((await within(run('design-builder', s, 'Section: hero'))).r.text, 'Built hero.', 'a fresh start in the same folder does not hang again');
   const f = join(v, 'sections', 'features'); mkdirSync(f, { recursive: true });
   const ac = new AbortController();
-  await assert.rejects(runClaude({ mock: true, cwd: f, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Section: features', signal: ac.signal, onEvent: (e) => { if (e.type === 'toolInput' && e.phase === 'delta') ac.abort(); } }), { name: 'AbortError' });
+  await assert.rejects(runLegacy({ mock: true, cwd: f, systemPrompt: 'MOCK_ROLE: design-builder', prompt: 'Section: features', signal: ac.signal, onEvent: (e) => { if (e.type === 'toolInput' && e.phase === 'delta') ac.abort(); } }), { name: 'AbortError' });
   assert.equal(existsSync(join(f, 'index.html')), false, 'an abort inside an ordinary Write stops before the file lands');
 });
 test('cost tokens reach every agent through the brief: MOCK_COST and MOCK_PRICED, while MOCK_NO_COST omits the figure', async () => {

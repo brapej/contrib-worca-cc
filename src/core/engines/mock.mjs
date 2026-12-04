@@ -1425,7 +1425,7 @@ async function mockDecomposer(m, onEvent) {
 
 /**
  * §8.10: the mock's only cwd-dependent role. `workspaceWriteTargets` (threaded
- * runOpts -> runClaude -> runMock -> here) redirects the writes into EVERY member
+ * stepRequest -> runStep -> runMock -> here) redirects the writes into EVERY member
  * checkout on a detached workspace run, where `cwd` is the run root and therefore no
  * repository: writing there would leave every member clean, commit nothing, and
  * produce an empty patch. Empty/absent targets keep today's exact single-dir

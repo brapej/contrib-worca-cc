@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { runAgentExecution, _testing } from '../src/core/graph/executor.mjs';
 import { renderContextAudit, renderSkillAudit } from '../src/core/run-context.mjs';
 import { tmpDir } from './helpers/tmp.mjs';

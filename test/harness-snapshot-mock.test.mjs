@@ -10,7 +10,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
-import { runClaude, mockSpawnLog } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { mockSpawnLog } from '../src/core/engines/mock.mjs';
 import { OPTION_DIR, assertFixture, plainOptions, tapRunner } from './helpers/spawn-snapshot.mjs';
 import { snapshotEnv, caseScrubber } from './helpers/harness-fakes.mjs';
 
@@ -37,7 +38,7 @@ for (const [name, c] of Object.entries(CASES)) {
     cleanEnv({ WORCA_MOCK: '1' });
     const { remote, ...opts } = c;
     const before = mockSpawnLog.length;
-    const tap = await tapRunner(() => runClaude({ cwd, mock: true, ...opts, ...(remote ? { execEnv: remoteEnv() } : {}) }));
+    const tap = await tapRunner(() => runLegacy({ cwd, mock: true, ...opts, ...(remote ? { execEnv: remoteEnv() } : {}) }));
     const scrub = caseScrubber([[cwd, '<CWD>']]);
     // What the mock records and runs (must not change while callers move), and what the caller and runStep handed it.
     assertFixture(join(OPTION_DIR, 'mock', `${name}.json`), {

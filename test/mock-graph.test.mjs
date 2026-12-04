@@ -25,7 +25,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { runGraphOffline } from './helpers/graph-run.mjs';
-import { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, runClaude, memoryDirsFromPrompt } from '../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, memoryDirsFromPrompt } from '../src/core/engines/mock.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { renderMemoryBlock } from '../src/core/memory-store.mjs';
 import { flowPorts } from '../src/shared/graph/ports.mjs';
 import { AWAIT_PORT } from '../src/shared/graph/constants.mjs';
@@ -110,7 +111,7 @@ test('memory-defrag mock: merges the first two files of the FIRST scope dir name
   writeFileSync(join(dir, 'c.md'), 'Rule C.\n');
   const index = renderMemoryBlock([{ label: 'Global', dir }]);
   const events = [];
-  const res = await runClaude({ cwd: mount, mock: true, permissionMode: 'acceptEdits', systemPrompt: `TOOLS\n\n${index}`, onEvent: (e) => events.push(e),
+  const res = await runLegacy({ cwd: mount, mock: true, permissionMode: 'acceptEdits', systemPrompt: `TOOLS\n\n${index}`, onEvent: (e) => events.push(e),
     prompt: `Defragment.\n\nMOCK_ROLE: memory-defrag\nMOCK_OUT: ${out}` });
   assert.ok(res && !res.error, JSON.stringify(res));
   assert.deepEqual(readdirSync(dir).sort(), ['a.md', 'b.md', 'c.md'], 'the file stays on disk — the memory tool set has no unlink');
@@ -133,7 +134,7 @@ test('memory-defrag mock: the "nothing to merge" boundary is ONE file — two fi
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     mkdirSync(join(dir, 'notes.md'), { recursive: true });        // a DIRECTORY named like a file: never read
     const index = renderMemoryBlock([{ label: 'Global', dir }]);
-    const res = await runClaude({ cwd: mount, mock: true, permissionMode: 'acceptEdits', systemPrompt: `TOOLS\n\n${index}`,
+    const res = await runLegacy({ cwd: mount, mock: true, permissionMode: 'acceptEdits', systemPrompt: `TOOLS\n\n${index}`,
       prompt: `Defragment.\n\nMOCK_ROLE: memory-defrag\nMOCK_OUT: ${out}` });
     assert.ok(res && !res.error, JSON.stringify(res));
     const report = readFileSync(out, 'utf8');

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { explainUnspawnableClaude } from '../src/core/preflight.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const POSIX_ONLY = { skip: process.platform === 'win32' ? 'exercises the POSIX branch of a platform switch' : false };
@@ -70,7 +70,7 @@ test('runClaude: the same ENOENT on POSIX stays the plain OS error', POSIX_ONLY,
   writeFileSync(join(dir, `${bin}.cmd`), '@echo off\n');
   process.env.PATH = dir;
   await assert.rejects(
-    runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: () => {} }),
+    runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: () => {} }),
     (err) => /ENOENT/.test(err.message) && !/WORCA_CLAUDE_BIN/.test(err.message),
   );
 });

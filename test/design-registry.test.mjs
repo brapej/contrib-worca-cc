@@ -10,7 +10,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
 import { currentBillTo, currentOwner } from '../src/core/billing.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { DesignError } from '../src/core/design/ids.mjs';
@@ -18,7 +17,7 @@ import { designCaps } from '../src/core/design/limits.mjs';
 import { designWorkDir } from '../src/core/design/paths.mjs';
 import { createDesignBuilds, RESTORE_RUNNING, ROUND_STARTING } from '../src/core/design/registry.mjs';
 import { createAgent, createBuild, deleteDesign, getAgent, getBuild, getDesign, latestBuild, listAgents, updateBuild } from '../src/core/design/store.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const mk = (over = {}) => { const frames = []; const r = createDesignBuilds({ broadcast: (f) => frames.push(f), deps: { staggerMs: 0, retryDelayMs: 0 }, ...over }); return { r, frames }; };
@@ -177,7 +176,7 @@ test('a change round needs a plan and known sections; it returns kind change', a
 });
 test('a build runs as the person who started it', async () => {
   let who = null; let owner = null;
-  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner((o) => { who = currentBillTo(); owner = currentOwner(); return runClaude({ ...o, mock: true }); }) } });
+  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner((o) => { who = currentBillTo(); owner = currentOwner(); return runLegacy({ ...o, mock: true }); }) } });
   const d = newDesign({ createdBy: 'a@x.io' });
   await r.start({ designId: d.id, brief: 'MOCK_SECTIONS=1', by: 'a@x.io' });
   await r.settled();
@@ -188,21 +187,21 @@ test('a build runs as the person who started it', async () => {
 });
 test('the global cap holds across builds', async () => {
   let now = 0; let peak = 0;
-  const { r } = mk({ globalCap: 2, deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { now++; peak = Math.max(peak, now); try { await new Promise((res) => setTimeout(res, 5)); return await runClaude({ ...o, mock: true }); } finally { now--; } }) } });
+  const { r } = mk({ globalCap: 2, deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { now++; peak = Math.max(peak, now); try { await new Promise((res) => setTimeout(res, 5)); return await runLegacy({ ...o, mock: true }); } finally { now--; } }) } });
   for (let i = 0; i < 3; i++) await r.start({ designId: newDesign().id, brief: 'MOCK_SECTIONS=2', by: 'local' });
   await r.settled();
   assert.equal(peak, 2);
 });
 test('M6: fast on allows 12 at once under the default', async () => {
   let now = 0; let peak = 0;
-  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { now++; peak = Math.max(peak, now); } try { await new Promise((res) => setTimeout(res, 5)); return await runClaude({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
+  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { now++; peak = Math.max(peak, now); } try { await new Promise((res) => setTimeout(res, 5)); return await runLegacy({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
   await r.start({ designId: newDesign({ fast: true }).id, brief: 'MOCK_SECTIONS=20', by: 'local' });
   await r.settled();
   assert.equal(peak, 12);
 });
 test('L2.12: hosted, fast on allows 6 at once', async () => {
   let now = 0; let peak = 0;
-  const { r } = mk({ caps: designCaps({ deployment: 'hosted', env: {} }), deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { now++; peak = Math.max(peak, now); } try { await new Promise((res) => setTimeout(res, 5)); return await runClaude({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
+  const { r } = mk({ caps: designCaps({ deployment: 'hosted', env: {} }), deps: { staggerMs: 0, runStep: asLegacyRunner(async (o) => { if (o.cwd.includes('sections')) { now++; peak = Math.max(peak, now); } try { await new Promise((res) => setTimeout(res, 5)); return await runLegacy({ ...o, mock: true }); } finally { if (o.cwd.includes('sections')) now--; } }) } });
   await r.start({ designId: newDesign({ fast: true }).id, brief: 'MOCK_SECTIONS=10', by: 'local' });
   await r.settled();
   assert.equal(peak, 6);
@@ -249,7 +248,7 @@ test('stopBuild stops a running build, closes a paused one, and is a no-op on a 
 test('stopBuild of a running build signals it and resolves at once', async () => {
   // The lead's process ends only once `open` resolves, so "at once" is the build still in memory after the await.
   let open; const gate = new Promise((res) => { open = res; });
-  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner((o) => { const ctl = new AbortController(); o.signal.addEventListener('abort', () => { gate.then(() => ctl.abort()); }, { once: true }); return runClaude({ ...o, signal: ctl.signal, mock: true }); }) } });
+  const { r } = mk({ deps: { staggerMs: 0, runStep: asLegacyRunner((o) => { const ctl = new AbortController(); o.signal.addEventListener('abort', () => { gate.then(() => ctl.abort()); }, { once: true }); return runLegacy({ ...o, signal: ctl.signal, mock: true }); }) } });
   const { buildId } = await r.start({ designId: newDesign().id, brief: 'MOCK_HANG_LEAD', by: 'local' });
   await waitUntil(() => r.liveAgentCount() === 1);
   let bound;
@@ -306,7 +305,7 @@ test('continue re-checks the gate: a stored engine\'s consent never lifts the br
 });
 test('continueBuild runs as the person who continued it, owned by the design\'s maker', async () => {
   let who = null; let owner = null;
-  const { r } = mk({ deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { who = currentBillTo(); owner = currentOwner(); return runClaude({ ...o, mock: true }); }) } });
+  const { r } = mk({ deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { who = currentBillTo(); owner = currentOwner(); return runLegacy({ ...o, mock: true }); }) } });
   const d = newDesign({ createdBy: 'b@x.io' });
   const { buildId } = await r.start({ designId: d.id, brief: 'MOCK_SECTIONS=1 MOCK_FAIL_SECTION=hero', by: 'b@x.io' });
   await r.settled();
