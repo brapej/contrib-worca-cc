@@ -6,10 +6,10 @@ import { test, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildClaudeArgs, runClaude } from '../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
 import { checkRows } from './helpers/rows.mjs';
+import { legacyRequest, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { legacyRequest } from './helpers/legacy-runner.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
 
@@ -73,7 +73,7 @@ test('buildClaudeArgs: --resume <sid> only when resumeSessionId is set', async (
 test('mock emits a session event with a deterministic id', async () => {
   const dir = tmpDir('worca-cc-runner-');
   const events = [];
-  await runClaude({ cwd: dir, prompt: MOCK_PROMPT, mock: true, onEvent: (e) => events.push(e) });
+  await runLegacy({ cwd: dir, prompt: MOCK_PROMPT, mock: true, onEvent: (e) => events.push(e) });
   const s = events.find((e) => e.type === 'session');
   assert.ok(s, 'session event emitted');
   assert.equal(s.sessionId, 'mock-session-sessiontest-c2');
@@ -91,7 +91,7 @@ test('real path: system/init surfaces {type:"session", sessionId}', POSIX_SHIM, 
       '{"type":"result","result":"ok"}',
   });
   const events = [];
-  await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+  await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
   assert.equal(events.find((e) => e.type === 'session')?.sessionId, 'sess-real-1');
 });
 
@@ -103,14 +103,14 @@ test('rawEvents: the raw envelopes reach onEvent unchanged; without it, only the
     + '{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"T1","name":"Agent","input":{"subagent_type":"worca-x-n_a-1-a1"}}]}}\n'
     + '{"type":"result","subtype":"success","result":"DONE","total_cost_usd":0.5}' });
   const raw = [];
-  const out = await runClaude({ bin, prompt: 'hi', cwd: dir, rawEvents: true, onEvent: (e) => raw.push(e) });
+  const out = await runLegacy({ bin, prompt: 'hi', cwd: dir, rawEvents: true, onEvent: (e) => raw.push(e) });
   assert.equal(out.text, 'DONE');
   assert.deepEqual(raw.map((e) => e.type), ['session', 'system', 'assistant', 'result']);
   assert.equal(raw[1].raw.session_id, 'sess-raw-1');
   assert.equal(raw[2].raw.message.content[0].name, 'Agent');
   assert.equal(raw[3].costUsd, 0.5);
   const norm = [];
-  await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => norm.push(e) });
+  await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => norm.push(e) });
   assert.equal(norm.some((e) => e.type === 'system' || e.type === 'assistant'), false, 'an ungrouped spawn still sees only normalized events');
   assert.ok(norm.some((e) => e.type === 'tool' || e.type === 'subagent'));
   const { defaultTransport } = await import('../src/core/session-host.mjs');

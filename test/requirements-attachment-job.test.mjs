@@ -14,11 +14,10 @@ import {
 } from '../src/core/requirements/store.mjs';
 import { ATTACHMENT_SYSTEM_PROMPT } from '../src/core/requirements/attachments.mjs';
 import { REQUIREMENTS_READ_DENY_RULES } from '../src/core/ask/deny-rules.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { getDb, prepare } from '../src/core/db.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after, 'worca-req-attjob-');
 beforeEach(() => { delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; delete process.env.WORCA_MOCK_READ_MS; });
@@ -265,7 +264,7 @@ test('the real runner: a stream with a tool call and an empty decision log ends 
       const f = feature();
       const { bin, dir } = fakeClaudeBin(runHook);
       try {
-        const real = { runClaudeImpl: (o) => runClaude({ ...o, bin }) };
+        const real = { runClaudeImpl: (o) => runLegacy({ ...o, bin }) };
         const [row] = job.addAttachments(own(f), [pdfFile(`real-${runHook}.pdf`, Buffer.from(`%PDF-1.7\n${runHook}\n`))], {}, deps(real));
         await job.readsSettled(own(f));
         const a = getAttachment(row.id);

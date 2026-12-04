@@ -20,9 +20,8 @@ import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { writeGraphWorkflow } from '../src/core/workflows.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -103,7 +102,7 @@ function start(workflowId) {
 test('a requirements role review with declared roles: 2 slices see the requirements path; the hold asks with 8 criteria and no lead', async () => {
   await writeGraphWorkflow(REQUIREMENTS_GRAPH);
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const h = start('wf_req_review');
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -160,7 +159,7 @@ test('diff target: an uncovered R-* is a blocking finding, no Shaper, no engine 
   await writeGraphWorkflow(DIFF_GRAPH);
   process.env.WORCA_MOCK_DIFF_UNCOVERED = 'R-ops-1';
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const orch = createOrchestrator({ projectDir: gitDir('rrdiff'), workflowId: 'wf_diff_cover', claude: { mock: true },
     prompt: '# Demo\n\n- **R-po-1** People see the chart\n- **R-ops-1** Turning the flag off removes it\n' });
   orch.on('question', (q) => setImmediate(() => orch.answer(q.id, q.kind === 'plan' ? { decision: 'approve' } : { answers: [] })));
@@ -227,7 +226,7 @@ test('hand-built plan review (wf_handbuilt_req): a finding naming R-po-1 pauses 
   { alpha: { 1: { severity: 'major', requirement: 'R-po-1' } } }, async () => {
     await writeGraphWorkflow(handbuilt('wf_handbuilt_req'));
     const prompts = [];
-    _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+    _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
     const h = startHandbuilt('wf_handbuilt_req');
     const res = await h.done;
     assert.equal(res.status, 'done', res.error);
@@ -247,7 +246,7 @@ test('hand-built plan review without a requirements input: no concern block in t
   { alpha: { 1: { severity: 'major', requirement: 'R-po-1' } } }, async () => {
     await writeGraphWorkflow(handbuilt('wf_handbuilt_plain', { requirements: false }));
     const prompts = [];
-    _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+    _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
     const h = startHandbuilt('wf_handbuilt_plain');
     const res = await h.done;
     assert.equal(res.status, 'done', res.error);

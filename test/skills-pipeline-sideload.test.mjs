@@ -9,10 +9,9 @@ import { skillSetFixture, scratchDir, scratchGitDir as gitDir } from './helpers/
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { readRunManifest } from '../src/core/run-manifest.mjs';
 import { readPipeline } from '../src/core/artifacts.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
 import { skillLayerText } from '../src/core/skills-registry/texts.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 afterEach(() => { _testing.runStep = null; });
@@ -27,7 +26,7 @@ test('a refused --plugin-dir drops the set skills for the rest of the run: one r
   _testing.runStep = asLegacyRunner(async (opts) => {
     calls.push(opts.pluginDirs);
     if (opts.pluginDirs?.length) throw new Error(REFUSAL);
-    return runClaude(opts);                       // the offline mock runner
+    return runLegacy(opts);                       // the offline mock runner
   });
   const orch = createOrchestrator({ projectDir: dir, prompt: 'x', auto: true, claude: { mock: true } });
   assert.equal((await orch.run()).status, 'done', 'the run goes on');

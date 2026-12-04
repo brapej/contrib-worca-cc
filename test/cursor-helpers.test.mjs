@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
-import { mockSpawnLog } from '../src/core/claude-runner.mjs';
+import { mockSpawnLog } from '../src/core/engines/mock.mjs';
 import { addGlobalModel } from '../src/core/settings.mjs';
 import { WORKSPACE_SCAN_WORKFLOW_ID } from '../src/core/graph/builtin-workflows.mjs';
 import { testModel } from '../src/core/model-test.mjs';

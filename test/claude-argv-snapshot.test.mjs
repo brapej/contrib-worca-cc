@@ -36,7 +36,7 @@ import { chatRequest } from '../src/core/ask/chat-request.mjs';
 import { withRequest } from '../src/core/harness/request.mjs';
 import { runStep } from '../src/core/harness/run-step.mjs';
 import { STREAM_TIMEOUT_ENV_KEYS } from '../src/core/model-env.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { generateTitle } from '../src/core/title.mjs';
 import { addGlobalModel, updateProvider } from '../src/core/settings.mjs';
 import { stopBridge } from '../src/core/bridge/server.mjs';

@@ -6,7 +6,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { addGlobalModel } from '../src/core/settings.mjs';
 import { _resetForTests } from '../src/core/db.mjs';
 import { tmpDir } from './helpers/tmp.mjs';

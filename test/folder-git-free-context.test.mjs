@@ -5,9 +5,9 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSyn
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { templateRepo } from './helpers/git-dir.mjs';
-import { runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { mcpjsonApproval, shippedSkillNames, mergeMcpConfigs, assembleRunContext } from '../src/core/run-context.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { withNoGit } from './helpers/git-off.mjs';
 import { writeCursorProjectFiles } from '../src/core/engines/cursor.mjs';
 import { fakeCursor } from './helpers/fake-cursor.mjs';
@@ -79,7 +79,7 @@ test('runClaude { noGit }: the spawn judges the folder\'s approvals without git 
   const disabled = async (extra) => {
     const out = join(shim, `argv-${dirs.length}-${Date.now()}.txt`);
     writeFileSync(bin, `#!/bin/sh\nfor a in "$@"; do printf '%s\\0' "$a" >> ${JSON.stringify(out)}; done\nexit 0\n`, { mode: 0o755 });
-    await realSpawn(() => runClaude({ cwd, bin, prompt: 'p', mcpjsonProjectDir: real, ...extra }));
+    await realSpawn(() => runLegacy({ cwd, bin, prompt: 'p', mcpjsonProjectDir: real, ...extra }));
     const argv = readFileSync(out, 'utf8').split('\0').filter(Boolean);
     const i = argv.indexOf('--settings');
     return i === -1 ? [] : (JSON.parse(argv[i + 1]).disabledMcpjsonServers || []);
@@ -94,7 +94,7 @@ test('runClaude → Cursor { noGit }: engine.run forwards noGit; the .cursor fil
   const exclude = join(repo, '.git', 'info', 'exclude');
   const before = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
   const fake = fakeCursor(tmp('cursor-bin'), 'ok');
-  await realSpawn(() => runClaude({ engine: 'cursor', cwd: copy, bin: fake.bin, prompt: 'go', permissionRules: { deny: ['Bash'] }, noGit: true }));
+  await realSpawn(() => runLegacy({ engine: 'cursor', cwd: copy, bin: fake.bin, prompt: 'go', permissionRules: { deny: ['Bash'] }, noGit: true }));
   assert.match(fake.record()?.cli || '', /"deny"/, 'the deny rules reached the spawn');
   assert.equal(existsSync(exclude) ? readFileSync(exclude, 'utf8') : '', before);
 });

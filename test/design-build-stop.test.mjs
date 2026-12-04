@@ -4,18 +4,17 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { distDir } from '../src/core/design/paths.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const hung = (brief, deps) => newBuild(newDesign(), { brief, deps });
 const ledger = (b) => prepare('SELECT agent_id, amount_usd FROM design_cost_ledger WHERE build_id = ?').all(b);
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
 /** A process that runs until its signal aborts, then rejects as the runner does. A ref'd 10 s bound rejects `hung`,
  *  so a missing abort fails the row instead of draining the event loop. */

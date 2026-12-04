@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { rm, writeFile, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withStreamTimeouts, STREAM_TIMEOUT_ENV, STREAM_TIMEOUT_ENV_KEYS, STREAM_TIMEOUT_MS } from '../src/core/model-env.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -94,7 +94,7 @@ test('runClaude: an ambient Vertex route and a routed model env spawn with the r
       const dir = await tmp();
       const envFile = join(dir, 'env.txt');
       const bin = await fakeBin(dir, envFile);
-      await withEnv({ ...FIRST_PARTY, CLAUDE_CODE_USE_VERTEX: '1' }, () => runClaude({ cwd: dir, prompt: 'hi', bin }));
+      await withEnv({ ...FIRST_PARTY, CLAUDE_CODE_USE_VERTEX: '1' }, () => runLegacy({ cwd: dir, prompt: 'hi', bin }));
       assert.deepEqual(await readKnobs(envFile), allRaised());
     } },
     { name: 'runClaude: a model env routing to an endpoint spawns with the raised timeouts; its own value wins', run: async () => {
@@ -102,7 +102,7 @@ test('runClaude: an ambient Vertex route and a routed model env spawn with the r
       const envFile = join(dir, 'env.txt');
       const bin = await fakeBin(dir, envFile);
       const modelEnv = { ANTHROPIC_BASE_URL: 'https://gw.example/v1', API_TIMEOUT_MS: '3000000' };
-      await withEnv(FIRST_PARTY, () => runClaude({ cwd: dir, prompt: 'hi', bin, modelEnv }));
+      await withEnv(FIRST_PARTY, () => runLegacy({ cwd: dir, prompt: 'hi', bin, modelEnv }));
       assert.deepEqual(await readKnobs(envFile), { ...allRaised(), API_TIMEOUT_MS: '3000000' });
     } },
   ]);
@@ -115,14 +115,14 @@ test('runClaude: an operator knob wins; a first-party spawn keeps the CLI defaul
       const envFile = join(dir, 'env.txt');
       const bin = await fakeBin(dir, envFile);
       await withEnv({ ...FIRST_PARTY, CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS: '600000' },
-        () => runClaude({ cwd: dir, prompt: 'hi', bin }));
+        () => runLegacy({ cwd: dir, prompt: 'hi', bin }));
       assert.deepEqual(await readKnobs(envFile), { ...allRaised(), CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS: '600000' });
     } },
     { name: 'runClaude: a first-party spawn keeps the CLI defaults (nothing set)', run: async () => {
       const dir = await tmp();
       const envFile = join(dir, 'env.txt');
       const bin = await fakeBin(dir, envFile);
-      await withEnv(FIRST_PARTY, () => runClaude({ cwd: dir, prompt: 'hi', bin }));
+      await withEnv(FIRST_PARTY, () => runLegacy({ cwd: dir, prompt: 'hi', bin }));
       assert.deepEqual(await readKnobs(envFile), Object.fromEntries(STREAM_TIMEOUT_ENV_KEYS.map((k) => [k, 'unset'])));
     } },
   ]);

@@ -11,7 +11,6 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { verifyPrompt } from '../src/shared/shape/verifier.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { setNightMode, setNightModeToggle } from '../src/core/settings.mjs';
@@ -20,8 +19,8 @@ import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { createSliceFeature } from '../src/core/shape/features.mjs';
 import { projectKey } from '../src/core/store.mjs';
 import { seedPipelineRow } from './helpers/db-seed.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -59,7 +58,7 @@ function start({ round = 1, fixCycles = 1, extra = 0, on = {}, afterSpawn = null
   const asked = [];
   _testing.runStep = asLegacyRunner(async (o) => {
     if (afterSpawn) { const r = await afterSpawn(o); if (r !== undefined) return r; }
-    return runClaude(o);
+    return runLegacy(o);
   });
   orch.on('question', (q) => {
     asked.push(q);

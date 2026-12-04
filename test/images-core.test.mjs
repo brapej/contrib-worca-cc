@@ -11,7 +11,7 @@ import {
   ImagesError, imagesState, imagesReady, generatePicture, testImages, pictureSize,
   IMAGES_TIMEOUT_MS, IMAGES_MAX_BYTES,
 } from '../src/core/images.mjs';
-import { mockEnabled } from '../src/core/claude-runner.mjs';
+import { mockEnabled } from '../src/core/engines/mock.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK;

@@ -16,13 +16,12 @@ import { JSDOM } from 'jsdom';
 import { newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { currentBillTo, currentOwner, withBillTo } from '../src/core/billing.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { CALM_CAP, FAST_CAP, GLOBAL_AGENT_CAP, HOSTED_FAST_CAP, designCaps } from '../src/core/design/limits.mjs';
 import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { registerDesignRoutes } from '../src/core/design/routes.mjs';
 import { getBuild } from '../src/core/design/store.mjs';
 import { createDesignChat } from '../ui/public/design/chat.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 const registries = [];
 const servers = [];
@@ -74,7 +73,7 @@ function rig({ caps, globalCap, personOf } = {}) {
           }, { once: true });
           queue.push(gate);
         });
-        return runClaude({ ...o, mock: true });
+        return runLegacy({ ...o, mock: true });
       }),
     },
   };

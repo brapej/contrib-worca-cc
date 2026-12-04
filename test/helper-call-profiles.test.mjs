@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PROFILES, requirementsEngines, capabilities, launchOptions, stepNotices, notReadyWords, companyOf, sameCompany, harnessLine, noRepoStartsOn,
+  PROFILES, requirementsEngines, capabilities, stepNotices, notReadyWords, companyOf, sameCompany, harnessLine,
+  noRepoStartsOn,
 } from '../src/core/helper-call/profiles.mjs';
+import { launchOptions } from './helpers/legacy-views.mjs';
 import { REPO_LOOK_TOOLS } from '../src/core/auto/classify.mjs';
 
 const base = { cwd: '/w', systemPrompt: 's', prompt: 'p', model: 'm', effort: 'high' };
@@ -61,7 +63,7 @@ test('launchOptions: repo on codex and copilot', () => {
 test('launchOptions: file off Claude, Claude and Cursor throw', () => {
   assert.throws(() => launchOptions({ ...base, engine: 'codex', profile: 'file' }), /runs on Claude only/);
   for (const profile of PROFILES) {
-    assert.throws(() => launchOptions({ ...base, engine: 'claude', profile }), /interviewCallOptions/);
+    assert.throws(() => launchOptions({ ...base, engine: 'claude', profile }), /interviewCallRequest/);
     assert.throws(() => launchOptions({ ...base, engine: 'cursor', profile }), /Cursor is never offered/);
   }
 });

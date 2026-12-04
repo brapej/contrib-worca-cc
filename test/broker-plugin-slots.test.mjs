@@ -19,7 +19,7 @@ import { derivePluginSlots, pluginSlotId, pluginModelRoute, resetPluginSlotSync,
 import { findLocalCredentials } from '../src/core/broker-guard.mjs';
 import { resetBrokerClient } from '../src/core/broker-client.mjs';
 import { modelSlot } from '../src/core/broker-routing.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { resolveModelEnv } from '../src/core/config.mjs';
 import { withBillTo } from '../src/core/billing.mjs';
 import { _resetForTests } from '../src/core/db.mjs';
@@ -331,13 +331,13 @@ out({ type: 'result', result: JSON.stringify({ base: process.env.ANTHROPIC_BASE_
     assert.ok(!JSON.stringify(modelEnv).includes('sk-plugin-saved'), 'the plugin secret is not resolved with the broker on');
 
     // Bob has no key: refused with the slot's name.
-    const err = await withBillTo('bob@acme.dev', () => runClaude({ bin: stub, prompt: 'hi', model: 'acme-1', modelEnv })).catch((e) => e);
+    const err = await withBillTo('bob@acme.dev', () => runLegacy({ bin: stub, prompt: 'hi', model: 'acme-1', modelEnv })).catch((e) => e);
     assert.match(err.message, /worca-broker: no Acme key \(acme\) for bob@acme\.dev/);
 
     // Alice adds hers on the key page; her spawn goes out with it, to the plugin's path.
     assert.equal((await broker.service.saveCredential('alice@acme.dev', 'p-acme-acmekey', KEY)).ok, true);
     gw.requests.length = 0;
-    const r = await withBillTo('alice@acme.dev', () => runClaude({ bin: stub, prompt: 'hi', model: 'acme-1', modelEnv }));
+    const r = await withBillTo('alice@acme.dev', () => runLegacy({ bin: stub, prompt: 'hi', model: 'acme-1', modelEnv }));
     const seen = JSON.parse(r.text);
     assert.equal(seen.base, `${process.env.WORCA_BROKER_URL}/p/p-acme-acmekey/gw`);
     assert.equal(seen.leaked, false);

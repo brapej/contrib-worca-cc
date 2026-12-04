@@ -20,15 +20,14 @@ import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { buildGraphManifest } from '../src/shared/graph/manifest.mjs';
 import { loadAgentRegistry } from '../src/core/agent-registry.mjs';
 import { GRAPH_SHAPE_WORKFLOW, GRAPH_DEFAULT_WORKFLOW } from '../src/core/graph/builtin-workflows.mjs';
 import { DEFAULT_PERSPECTIVES } from '../src/shared/shape/perspectives.mjs';
 import { roundCounts } from '../src/shared/review/findings.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 import { checkoutNameIn } from '../src/core/worktree.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -83,7 +82,7 @@ const auditOf = (orch) => getDb().prepare('SELECT text FROM pipeline_events WHER
 
 test('1-3 one round: 3 parallel reviewers, each with only its own brief; Refine runs once on all their findings', async () => {
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const h = start();
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -231,7 +230,7 @@ const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys)
 async function captureParity(table) {
   if (table) severities(table); else delete process.env.WORCA_MOCK_ROLE_REVIEW;
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const h = start();
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -296,7 +295,7 @@ test('parity: a no-picks Shaper mock run matches the recorded fixture', async ()
 test('Shaper review: three code role records against the diff; the implementer\'s fix carries their merged findings', async () => {
   severities({ security: { 1: 'major' } });
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const h = start();
   const res = await h.done;
   assert.equal(res.status, 'done', res.error);
@@ -358,7 +357,7 @@ test('an old roleReview:true run resumes and reads its records', async () => {
 test('a refiner verdict carrying only `addressed`, with no dispositions file, marks those ids fixed', async () => {
   // A refiner that follows its unchanged directive and ignores the findings' ## Dispositions section.
   _testing.runStep = asLegacyRunner(async (o) => {
-    const out = await runClaude(o);
+    const out = await runLegacy(o);
     const findings = /^MOCK_FINDINGS: (.+)$/m.exec(o.prompt)?.[1];
     if (/^MOCK_ROLE: refiner$/m.test(o.prompt) && findings) {
       await rm(/^Dispositions file: (.+)$/m.exec(await readFile(findings, 'utf8'))[1], { force: true });

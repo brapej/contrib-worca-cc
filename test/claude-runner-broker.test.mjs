@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { readBrokerConfig } from '../src/broker/config.mjs';
 import { builtinSlots, mergeSlots } from '../src/broker/slots.mjs';
 import { startBroker } from '../src/broker/main.mjs';
-import { runClaude, brokerRouteFor } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { brokerRouteFor } from '../src/core/engines/claude.mjs';
 import { resetBrokerClient } from '../src/core/broker-client.mjs';
 import { withBillTo } from '../src/core/billing.mjs';
 import { probeClaudeAuth } from '../src/core/preflight.mjs';
@@ -86,7 +87,7 @@ test('a spawn gets its own token, and the CLI sees no other credential', POSIX, 
   const events = [];
   up.requests.length = 0;
   for (const k of ADO_KEYS) process.env[k] = 'x';
-  const r = await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', onEvent: (e) => events.push(e) });
+  const r = await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', onEvent: (e) => events.push(e) });
   const seen = JSON.parse(r.text.slice(r.text.indexOf('{')));
   assert.deepEqual({ apiKey: seen.apiKey, oauth: seen.oauth, secret: seen.secret }, { apiKey: false, oauth: false, secret: false });
   assert.deepEqual(seen.ado, [], 'no Azure DevOps or Bitbucket key reaches claude');
@@ -105,17 +106,17 @@ test('a spawn gets its own token, and the CLI sees no other credential', POSIX, 
 test('the person in the async context is who the broker bills (multi mode); no person is refused', POSIX, async () => {
   useBroker(multi);
   // No key saved for ada: the broker's "no key" error comes back as an auth failure.
-  const err = await withBillTo('ada@acme.dev', () => runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' })).catch((e) => e);
+  const err = await withBillTo('ada@acme.dev', () => runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' })).catch((e) => e);
   assert.ok(err instanceof Error);
   assert.match(err.message, /worca-broker: no Anthropic API key or Claude subscription for ada@acme\.dev/);
   assert.equal(classifyError(err), 'auth');
   const row = multi.store.db.prepare('SELECT bill_to FROM tokens ORDER BY created_at DESC LIMIT 1').get();
   assert.equal(row.bill_to, 'ada@acme.dev');
-  const none = await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
+  const none = await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
   assert.match(none.message, /no signed-in person to bill/);
   assert.equal(classifyError(none), 'auth');
   process.env.WORCA_BROKER_SYSTEM_BILL_TO = 'ops@acme.dev';
-  await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch(() => {});
+  await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch(() => {});
   assert.equal(multi.store.db.prepare('SELECT bill_to FROM tokens ORDER BY created_at DESC LIMIT 1').get().bill_to, 'ops@acme.dev');
 });
 
@@ -123,7 +124,7 @@ test('runClaude forwards billTo, spawnKind, runId and threadId to the spawn toke
   // The facade's destructure and its engine.run call are a gate: an option named in
   // only one of them never reaches the broker. Each of the four lands in the token row.
   useBroker(single);
-  await runClaude({
+  await runLegacy({
     bin: stub, prompt: 'hi', model: 'claude-sonnet-5',
     billTo: 'ada@acme.dev', spawnKind: 'aux', runId: 'run_gate1', threadId: 'ask_gate1',
   });
@@ -133,15 +134,15 @@ test('runClaude forwards billTo, spawnKind, runId and threadId to the spawn toke
 
 test('a spawn with a cost cap (an Ask turn) gets the same cap as its token budget (G7)', POSIX, async () => {
   useBroker(single);
-  await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', spawnKind: 'ask', maxBudgetUsd: 2.5 });
+  await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', spawnKind: 'ask', maxBudgetUsd: 2.5 });
   assert.equal(single.store.db.prepare('SELECT budget_usd FROM tokens ORDER BY created_at DESC LIMIT 1').get().budget_usd, 2.5);
-  await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', spawnKind: 'aux' });
+  await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5', spawnKind: 'aux' });
   assert.equal(single.store.db.prepare('SELECT budget_usd FROM tokens ORDER BY created_at DESC LIMIT 1').get().budget_usd, null, 'no cap, no budget');
 });
 
 test('a model routed straight to a provider is refused (keys must not bypass the broker)', POSIX, async () => {
   useBroker(single);
-  const err = await runClaude({ bin: stub, prompt: 'hi', model: 'gw', modelEnv: { ANTHROPIC_BASE_URL: 'https://gw.example.com' } }).catch((e) => e);
+  const err = await runLegacy({ bin: stub, prompt: 'hi', model: 'gw', modelEnv: { ANTHROPIC_BASE_URL: 'https://gw.example.com' } }).catch((e) => e);
   assert.match(err.message, /routes to gw\.example\.com directly/);
   assert.equal(classifyError(err), 'auth');
 });
@@ -179,7 +180,7 @@ test('a remote spawn goes through the broker', POSIX, async (t) => {
   const { env, f, seen, opened, closed } = await remoteEnv(t);
   up.requests.length = 0;
   const events = [];
-  const r = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env, onEvent: (e) => events.push(e) });
+  const r = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env, onEvent: (e) => events.push(e) });
   assert.equal(r.text, 'done');
   assert.equal(opened.length, 1, 'one route for the spawn');
   const { args, route } = opened[0];
@@ -205,7 +206,7 @@ test('a remote spawn with no broker on a first-party model: tool search and the 
   for (const k of ['ENABLE_TOOL_SEARCH', ...STREAM_TIMEOUT_ENV_KEYS]) delete process.env[k];
   resetBrokerClient();
   const { env, f, seen, opened } = await remoteEnv(t, { serverEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'server-oauth-0123456789' }, call: false });
-  const r = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env });
+  const r = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env });
   assert.equal(r.text, 'done');
   assert.equal(opened.length, 1);
   const { envs } = seen[0];
@@ -219,7 +220,7 @@ test('remote subscription isolation follows the run owner', POSIX, async (t) => 
   useBroker(single);
   const { env, f } = await remoteEnv(t);
   const isolatedOf = async (billTo, owner) => {
-    await withBillTo(billTo, () => runClaude({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env, asAgent: true }), { owner });
+    await withBillTo(billTo, () => runLegacy({ cwd: f.repo, prompt: 'hi', model: 'claude-sonnet-5', execEnv: env, asAgent: true }), { owner });
     return single.store.db.prepare('SELECT bill_to, isolated FROM tokens ORDER BY created_at DESC, rowid DESC LIMIT 1').get();
   };
   assert.deepEqual({ ...await isolatedOf('a@x', 'a@x') }, { bill_to: 'a@x', isolated: 1 }, 'the owner pays: the sandbox is theirs alone');
@@ -237,7 +238,7 @@ test('routing: broker slot URLs, the loopback bridge, and everything else', () =
 test('a broker that cannot be reached is a network-class failure, not a crash', POSIX, async () => {
   process.env.WORCA_BROKER_URL = 'http://127.0.0.1:9';
   resetBrokerClient();
-  const err = await runClaude({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
+  const err = await runLegacy({ bin: stub, prompt: 'hi', model: 'claude-sonnet-5' }).catch((e) => e);
   assert.match(err.message, /worca-broker: cannot reach the credential broker/);
   assert.equal(err.errorClass, 'network');
 });
@@ -302,7 +303,7 @@ process.stdout.write(JSON.stringify({ type: 'result', result: JSON.stringify(see
 `, 'utf8');
   await chmod(probe, 0o755);
   const agents = { investigator: { description: 'pinned investigator', prompt: 'Investigate one member project.' } };
-  const r = await runClaude({
+  const r = await runLegacy({
     bin: probe, prompt: 'hi', model: 'claude-sonnet-5', agents,
     spawnEnv: { CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY: '8', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' },
   });

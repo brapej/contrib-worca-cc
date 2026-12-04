@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { writeFileSync, chmodSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSettingsPayload, buildClaudeArgs, planClaudeInvocation, runClaude } from '../src/core/claude-runner.mjs';
+import { buildSettingsPayload, buildClaudeArgs, planClaudeInvocation } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { isReservedModelEnvKey } from '../src/core/model-env.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -43,8 +44,8 @@ test('the staged branch carries it too', () => {
 
 test('runClaude refuses it on an engine that cannot carry it', async () => {
   // mock: true: at RED nothing real spawns, and the refusal must come before the mock short-circuit
-  for (const engine of ['codex', 'cursor', 'gemini', 'goose']) await assert.rejects(runClaude({ cwd: tmpdir(), prompt: 'p', engine, mock: true, writeGuard: DIRS }), /writeGuard/, engine);
-  for (const bad of [false, 0, '']) await assert.rejects(runClaude({ cwd: tmpdir(), prompt: 'p', engine: 'codex', mock: true, writeGuard: bad }), /writeGuard/, `${JSON.stringify(bad)} is a value, never "no guard"`);
+  for (const engine of ['codex', 'cursor', 'gemini', 'goose']) await assert.rejects(runLegacy({ cwd: tmpdir(), prompt: 'p', engine, mock: true, writeGuard: DIRS }), /writeGuard/, engine);
+  for (const bad of [false, 0, '']) await assert.rejects(runLegacy({ cwd: tmpdir(), prompt: 'p', engine: 'codex', mock: true, writeGuard: bad }), /writeGuard/, `${JSON.stringify(bad)} is a value, never "no guard"`);
 });
 
 /** A fake claude (POSIX) that reports the two env switches that turn every settings hook off, as its result text. */
@@ -60,7 +61,7 @@ console.log(JSON.stringify({ type: 'result', result: JSON.stringify([process.env
   delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; delete process.env.WORCA_BROKER_URL;
   process.env.CLAUDE_CODE_SIMPLE = '1'; process.env.CLAUDE_CODE_SAFE_MODE = '1';
   try {
-    return JSON.parse((await runClaude({ cwd: dir, prompt: 'hi', bin, ...opts(dir) })).text);
+    return JSON.parse((await runLegacy({ cwd: dir, prompt: 'hi', bin, ...opts(dir) })).text);
   } finally {
     for (const k of keys) { if (prev[k] === undefined) delete process.env[k]; else process.env[k] = prev[k]; }
     rmSync(dir, { recursive: true, force: true });
@@ -89,7 +90,7 @@ console.log(JSON.stringify({ type: 'result', result: [run(${JSON.stringify(join(
   const prev = { mock: process.env.WORCA_MOCK, orch: process.env.ORCH_MOCK, broker: process.env.WORCA_BROKER_URL };
   delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK; delete process.env.WORCA_BROKER_URL;
   let res;
-  try { res = await runClaude({ cwd: dir, prompt: 'hi', bin, writeGuard: { allowedDirs: [dir] } }); }
+  try { res = await runLegacy({ cwd: dir, prompt: 'hi', bin, writeGuard: { allowedDirs: [dir] } }); }
   finally { for (const [k, v] of [['WORCA_MOCK', prev.mock], ['ORCH_MOCK', prev.orch], ['WORCA_BROKER_URL', prev.broker]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } rmSync(dir, { recursive: true, force: true }); }
   assert.equal(res.text, '0,2');
 });

@@ -64,7 +64,7 @@ export async function runStep(request, turn = {}) {
     throw err;
   }
   // A setting a pipeline step asked for that the harness drops or holds only in part is said in its run log, one line
-  // each (DROP_LOG_FIELDS). A pipeline step runs as the agent user and names no spawn kind (phases.mjs runOpts); a chat
+  // each (DROP_LOG_FIELDS). A pipeline step runs as the agent user and names no spawn kind (phases.mjs stepRequest); a chat
   // turn, a helper call or a Design agent says nothing here.
   const onEvent = request.observe?.onEvent;
   if (typeof onEvent === 'function' && request.isolation?.runAs === 'agent' && !request.billing?.kind) {

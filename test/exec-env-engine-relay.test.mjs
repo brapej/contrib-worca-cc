@@ -9,7 +9,7 @@ import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createFakeE2b } from '../src/core/exec-env/e2b-fake.mjs';
 import { E2bExecEnv } from '../src/core/exec-env/e2b-env.mjs';
 import { RELAY_DUMMY } from '../src/core/exec-env/relay-route.mjs';
@@ -157,7 +157,7 @@ test('codex: a custom provider at the relay with a dummy key; worca signs with t
     try {
       const events = [];
       const before = calls.length;
-      const r = await runClaude({ engine: 'codex', cwd: f.repo, prompt: 'hi', execEnv: env, model: 'gpt-5.5', onEvent: (e) => events.push(e) });
+      const r = await runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'hi', execEnv: env, model: 'gpt-5.5', onEvent: (e) => events.push(e) });
       assert.equal(r.text, 'done');
       assert.equal(seen.envs.WORCA_RELAY_KEY, RELAY_DUMMY);
       for (const flag of ["'--disable' 'plugins'", "'--disable' 'apps'", "'--disable' 'remote_plugin'", "'--disable' 'in_app_updates'", 'analytics.enabled=false',
@@ -195,7 +195,7 @@ for (const [model, type, path, wire] of [['claude-sonnet-4.5', 'anthropic', '/v1
       try {
         const events = [];
         const before = calls.length;
-        await runClaude({ engine: 'copilot', cwd: f.repo, prompt: 'hi', execEnv: env, model: `copilot/${model}`, onEvent: (e) => events.push(e) });
+        await runLegacy({ engine: 'copilot', cwd: f.repo, prompt: 'hi', execEnv: env, model: `copilot/${model}`, onEvent: (e) => events.push(e) });
         assert.equal(seen.envs.COPILOT_OFFLINE, 'true');
         assert.equal(seen.envs.COPILOT_PROVIDER_API_KEY, RELAY_DUMMY);
         assert.equal(seen.envs.COPILOT_PROVIDER_TYPE, type);
@@ -241,7 +241,7 @@ test('cursor: worca exchanges the API key for an access token and signs Connect 
     try {
       const events = [];
       const before = calls.length;
-      const r = await runClaude({ engine: 'cursor', cwd: f.repo, prompt: 'hi', execEnv: env, model: 'gpt-5', onEvent: (e) => events.push(e) });
+      const r = await runLegacy({ engine: 'cursor', cwd: f.repo, prompt: 'hi', execEnv: env, model: 'gpt-5', onEvent: (e) => events.push(e) });
       assert.equal(r.text, 'done');
       assert.equal(seen.envs.CURSOR_AUTH_TOKEN, RELAY_DUMMY);
       assert.equal(seen.envs.CURSOR_AGENT_CLI_AUTHLESS_MODE, 'true');
@@ -288,7 +288,7 @@ test('refused setups: codex without an API key, copilot with a classic token or 
         const cli = { codex: 'codex', copilot: 'copilot', cursor: 'cursor-agent' }[engine];
         const { f, env, seen } = await sandboxFor({ cli, stub, lines: [], serverEnv });
         try {
-          await assert.rejects(runClaude({ engine, cwd: f.repo, prompt: 'x', execEnv: env, model: engine === 'copilot' ? 'copilot/gpt-5-mini' : undefined }),
+          await assert.rejects(runLegacy({ engine, cwd: f.repo, prompt: 'x', execEnv: env, model: engine === 'copilot' ? 'copilot/gpt-5-mini' : undefined }),
             (err) => want.test(err.message) && err.errorClass === 'config', engine);
           assert.equal(seen.cmd, undefined, `${engine}: the CLI never ran`);
           assert.equal(env.relay.routes.size, 0);

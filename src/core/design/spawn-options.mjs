@@ -15,7 +15,6 @@ import { mockEnabled } from '../engines/mock.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 import { resolveModelEnv, claudeAuthForRoles } from '../config.mjs';
 import { defaultGuardrailSetId, readGuardrailSet } from '../guardrail-store.mjs';
 import { designModelsSetting } from '../settings.mjs';
@@ -109,11 +108,6 @@ export function designSpawnRequest(ctx) {
     },
     ...(mock ? { test: { mock: true } } : {}),
   });
-}
-
-/** designSpawnRequest as the runner's older options (keys whose value is undefined left out): what tests read. */
-export function designSpawnOptions(ctx) {
-  return legacyFromRequest(designSpawnRequest(ctx));
 }
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

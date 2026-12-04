@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { _testing as mockDesignTesting } from '../src/core/engines/mock-design.mjs';
 import { estimateWords } from '../src/core/elevenlabs.mjs';
@@ -20,7 +19,7 @@ import { continuePrompt, leadSystemPrompt } from '../src/core/design/prompts.mjs
 import { getBuild, getDesign, listAgents, updateAgent, updateDesign } from '../src/core/design/store.mjs';
 import { restoreVersion, snapshotVersion } from '../src/core/design/versions.mjs';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { asLegacyRunner, legacyRequest } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, legacyRequest, runLegacy } from './helpers/legacy-runner.mjs';
 
 /** A step runner seen as the older options runner, so a test can wrap it with an options fake. */
 const stepAsLegacy = (step) => (o) => step(legacyRequest(o));
@@ -823,7 +822,7 @@ const askingLong = (h, seen) => async (o) => {
     seen.push(await kit(o.cwd, ['--wait-ms', '200', 'a', 'wide', 'A test picture of a, no text']));
     await waitUntil(() => h.signal !== null);
   }
-  return runClaude({ ...o, mock: true });
+  return runLegacy({ ...o, mock: true });
 };
 test('a halt inside the stage settles only once the picture desk closed', async () => {
   for (const [halt, end] of [[(b) => b.stop(), ['stopped', 'user']], [(b) => b.pauseForDrain(), ['paused', 'drain']]]) {

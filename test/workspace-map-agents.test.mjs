@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { loadAgentRegistry } from '../src/core/agent-registry.mjs';
 import { toolsForMeta } from '../src/core/graph/executor.mjs';
 import { GUARDRAIL_PRESETS } from '../src/core/guardrails.mjs';
-import { MOCK_WRITER_ROLES } from '../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../src/core/engines/mock.mjs';
 import { checkRows } from './helpers/rows.mjs';
 
 const AGENTS_DIR = fileURLToPath(new URL('../agents/', import.meta.url));

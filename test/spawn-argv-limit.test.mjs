@@ -16,9 +16,10 @@ const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a
 // the parity assertions here isolate THIS file's feature, so pin it off.
 process.env.WORCA_HOST_GUARD = '0';
 import {
-  ARGV_INLINE_LIMIT, argvLength, buildClaudeArgs, buildSettingsArgs, buildSettingsPayload,
-  planClaudeInvocation, stageClaudeInvocation, runClaude,
-} from '../src/core/claude-runner.mjs';
+  ARGV_INLINE_LIMIT, argvLength, buildClaudeArgs, buildSettingsArgs, buildSettingsPayload, planClaudeInvocation,
+  stageClaudeInvocation,
+} from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 
 const tmp = [];
 async function tmpDir() { const d = await mkdtemp(join(tmpdir(), 'worca-cc-argv-')); tmp.push(d); return d; }
@@ -177,7 +178,7 @@ test('runClaude end to end: over the limit the CLI receives the prompt on stdin 
   const dir = await tmpDir();
   const bin = await fakeBin(dir);
   const prompt = 'task prompt\nline two — ünïcödé';
-  await runClaude({ cwd: dir, bin, prompt, systemPrompt: 'agent body', permissionRules: RULES, argvInlineLimit: 50 });
+  await runLegacy({ cwd: dir, bin, prompt, systemPrompt: 'agent body', permissionRules: RULES, argvInlineLimit: 50 });
   const argv = (await readFile(join(dir, 'argv.txt'), 'utf8')).split('\0').filter(Boolean);
   assert.equal(argv[0], '-p');
   assert.equal(argv[1], '--output-format', 'no prompt positional');
@@ -191,7 +192,7 @@ test('runClaude end to end: over the limit the CLI receives the prompt on stdin 
 test('runClaude end to end: under the limit nothing changes — prompt positional, stdin closed', POSIX_SHIM, async () => {
   const dir = await tmpDir();
   const bin = await fakeBin(dir);
-  await runClaude({ cwd: dir, bin, prompt: 'small', systemPrompt: 'agent body' });
+  await runLegacy({ cwd: dir, bin, prompt: 'small', systemPrompt: 'agent body' });
   const argv = (await readFile(join(dir, 'argv.txt'), 'utf8')).split('\0').filter(Boolean);
   assert.deepEqual(argv.slice(0, 2), ['-p', 'small']);
   assert.equal(argv[argv.indexOf('--append-system-prompt') + 1], 'agent body');
@@ -204,6 +205,6 @@ test('runClaude: a real ~1000-line markdown prompt (the #380 report) stages by d
   const bin = await fakeBin(dir);
   const prompt = Array.from({ length: 1000 }, (_, i) => `- [ ] requirement ${i}: the system shall do something specific and measurable`).join('\n');
   assert.ok(prompt.length > ARGV_INLINE_LIMIT);
-  await runClaude({ cwd: dir, bin, prompt, systemPrompt: 'agent body' });
+  await runLegacy({ cwd: dir, bin, prompt, systemPrompt: 'agent body' });
   assert.equal(await readFile(join(dir, 'stdin.txt'), 'utf8'), prompt);
 });

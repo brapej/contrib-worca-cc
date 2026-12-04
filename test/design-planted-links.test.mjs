@@ -25,7 +25,6 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv } from './helpers/design-fixture.mjs';
 import { patchFs } from './helpers/fs-gate.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { assembleDesign } from '../src/core/design/assemble.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import {
@@ -37,8 +36,8 @@ import { removeReadBundle, stageReadBundle } from '../src/core/design/read-bundl
 import { createDesignBuilds } from '../src/core/design/registry.mjs';
 import { getBuild, getDesign } from '../src/core/design/store.mjs';
 import { restoreVersion, snapshotVersion } from '../src/core/design/versions.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const POSIX = { skip: process.platform === 'win32' ? 'POSIX: folder links and FIFOs' : false };
@@ -58,7 +57,7 @@ function patchSync(name, wrap) {
 }
 /** The `.trash-*` folders left in a design's folder. */
 const trashOf = (id) => readdirSync(designDir(id)).filter((n) => n.startsWith('.trash-'));
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const inSection = (o, id) => o.cwd.endsWith(`${sep}sections${sep}${id}`);
 
 /** A folder outside every design holding `<name>/keep.txt` for each name; removed after the file. */

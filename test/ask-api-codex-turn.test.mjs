@@ -28,7 +28,7 @@ before(async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${srv.address().port}`;
   store = await import('../src/core/ask/store.mjs');
-  ({ mockSpawnLog } = await import('../src/core/claude-runner.mjs'));
+  ({ mockSpawnLog } = await import('../src/core/engines/mock.mjs'));
 });
 after(async () => {
   if (srv) await Promise.race([new Promise((r) => { srv.close(r); srv.closeAllConnections?.(); }), new Promise((r) => { const t = setTimeout(r, 500); t.unref?.(); })]);

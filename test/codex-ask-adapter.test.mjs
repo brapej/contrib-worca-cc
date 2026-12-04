@@ -11,7 +11,7 @@ import {
 } from '../src/core/engines/codex.mjs';
 import { usageLimits, _resetUsageLimitsForTests } from '../src/core/usage-limits.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { fakeCodex } from './helpers/fake-codex.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -397,7 +397,7 @@ test('runClaude forwards images and askLockdown to the codex adapter', POSIX, as
   const fake = fakeCodex(dir, 'ok');
   const prev = process.env.WORCA_MOCK; delete process.env.WORCA_MOCK;
   try {
-    await runClaude({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', sandbox: 'read-only', askLockdown: CANDIDATE_LOCKDOWN, images: ['/img/a.png'] });
+    await runLegacy({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', sandbox: 'read-only', askLockdown: CANDIDATE_LOCKDOWN, images: ['/img/a.png'] });
   } finally { if (prev !== undefined) process.env.WORCA_MOCK = prev; }
   const args = fake.args();
   assert.deepEqual(args.slice(0, 3), ['exec', '-i', '/img/a.png']);
@@ -405,16 +405,16 @@ test('runClaude forwards images and askLockdown to the codex adapter', POSIX, as
 });
 
 test('"Let Codex decide" (#1450) reaches codex through runOpts and runClaude: no -m; without it worca names its default', POSIX, async () => {
-  const { runOpts } = await import('../src/core/phases.mjs');
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
   const dir = tmp();
   const fake = fakeCodex(dir, 'ok');
   // A step's own options, as the executor builds them (graph/executor.mjs spawnAgent).
   const opts = (c) => runOpts({ projectDir: dir, claudeOpts: { engine: 'codex', bin: fake.bin, ...c } }, { role: 'implementer', prompt: 'P', systemPrompt: 'S' });
   const prev = process.env.WORCA_MOCK; delete process.env.WORCA_MOCK;
   try {
-    await runClaude(opts({ cliDefault: true }));
+    await runLegacy(opts({ cliDefault: true }));
     assert.equal(fake.args().includes('-m'), false, 'codex picks its own model');
-    await runClaude(opts({}));
+    await runLegacy(opts({}));
     const args = fake.args();
     assert.equal(args[args.indexOf('-m') + 1], CODEX_DEFAULT_MODEL);
   } finally { if (prev !== undefined) process.env.WORCA_MOCK = prev; }

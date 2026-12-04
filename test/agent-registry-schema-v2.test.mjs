@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAgentRegistry } from '../src/core/agent-registry.mjs';
 import { validateMetaV2, DEFAULT_ORDER } from '../src/shared/graph/agent-meta.mjs';
-import { MOCK_WRITER_ROLES } from '../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../src/core/engines/mock.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const AGENTS_DIR = fileURLToPath(new URL('../agents/', import.meta.url));

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadAgentRegistry, DEFAULT_AGENTS_DIR } from '../src/core/agent-registry.mjs';
 import { validateMetaV2 } from '../src/shared/graph/agent-meta.mjs';
-import { MOCK_WRITER_ROLES } from '../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../src/core/engines/mock.mjs';
 import { validateFormDef } from '../src/shared/forms/form-def.mjs';
 import { autoAnswer, collectAnswer, checkAskData } from '../src/shared/forms/answer.mjs';
 import { resolveAnswerSchema } from '../src/shared/forms/schema.mjs';

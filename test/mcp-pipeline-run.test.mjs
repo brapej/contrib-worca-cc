@@ -20,7 +20,7 @@ import { gateRules } from '../src/core/guardrails.mjs';
 import { projectKey } from '../src/core/store.mjs';
 import { addManualServer, createSet, putMember, setProjectAssignment, putPolicyServer } from '../src/core/mcp/store.mjs';
 import { WORKSPACE_SCAN_WORKFLOW_ID, MEMORY_DEFRAG_WORKFLOW_ID } from '../src/core/graph/builtin-workflows.mjs';
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { keepListNames } from '../src/core/mcp/keep-list.mjs';
 import { bridgedModelInfo } from '../src/core/config.mjs';
 import { tmpDir } from './helpers/tmp.mjs';

@@ -67,19 +67,19 @@ test('the adapter\'s own input from requestFromLegacy(o) is what the adapter got
 });
 
 test('runClaude names an option it does not read: once as a warning, or it throws under WORCA_STRICT_OPTIONS', async () => {
-  const { runClaude } = await import('../src/core/claude-runner.mjs');
+  const { runLegacy } = await import('./helpers/legacy-runner.mjs');
   const prev = { strict: process.env.WORCA_STRICT_OPTIONS, mock: process.env.WORCA_MOCK };
   try {
     process.env.WORCA_STRICT_OPTIONS = '1';
-    await assert.rejects(runClaude({ mock: true, prompt: 'p', notAnOption: 1 }), /runClaude: unknown option "notAnOption"/);
+    await assert.rejects(runLegacy({ mock: true, prompt: 'p', notAnOption: 1 }), /runClaude: unknown option "notAnOption"/);
     delete process.env.WORCA_STRICT_OPTIONS;
     process.env.WORCA_MOCK = '1';
     const warned = [];
     const warn = console.warn;
     console.warn = (m) => warned.push(String(m));
     try {
-      await runClaude({ mock: true, prompt: 'p', alsoNotAnOption: 1 });
-      await runClaude({ mock: true, prompt: 'p', alsoNotAnOption: 2 });
+      await runLegacy({ mock: true, prompt: 'p', alsoNotAnOption: 1 });
+      await runLegacy({ mock: true, prompt: 'p', alsoNotAnOption: 2 });
     } finally { console.warn = warn; }
     assert.deepEqual(warned.filter((m) => m.includes('alsoNotAnOption')), ['[worca] runClaude: unknown option "alsoNotAnOption" is ignored']);
   } finally {

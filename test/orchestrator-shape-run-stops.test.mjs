@@ -21,10 +21,9 @@ import { createSliceFeature } from '../src/core/shape/features.mjs';
 import { normalizeOutline, sliceBrief } from '../src/shared/shape/slices.mjs';
 import { MOCK_OUTLINE } from '../src/core/engines/mock.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { STOP_REASONS } from '../src/shared/shape/run-stops.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -65,7 +64,7 @@ function start({ on = {}, afterSpawn = null, setup = null, ...opts } = {}) {
   const execs = [];
   _testing.runStep = asLegacyRunner(async (o) => {
     if (afterSpawn) { const r = await afterSpawn(o, orch, 'before'); if (r !== undefined) return r; }
-    const r = await runClaude(o);
+    const r = await runLegacy(o);
     if (afterSpawn) await afterSpawn(o, orch, 'after');
     return r;
   });

@@ -9,8 +9,9 @@ import { rm, writeFile, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { useTempHome } from './helpers/temp-home.mjs';
-import { _runOptsForTests as runOpts, fanOutSpawnEnv } from '../src/core/phases.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { fanOutSpawnEnv } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { LIMITS } from '../src/shared/workspace-map/limits.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -77,7 +78,7 @@ async function childEnvOf(node, ambient) {
   if (ambient === undefined) delete process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY;   // nothing to mistake for the cap
   else process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY = ambient;
   try {
-    await runClaude({ ...runOpts({ projectDir: dir, claudeOpts: { bin }, node }, CALL), onEvent: () => {} });
+    await runLegacy({ ...runOpts({ projectDir: dir, claudeOpts: { bin }, node }, CALL), onEvent: () => {} });
   } finally {
     if (prev.mock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prev.mock;
     if (prev.cap === undefined) delete process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY;

@@ -6,7 +6,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile, readFile, chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { unapprovedMcpjsonNames } from '../src/core/mcpjson-approval.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -39,7 +39,7 @@ async function argvOf(opts) {
   const out = join(dir, 'argv.txt');
   const prevMock = process.env.WORCA_MOCK;
   delete process.env.WORCA_MOCK;
-  try { await runClaude({ bin: await fakeBin(dir, out), prompt: 'p', ...opts }); } finally { if (prevMock !== undefined) process.env.WORCA_MOCK = prevMock; }
+  try { await runLegacy({ bin: await fakeBin(dir, out), prompt: 'p', ...opts }); } finally { if (prevMock !== undefined) process.env.WORCA_MOCK = prevMock; }
   return (await readFile(out, 'utf8')).split('\0').filter(Boolean);
 }
 const settingsOf = (argv) => { const i = argv.indexOf('--settings'); return i === -1 ? null : JSON.parse(argv[i + 1]); };
@@ -76,7 +76,7 @@ test('runClaude: read at every spawn, so a server added to .mcp.json mid-run is 
 });
 
 test('a pipeline node passes the user\'s project folder, not its run checkout, to judge the approvals', async () => {
-  const { _runOptsForTests: runOpts } = await import('../src/core/phases.mjs');
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
   const o = runOpts({ projectDir: '/runs/r1/repos/shop', mcpjsonProjectDir: '/home/me/shop' }, { role: 'implementer', prompt: 'p', systemPrompt: 's', allowedTools: [] });
   assert.equal(o.cwd, '/runs/r1/repos/shop');
   assert.equal(o.mcpjsonProjectDir, '/home/me/shop');

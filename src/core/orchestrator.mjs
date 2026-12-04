@@ -3267,7 +3267,7 @@ export class GraphOrchestrator extends RunHarness {
       // merely globbed — the deck ports declare identical globs, so without it
       // whichever node swept last stole every row's attribution.
       startedMs: Date.now(),
-      // Consumed as `cwd` by phases.mjs (runOpts). runCwd is the run root on a
+      // Consumed as `cwd` by phases.mjs (stepRequest). runCwd is the run root on a
       // detached workspace run, the member worktree on a detached single run,
       // today's workDir under legacy.
       projectDir: this.runCwd || this.workDir,
@@ -3286,13 +3286,13 @@ export class GraphOrchestrator extends RunHarness {
       mcpRedact: this.mcpLayer?.redact,
       mcpDisallowed: this.mcpLayer?.disallowed,
       // Workflow tests (D35): a pretend try loads only its mcp.json; a script step learns it runs in a test. 3b (D70): a pretend
-      // try's spawns load no user settings either (runOpts: the run's sources minus user, D70a; the sign-in is carried over).
+      // try's spawns load no user settings either (stepRequest: the run's sources minus user, D70a; the sign-in is carried over).
       ...(this._testConnectors() ? { testConnectors: this._testConnectors(), mcpStrict: this._testConnectors() === 'pretend',
         ...(this._testConnectors() === 'pretend' ? { pluginsOff: true } : {}) } : {}),
       // Workflow tests 3a (D56): nothing leaves a try: its spawns carry the hook and the guard env, its script steps the env.
       ...(this._tryGuard() ? { tryGuard: this._tryGuard() } : {}),
       // Skills registry (design §4.3): one --plugin-dir per set plugin of the run; undefined without
-      // set skills, [] once the layer is blocked — runOpts emits nothing for either.
+      // set skills, [] once the layer is blocked — stepRequest emits nothing for either.
       skillPluginDirs: this.skillLayer?.pluginDirs,
       onSkillSideloadRefused: () => this.onSkillSideloadRefused(),
       repos: this._reposCtx(),
@@ -3307,7 +3307,7 @@ export class GraphOrchestrator extends RunHarness {
       memoryMode: this.memoryOff ? 'off' : (this.memory?.manifest ? 'frozen' : null),
       memoryManifest: this.memory?.manifest || null,
       memoryBlock: this._memoryBlockFor(nc.key, stepEngine),        // §4.3: the pointer block, rendered once per mount (names the WRITABLE dirs), + this role's notes (#943)
-      memoryMount: this.memory?.mount || null,          // the WRITABLE copy: <pipeline.dir>/memory (agents, the defrag mock and tests write here; runOpts passes it as --add-dir)
+      memoryMount: this.memory?.mount || null,          // the WRITABLE copy: <pipeline.dir>/memory (agents, the defrag mock and tests write here; stepRequest passes it as --add-dir)
       memoryRules: this.memory?.rules || null,          // the read-only rules copy inside the cwd (tests read it; agents never write it)
       memoryLoadLog: this._memoryLoadLogFor(executionId),   // memory usage: this execution's InstructionsLoaded hook file, or null
       agentPrompts: this.agentPrompts,

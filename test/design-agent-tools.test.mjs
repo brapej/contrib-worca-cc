@@ -10,7 +10,8 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { designEngineGate } from '../src/core/design/engines.mjs';
 import { CAPTURE_KIT, designWorkDir, sectionDir } from '../src/core/design/paths.mjs';
 import { builderChangePrompt, builderPrompt, builderSystemPrompt, leadChangePrompt, leadPlanPrompt, leadSystemPrompt } from '../src/core/design/prompts.mjs';
-import { DESIGN_MAX_TURNS, DESIGN_TOOLS, designSpawnOptions } from '../src/core/design/spawn-options.mjs';
+import { DESIGN_MAX_TURNS, DESIGN_TOOLS } from '../src/core/design/spawn-options.mjs';
+import { designSpawnOptions } from './helpers/legacy-views.mjs';
 import { chatPrefs, setChatPrefs } from '../src/core/settings.mjs';
 
 useTempHome(after);

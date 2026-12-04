@@ -14,7 +14,7 @@ import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/leg
  * @param {object} [o]
  * @returns {Promise<{text:string, exitCode:number}>}
  */
-export function runLegacy(o = {}) {
+export async function runLegacy(o = {}) {
   if (_spawnTap.fn) _spawnTap.fn('caller', o);
   return runStep(requestFromLegacy(withoutTurn(o)), turnOf(o));
 }

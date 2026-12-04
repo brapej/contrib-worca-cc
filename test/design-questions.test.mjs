@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { asksDir, sectionDir } from '../src/core/design/paths.mjs';
 import {
@@ -12,12 +11,12 @@ import {
 } from '../src/core/design/questions.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { getAgent, getBuild, listAgents } from '../src/core/design/store.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const Q = { id: 'q1', text: 'Tone?', why: 'mock', options: [{ label: 'Calm', value: 'a' }, { label: 'Bold', value: 'b' }] };
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const questionFileOf = (prompt) => /^Question file: (.+)$/m.exec(prompt)?.[1] ?? null;
 const askFileOf = (designId, agentId) => join(asksDir(designId), `${agentId}.json`);
 /** `p`'s value, or a rejection `hung` after `ms` (ref'd): a loop that never ends fails its row in seconds. */

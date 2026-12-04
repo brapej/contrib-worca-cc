@@ -3,8 +3,10 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile, readFile, chmod } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
-import { buildClaudeArgs, runClaude } from '../src/core/claude-runner.mjs';
-import { planClaudeInvocation, stageClaudeInvocation, argvLength, ARGV_INLINE_LIMIT, buildSettingsPayload } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import {
+  planClaudeInvocation, stageClaudeInvocation, argvLength, ARGV_INLINE_LIMIT, buildSettingsPayload, buildClaudeArgs,
+} from '../src/core/engines/claude.mjs';
 import { hostGuardHookEntry } from '../src/core/host-guard.mjs';
 import { tmpDir } from './helpers/tmp.mjs';   // v4
 
@@ -89,7 +91,7 @@ test('runClaude FORWARDS forwardSubagentText and agentsViaFile to the real spawn
   await chmod(bin, 0o755);
   const prev = { WORCA_MOCK: process.env.WORCA_MOCK, ORCH_MOCK: process.env.ORCH_MOCK };      // v2: mockEnabled reads both
   delete process.env.WORCA_MOCK; delete process.env.ORCH_MOCK;
-  try { await runClaude({ cwd: dir, bin, prompt: 'p', forwardSubagentText: true, agents: DEFS, agentsViaFile: true, mainThreadGuard: GUARD }); }
+  try { await runLegacy({ cwd: dir, bin, prompt: 'p', forwardSubagentText: true, agents: DEFS, agentsViaFile: true, mainThreadGuard: GUARD }); }
   finally { for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
   const argv = (await readFile(out, 'utf8')).split('\0').filter(Boolean);
   assert.ok(argv.includes('--forward-subagent-text'));

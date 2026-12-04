@@ -37,11 +37,10 @@ import { execSync } from 'node:child_process';
 import { gitDir } from './helpers/git-dir.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { RESERVED_WORKFLOW_IDS as COMPOSER_RESERVED } from '../ui/public/graph/composer.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -380,7 +379,7 @@ async function shapedRun(perspectives) {
   writeFileSync(join(dir, 'ui/public/shape/check-row.mjs'), '// ui/public/shape/check-row.mjs — the shape check row: one row per check.\nexport const row = 1;\n');
   execSync('git add -A && git -c user.email=t@t -c user.name=t commit -qm brief', { cwd: dir });
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   const orch = createOrchestrator({ projectDir: dir, workflowId: 'wf_shape', prompt: 'demo', claude: { mock: true }, shape: { perspectives } });
   const execs = [];
   orch.on('exec', (e) => execs.push(e));

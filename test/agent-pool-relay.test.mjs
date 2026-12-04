@@ -113,7 +113,8 @@ test('relay: a refused or unreachable relay answers every request with an error 
 });
 
 test('relay + web access: the server-side tool server lists the web tools only when its env carries the turn\'s web access', async () => {
-  const { webMcpEnv, buildAskSpawnOptions } = await import('../src/core/ask/spawn.mjs');
+  const { webMcpEnv } = await import('../src/core/ask/spawn.mjs');
+  const { buildAskSpawnOptions } = await import('./helpers/legacy-views.mjs');
   const web = { enabled: true, allowedDomains: ['docs.example.com'], search: { url: 'https://s.example/?q={query}', keyVar: 'RELAY_SEARCH_KEY', keyHeader: 'X-K', keyPrefix: '' } };
   const names = async (env) => {
     const out = [];

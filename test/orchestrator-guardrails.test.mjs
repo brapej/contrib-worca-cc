@@ -45,7 +45,7 @@ function spyClaudeOpts(orch, engine) {
 
 for (const engine of ENGINES) {
 test(`[${engine.id}] runOpts maps claudeOpts guardrail fields into runClaude options`, async () => {
-  const { _runOptsForTests } = await import('../src/core/phases.mjs');
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
   const ctx = {
     projectDir: tmpdir(),
     claudeOpts: {
@@ -55,15 +55,15 @@ test(`[${engine.id}] runOpts maps claudeOpts guardrail fields into runClaude opt
       envAllowlist: ['NPM_TOKEN'],
     },
   };
-  const o = _runOptsForTests(ctx, { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] });
+  const o = runOpts(ctx, { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] });
   assert.deepEqual(o.permissionRules, { deny: ['Read(.env*)'] });
   assert.equal(o.envScrub, true);
   assert.deepEqual(o.envAllowlist, ['NPM_TOKEN']);
 });
 
 test(`[${engine.id}] runOpts with no guardrails in claudeOpts leaves the options absent (legacy parity)`, async () => {
-  const { _runOptsForTests } = await import('../src/core/phases.mjs');
-  const o = _runOptsForTests({ projectDir: tmpdir(), claudeOpts: {} },
+  const { runOpts } = await import('./helpers/legacy-views.mjs');
+  const o = runOpts({ projectDir: tmpdir(), claudeOpts: {} },
     { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] });
   assert.equal(o.permissionRules, undefined);
   assert.equal(o.envScrub, undefined);

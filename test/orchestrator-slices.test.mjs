@@ -692,13 +692,13 @@ test('A3 flag off: the same outline fails count, and ctx.shapeSlicing keys are d
 // Small runs B4 (D3): the split rules follow the run's marker and Care, never the live flag.
 test('B4: ctx.shapeSlicing.care is the run\'s Care and the Planner prompt names its cap (3, 3, 2)', async () => {
   const { _testing } = await import('../src/core/graph/executor.mjs');
-  const { runClaude } = await import('../src/core/claude-runner.mjs');
+  const { runLegacy } = await import('./helpers/legacy-runner.mjs');
   const prev = process.env.WORCA_FLAGS;
   process.env.WORCA_FLAGS = 'shaperSmallRuns';
   try {
     for (const [position, cap] of [['lean', 3], ['balanced', 3], ['thorough', 2]]) {
       const prompts = [];
-      _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+      _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
       let care = null;
       const h = start({ position, beforeSpawn: (nc, ctx) => { if (ctx.shapeSlicing && care === null) care = ctx.shapeSlicing.care; } },
         (q, orch) => orch.answer(q.id, { decision: 'stop' }));

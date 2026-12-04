@@ -9,7 +9,7 @@ import { rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { briefMarker, writeMockSurvey, writeMockUsage, writeMockSynthesis } from '../src/core/workspace-scan-mock.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const scratch = [];
@@ -65,7 +65,7 @@ test('runMock serves workspace-usage (a fan-out role) and workspace-synth (not o
   const dir = tmp();
   const usageOut = join(dir, 'usage.json');
   const ev1 = [];
-  const r1 = await runClaude({ cwd: dir, mock: true, onEvent: (e) => ev1.push(e),
+  const r1 = await runLegacy({ cwd: dir, mock: true, onEvent: (e) => ev1.push(e),
     prompt: `MOCK_ROLE: workspace-usage\nMOCK_OUT: ${usageOut}\nMOCK_IN: ${brief(dir, 'Workspace usage brief', 'catalog', catalogFixture(dir))}` });
   assert.equal(r1.exitCode, 0);
   assert.match(r1.text, /workspace usage written/);
@@ -73,7 +73,7 @@ test('runMock serves workspace-usage (a fan-out role) and workspace-synth (not o
   assert.ok(spawnedAgent(ev1), 'the usage stage fans out, so its mock emits sub-agent events');
   const synthOut = join(dir, 'synthesis.json');
   const ev2 = [];
-  const r2 = await runClaude({ cwd: dir, mock: true, onEvent: (e) => ev2.push(e),
+  const r2 = await runLegacy({ cwd: dir, mock: true, onEvent: (e) => ev2.push(e),
     prompt: `MOCK_ROLE: workspace-synth\nMOCK_OUT: ${synthOut}\nMOCK_IN: ${brief(dir, 'Workspace synthesis brief', 'map', mapFixture(dir))}` });
   assert.equal(r2.exitCode, 0);
   assert.equal(read(synthOut).overview, 'Mock overview of 3 projects.');

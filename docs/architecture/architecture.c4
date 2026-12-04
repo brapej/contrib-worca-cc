@@ -302,8 +302,8 @@ model {
       }
 
       engines = module 'Engine adapters' {
-        description 'The registry of harness adapters (claude, codex, copilot, cursor, mock) behind the runClaude() facade, which despite its name picks the adapter from the run\'s engine. Each adapter spawns its CLI through one shared supervisor.'
-        technology 'src/core/engines, claude-runner.mjs'
+        description 'The registry of harness adapters (claude, codex, copilot, cursor, mock) behind runStep(), which takes a step request and picks the adapter from its harness. Each adapter spawns its CLI through one shared supervisor.'
+        technology 'src/core/engines, src/core/harness'
       }
 
       bridge = module 'Model bridge' {
@@ -1061,7 +1061,7 @@ views {
     worca.app.harness -> worca.state.worktrees 'creates worktree + worca-cc/… branch'
     worca.app.orchestrator -> worca.app.scheduler 'graph'
     worca.app.scheduler -> worca.app.executor 'execute(Clarify)'
-    worca.app.executor -> worca.app.engines 'runClaude(): prompt + ports'
+    worca.app.executor -> worca.app.engines 'runStep(): a step request'
     worca.app.engines -> claudeCode 'spawn with --settings deny rules'
     claudeCode -> models.anthropic 'model calls'
     worca.app.server -> worca.webui 'clarify questions'

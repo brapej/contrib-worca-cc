@@ -26,10 +26,9 @@ import { worcaHome } from '../src/core/projects.mjs';
 import { readRunManifest, updateRunManifest } from '../src/core/run-manifest.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { mergesFeatureBase, mergesLatestOnResume } from '../src/core/run-harness.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -61,7 +60,7 @@ const isOutline = (q) => q.kind === 'plan' && q.plan?.outline;
 const prompts = [];
 function capturePrompts() {
   prompts.length = 0;
-  _testing.runStep = asLegacyRunner((opts) => { prompts.push({ prompt: opts.prompt }); return runClaude(opts); });
+  _testing.runStep = asLegacyRunner((opts) => { prompts.push({ prompt: opts.prompt }); return runLegacy(opts); });
 }
 
 /** A mock run whose plan asks (outline and plan) are all approved, except the ones `hold` keeps open. */

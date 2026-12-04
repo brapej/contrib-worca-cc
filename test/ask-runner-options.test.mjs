@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { checkRows } from './helpers/rows.mjs';
 import { writeFile, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildClaudeArgs, runClaude } from '../src/core/claude-runner.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
@@ -127,7 +128,7 @@ test('runClaude forwards all nine options to the spawned argv (five gates)', POS
   const dir = tmpDir('worca-ask-runner-');
   const out = join(dir, 'argv.txt');
   const bin = await fakeBin(dir, out);
-  await runClaude({
+  await runLegacy({
     cwd: dir, bin, prompt: 'p', allowedTools: ['Task'], mcpServerGrants: ['mcp__worca'],
     tools: [], strictMcpConfig: true, settingSources: ['project'], disableSlashCommands: true,
     includePartialMessages: true, maxTurns: 7, maxBudgetUsd: 1.5, appendSubagentSystemPrompt: 'SANDBOX',

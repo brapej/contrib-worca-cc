@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, chmodSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { runClaude, DEFAULT_SIGKILL_GRACE_MS, sigkillGraceMs } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { DEFAULT_SIGKILL_GRACE_MS, sigkillGraceMs } from '../src/core/engines/spawn.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
 const POSIX = { skip: process.platform === 'win32' ? 'trap/exec shim is POSIX sh' : false };
@@ -47,7 +48,7 @@ test('a child that ignores SIGTERM is SIGKILLed after the overridden grace, not 
   setTimeout(() => ac.abort(), 300);
   try {
     await assert.rejects(
-      runClaude({ cwd: dir, prompt: 'x', bin, signal: ac.signal, onEvent: () => {} }),
+      runLegacy({ cwd: dir, prompt: 'x', bin, signal: ac.signal, onEvent: () => {} }),
       (e) => e.name === 'AbortError',
     );
     const elapsed = Date.now() - t0;

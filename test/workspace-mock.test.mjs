@@ -11,15 +11,16 @@ import assert from 'node:assert/strict';
 import { rm, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { runOpts, workspaceWriteTargetsFor, mockMarkers, IMPLEMENTER_TOOLS } from '../src/core/phases.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { workspaceWriteTargetsFor, mockMarkers, IMPLEMENTER_TOOLS } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 
 /** The v1 `runImplementer` builder died with the v1 engine, but the mock WRITE
  *  path it exercised is `runOpts(ctx, …) -> runClaude`, which the v2 executor
  *  drives verbatim (graph/executor.mjs). Drive that seam directly: the mock
  *  keys on MOCK_ROLE in the prompt, exactly as the builder's prompt did. */
 async function mockImplementer(ctx, { planPath }) {
-  return runClaude(runOpts(ctx, {
+  return runLegacy(runOpts(ctx, {
     role: 'implementer',
     systemPrompt: '',
     prompt: mockMarkers({ MOCK_ROLE: 'implementer', MOCK_IN: planPath, MOCK_OUT: undefined }),
@@ -55,7 +56,7 @@ test('workspace-scan mock (the survey stage) writes a valid survey.json off the 
   await writeFile(briefPath, `# Workspace survey brief\n<!-- worca:extract=${extractPath} -->\n<!-- worca:check=x "<OUT>" -->\n`);
   const out = join(dir, 'survey.json');
   const { events, onEvent } = collect();
-  const { text } = await runClaude({ cwd: dir, mock: true, onEvent,
+  const { text } = await runLegacy({ cwd: dir, mock: true, onEvent,
     prompt: ['MOCK_ROLE: workspace-scan', `MOCK_OUT: ${out}`, `MOCK_IN: ${briefPath}`, 'MOCK_BASE: Demo WS'].join('\n') });
   assert.match(text, /workspace survey written/);
   const doc = JSON.parse(await readFile(out, 'utf8'));
@@ -71,11 +72,11 @@ test('workspace-reviewer mock: blocking count decreases with cycle (loop termina
   const md1 = join(dir, 'ws1.md'); const j1 = join(dir, 'ws1.json');
   const md2 = join(dir, 'ws2.md'); const j2 = join(dir, 'ws2.json');
 
-  await runClaude({
+  await runLegacy({
     cwd: dir, mock: true, onEvent: () => {},
     prompt: `MOCK_ROLE: workspace-reviewer\nMOCK_OUT: ${md1}\nMOCK_JSON: ${j1}\nMOCK_CYCLE: 1`,
   });
-  await runClaude({
+  await runLegacy({
     cwd: dir, mock: true, onEvent: () => {},
     prompt: `MOCK_ROLE: workspace-reviewer\nMOCK_OUT: ${md2}\nMOCK_JSON: ${j2}\nMOCK_CYCLE: 2`,
   });

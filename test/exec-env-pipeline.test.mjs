@@ -18,7 +18,8 @@ import { writeGraphWorkflow } from '../src/core/workflows.mjs';
 import { GRAPH_DEFAULT_WORKFLOW } from '../src/core/graph/builtin-workflows.mjs';
 import { autoChoice } from '../src/core/run-harness.mjs';
 import { markTerminal } from '../src/core/failure-policy.mjs';
-import { mockSpawnLog, runClaude } from '../src/core/claude-runner.mjs';
+import { mockSpawnLog } from '../src/core/engines/mock.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createFakeE2b } from '../src/core/exec-env/e2b-fake.mjs';
 import { _setE2bForTests } from '../src/core/exec-env/e2b-sdk.mjs';
 import { recordProjectBuild } from '../src/core/exec-env/project-env.mjs';
@@ -557,7 +558,7 @@ test('a remote run on a bridged model is no longer refused', POSIX, (t) => withR
   t.after(() => { bridge.closeAllConnections(); bridge.close(); });
   const { env, f, seen: spawns } = await relayedClaudeEnv(t);
   const secret = 'bridge-secret-0123456789';
-  const r = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'local-qwen', execEnv: env,
+  const r = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'local-qwen', execEnv: env,
     modelEnv: { ANTHROPIC_BASE_URL: `http://127.0.0.1:${bridge.address().port}/m/local-qwen`, ANTHROPIC_AUTH_TOKEN: secret } });
   assert.equal(r.text, 'status 200');
   assert.equal(seen.length, 1, 'the call reached worca\'s bridge through the relay');
@@ -581,7 +582,7 @@ test('a Claude step reaches its model through the relay with the sandbox egress 
   const network = { denyOut: ['0.0.0.0/0'] };
   const { env, f, sdk } = await relayedClaudeEnv(t, { network });
   assert.deepEqual(sdk.events.find((e) => e.type === 'create').network, network, 'the sandbox was created with deny-all');
-  const r = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'local-qwen', execEnv: env,
+  const r = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'local-qwen', execEnv: env,
     modelEnv: { ANTHROPIC_BASE_URL: `http://127.0.0.1:${bridge.address().port}/m/local-qwen`, ANTHROPIC_AUTH_TOKEN: 'bridge-secret-0123456789' } });
   assert.equal(r.text, 'status 200');
   assert.equal(seen.length, 1, 'the model call went through the relay to worca');
@@ -589,7 +590,7 @@ test('a Claude step reaches its model through the relay with the sandbox egress 
 
 test('a Bedrock model is refused for a remote run', POSIX, (t) => withRealClaude(async () => {
   const { env, f, sdk } = await relayedClaudeEnv(t);
-  const err = await runClaude({ cwd: f.repo, prompt: 'hi', model: 'bedrock-sonnet', execEnv: env,
+  const err = await runLegacy({ cwd: f.repo, prompt: 'hi', model: 'bedrock-sonnet', execEnv: env,
     modelEnv: { CLAUDE_CODE_USE_BEDROCK: '1' } }).catch((e) => e);
   assert.ok(err instanceof Error);
   assert.match(err.message, /^This model signs its own requests \(CLAUDE_CODE_USE_BEDROCK\), which an .+ cannot relay\. Pick Local for this model\.$/);

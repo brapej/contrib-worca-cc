@@ -30,10 +30,8 @@ import { ASK_DENY_RULES } from './deny-rules.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { chatSignInEnv } from '../engines/chat-descriptor.mjs';
 import { homeConfigsAllowed } from '../mcp/discover.mjs';
-import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
-import { legacyFromRequest } from '../harness/legacy.mjs';
 
 /** Absolute path of the worca MCP server script — the `serverPath` of buildMcpConfig (P2 never guesses it). */
 export const ASK_MCP_SERVER_PATH = fileURLToPath(new URL('./mcp-stdio.mjs', import.meta.url));
@@ -170,10 +168,10 @@ function bridgeTokens({ commands = null, proxy = null, tabs = null } = {}) {
  * @returns {object} the request's parts (plain sections, not yet a request)
  */
 export function askRequestParts({ thread = {}, turn = {}, limits = {}, mcpConfigPath, scratchDir, memoryDir = null, web = null, relayed = false, registry = null, commands = null, proxy = null, tabs = null, skills = null, engine = 'claude', composer = false, git = true, env = process.env } = {}) {
-  if (!scratchDir) throw new Error('buildAskSpawnOptions: scratchDir is required');
-  if (!mcpConfigPath) throw new Error('buildAskSpawnOptions: mcpConfigPath is required');
+  if (!scratchDir) throw new Error('askRequestParts: scratchDir is required');
+  if (!mcpConfigPath) throw new Error('askRequestParts: mcpConfigPath is required');
   const chat = engine !== 'claude' ? chatDescriptor(engine) : null;
-  if (engine !== 'claude' && !chat) throw new Error(`buildAskSpawnOptions: Chat does not run on ${engine}`);
+  if (engine !== 'claude' && !chat) throw new Error(`askRequestParts: Chat does not run on ${engine}`);
   if (chat) return lockedAskRequestParts({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands, proxy, tabs, env, registry });
   const systemPrompt = String(turn.systemPrompt ?? '') + (turn.mock ? buildMockMarkers(turn.mock.card) : '');
   const reg = registry && Array.isArray(registry.copies) && registry.copies.length ? registry : null;
@@ -244,14 +242,6 @@ export function askRequestParts({ thread = {}, turn = {}, limits = {}, mcpConfig
       },
     },
   };
-}
-
-/**
- * The runner's older options of a chat turn (tests read them): the request of `askRequestParts`, read back.
- * @returns {object}
- */
-export function buildAskSpawnOptions(o = {}) {
-  return legacyFromRequest(makeRequest(askRequestParts(o)));
 }
 
 /**
@@ -381,7 +371,7 @@ export function buildMcpConfig({ homeBase, threadId, execPath = process.execPath
       ...(chatDescriptor(engine) && typeof skillRoot === 'string' && skillRoot ? { WORCA_ASK_SKILL_ROOT: skillRoot } : {}),
       // A locked-down Design chat (Design P8 L8.10): its design's work/ folder and project, read roots the child shape-checks.
       ...(chatDescriptor(engine) && designRoots && typeof designRoots === 'object' ? { WORCA_ASK_DESIGN_ROOTS: JSON.stringify(designRoots) } : {}),
-      // Agent mode (#574): the bridge URL only; its token rides spawnEnv (buildAskSpawnOptions), never this file.
+      // Agent mode (#574): the bridge URL only; its token rides spawnEnv (askRequestParts), never this file.
       ...(commands && commands.url ? { WORCA_ASK_COMMANDS: JSON.stringify({ url: commands.url }) } : {}),
       ...(proxy && proxy.url ? { WORCA_ASK_PROXY: JSON.stringify({ url: proxy.url }) } : {}),
       ...(tabs && tabs.url ? { WORCA_ASK_TABS: JSON.stringify({ url: tabs.url, ...(tabs.tabs ? { tabs: true } : {}), ...(tabs.design ? { design: true } : {}) }) } : {}) },

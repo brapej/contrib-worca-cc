@@ -18,7 +18,7 @@ import { buildSettingsPayload, buildClaudeArgs } from '../src/core/engines/claud
 import { sentCall, wouldHaveSent, CONNECTOR_CALLS_FILE } from '../src/core/workflow-tests/connectors.mjs';
 import { createPipeline } from '../src/core/artifacts.mjs';
 import { composeSpawnEnv } from '../src/core/engines/spawn.mjs';
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { envForShell, buildEnvelope } from '../src/core/graph/script-runner.mjs';
 import { tryShellEnv } from '../src/core/workflow-tests/shell-step.mjs';
 import { tmpDir } from './helpers/tmp.mjs';

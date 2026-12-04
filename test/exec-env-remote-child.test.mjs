@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { createFakeE2b } from '../src/core/exec-env/e2b-fake.mjs';
 import { E2bExecEnv } from '../src/core/exec-env/e2b-env.mjs';
 import { superviseSpawn } from '../src/core/engines/spawn.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { scratchDirs, fixture, makeEnvOpts, git } from './helpers/e2b-fixture.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
 import { cursorReplyLines } from './helpers/fake-cursor.mjs';
@@ -157,7 +157,7 @@ test('runClaude runs claude in the sandbox: no host guard, allowlisted env, neve
       return null;
     } });
     const events = [];
-    const r = await runClaude({ cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', permissionMode: 'acceptEdits', execEnv: env,
+    const r = await runLegacy({ cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', permissionMode: 'acceptEdits', execEnv: env,
       onEvent: (e) => events.push(e), resumeSessionId: 'abc-session' });
     assert.equal(r.text, 'done');
     assert.ok(events.some((e) => e.type === 'session' && e.sessionId === '11111111-2222-3333-4444-555555555555'));
@@ -204,7 +204,7 @@ test('a long prompt is staged: the system prompt file exists at its mirrored pat
       stdinSeen = !!stdinFile && readFileSync(stdinFile, 'utf8').length > 20_000;
       return { lines: STREAM, exitCode: 0 };
     } });
-    const r = await runClaude({ cwd: f.repo, prompt: 'x'.repeat(25_000), systemPrompt: 'the system prompt', execEnv: env });
+    const r = await runLegacy({ cwd: f.repo, prompt: 'x'.repeat(25_000), systemPrompt: 'the system prompt', execEnv: env });
     assert.equal(r.text, 'done');
     assert.match(staged || '', /the system prompt/);
     assert.ok(stdinSeen, 'the prompt went in on stdin through a sandbox file');
@@ -215,8 +215,8 @@ test('a remote runClaude on an engine the sandbox does not run is refused, with 
   const execEnv = { remote: true, sandboxId: 'x', title: 'E2B' };
   // An object, not a bare RegExp: assert.rejects tests a RegExp against String(err) ("Error: …"), where ^ never matches.
   const gate = { message: /^E2B execution runs the claude, codex, copilot and cursor engines only \(this run uses gemini\): Gemini CLI runs locally only for now\. Pick Local, or switch the engine\.$/ };
-  await assert.rejects(runClaude({ engine: 'gemini', execEnv }), gate);
-  await assert.rejects(runClaude({ engine: 'gemini', execEnv, mock: true }), gate);
+  await assert.rejects(runLegacy({ engine: 'gemini', execEnv }), gate);
+  await assert.rejects(runLegacy({ engine: 'gemini', execEnv, mock: true }), gate);
 });
 
 const CODEX_STREAM = [
@@ -253,7 +253,7 @@ test('codex runs in the sandbox: the template CLI, the relay provider with a dum
     const mcpConfigPath = join(f.runRoot, 'mcp.json');
     writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { local: { command: 'node', args: ['/Users/x/s.mjs'] }, web: { type: 'http', url: 'https://mcp.example.com/x' } } }));
     const events = [];
-    const r = await runClaude({ engine: 'codex', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/codex',
+    const r = await runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/codex',
       permissionRules: { deny: ['Bash(rm:*)'] }, onEvent: (e) => events.push(e),
       allowedTools: ['Read', 'Agent'], agents: { 'worca-investigator': { prompt: 'Investigate.' } } });
     assert.equal(r.text, 'done');
@@ -280,14 +280,14 @@ test('codex runs in the sandbox: the template CLI, the relay provider with a dum
     // A resumed thread (a paused run reconnecting to its sandbox) lives in the sandbox: no host rollout lookup.
     const sessionId = events.find((e) => e.type === 'session')?.sessionId;
     assert.ok(sessionId, 'the first spawn named its session');
-    const again = await runClaude({ engine: 'codex', cwd: f.repo, prompt: 'more', execEnv: env, bin: '/opt/host/codex', resumeSessionId: sessionId });
+    const again = await runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'more', execEnv: env, bin: '/opt/host/codex', resumeSessionId: sessionId });
     assert.equal(again.text, 'done');
     assert.match(seen.cmd, /^'codex' 'exec'.*'resume' 't-remote'/);
     // A turn that ends early (no turn.completed) stays unbooked: its session file is in the sandbox, so this machine's
     // CODEX_HOME rollout of the same thread is never read as its spend.
     reply = { lines: CODEX_STREAM.slice(0, 2), exitCode: 1, stderr: 'codex died' };
     const early = [];
-    await assert.rejects(runClaude({ engine: 'codex', cwd: f.repo, prompt: 'once more', execEnv: env, bin: '/opt/host/codex', resumeSessionId: sessionId,
+    await assert.rejects(runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'once more', execEnv: env, bin: '/opt/host/codex', resumeSessionId: sessionId,
       onEvent: (e) => early.push(e) }), /codex died/);
     assert.equal(early.some((e) => e.type === 'result' && e.usage), false, 'no spend booked from the host rollout');
     await env.close('test');
@@ -298,7 +298,7 @@ test('codex without a server key is refused, even with a ChatGPT sign-in (auth.j
     const hostHome = tmpDir('worca-codex-home-'); writeFileSync(join(hostHome, 'auth.json'), '{"tokens":{"refresh_token":"rt-host"}}');
     let ran = false;
     const { f, env } = await started({ env: { CODEX_HOME: hostHome } }, { onCommand: (cmd) => { if (cmd.startsWith("'codex'")) ran = true; return null; } });
-    await assert.rejects(runClaude({ engine: 'codex', cwd: f.repo, prompt: 'hello', execEnv: env, bin: '/nonexistent/codex' }),
+    await assert.rejects(runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'hello', execEnv: env, bin: '/nonexistent/codex' }),
       (e) => /Codex in a sandbox needs CODEX_API_KEY or OPENAI_API_KEY/.test(e.message) && e.errorClass === 'config');
     assert.equal(ran, false);
     assert.equal(existsSync(env.sb('/home/user/.codex/auth.json')), false, 'no sign-in file in the sandbox');
@@ -337,7 +337,7 @@ test('copilot runs in the sandbox: offline mode at the relay, no GitHub token, u
     } });
     const mcpConfigPath = join(f.runRoot, 'mcp.json'); writeFileSync(mcpConfigPath, JSON.stringify(MCP_MIX));
     const events = [];
-    await runClaude({ engine: 'copilot', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/copilot', model: 'copilot/gpt-5-mini', onEvent: (e) => events.push(e) });
+    await runLegacy({ engine: 'copilot', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/copilot', model: 'copilot/gpt-5-mini', onEvent: (e) => events.push(e) });
     assert.equal(seen.envs.COPILOT_GITHUB_TOKEN, undefined, 'neither the server token nor the inherited classic one');
     assert.equal(seen.envs.COPILOT_OFFLINE, 'true');
     assert.match(seen.envs.COPILOT_PROVIDER_BASE_URL, /^http:\/\/127\.0\.0\.1:\d+\/r\/[A-Za-z0-9_-]{43}$/);
@@ -365,7 +365,7 @@ test('copilot with a classic or OAuth token in the server env is refused before 
     let ran = false;
     const { f, env } = await started({ env: { COPILOT_GITHUB_TOKEN: `ghp_${'x'.repeat(36)}` } }, { onCommand: (cmd) => { if (cmd.startsWith("'copilot'")) ran = true; return null; } });
     const events = [];
-    await assert.rejects(runClaude({ engine: 'copilot', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/copilot', model: 'copilot/gpt-5-mini', onEvent: (e) => events.push(e) }), /COPILOT_GITHUB_TOKEN is a classic token/);
+    await assert.rejects(runLegacy({ engine: 'copilot', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/copilot', model: 'copilot/gpt-5-mini', onEvent: (e) => events.push(e) }), /COPILOT_GITHUB_TOKEN is a classic token/);
     assert.equal(ran, false);
     assert.equal(events.some((e) => e.type === 'session'), false, 'refused before the session is named');
     await env.close('test');
@@ -376,7 +376,7 @@ test('remote copilot with no model is refused before anything is staged: no hidd
     let ran = false;
     const { f, env } = await started({ env: { COPILOT_GITHUB_TOKEN: PAT } }, { onCommand: (cmd) => { if (cmd.startsWith("'copilot'")) ran = true; return null; } });
     const events = [];
-    await assert.rejects(runClaude({ engine: 'copilot', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/copilot', onEvent: (e) => events.push(e) }),
+    await assert.rejects(runLegacy({ engine: 'copilot', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/copilot', onEvent: (e) => events.push(e) }),
       (err) => err.errorClass === 'config' && /Copilot in a sandbox needs a model/.test(err.message));
     assert.equal(ran, false);
     assert.equal(events.some((e) => e.type === 'session'), false, 'refused before the session is named');
@@ -400,7 +400,7 @@ test('cursor runs in the sandbox: the relay endpoint and a dummy token, url MCP 
       } });
     const mcpConfigPath = join(f.runRoot, 'mcp.json'); writeFileSync(mcpConfigPath, JSON.stringify(MCP_MIX));
     const events = [];
-    const r = await runClaude({ engine: 'cursor', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/cursor-agent',
+    const r = await runLegacy({ engine: 'cursor', cwd: f.repo, prompt: 'hello', systemPrompt: 'sys', execEnv: env, mcpConfigPath, bin: '/opt/host/cursor-agent',
       permissionRules: { deny: ['Bash(rm:*)'] }, onEvent: (e) => events.push(e) });
     assert.equal(r.text, 'done');
     assert.match(seen.cmd, /^'cursor-agent' /);
@@ -428,7 +428,7 @@ test('cursor without CURSOR_API_KEY in the server env is refused before anything
   withEnv({ ...HOSTILE, CURSOR_API_KEY: 'crsr-host-inherited' }, async () => {
     let ran = false;
     const { f, env } = await started({ env: {} }, { onCommand: (cmd) => { if (cmd.startsWith("'cursor-agent'")) ran = true; return null; } });
-    await assert.rejects(runClaude({ engine: 'cursor', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/cursor-agent', permissionRules: { deny: ['Bash(rm:*)'] } }),
+    await assert.rejects(runLegacy({ engine: 'cursor', cwd: f.repo, prompt: 'x', execEnv: env, bin: '/nonexistent/cursor-agent', permissionRules: { deny: ['Bash(rm:*)'] } }),
       /CURSOR_API_KEY is not set/);
     assert.equal(ran, false);
     assert.equal(existsSync(env.sb(join(f.repo, '.cursor', 'cli.json'))), false, 'nothing mirrored into the sandbox before the sign-in check');
@@ -447,7 +447,7 @@ test('a template without the engine`s CLI (built before that engine) fails the s
       const { f, env, probes } = await started({ env: SIGNED_IN[engine] }, { missing: [cli],
         onCommand: (cmd) => (cmd.startsWith(`'${cli}'`) ? (ran += 1, { lines: [], stderr: `${cli}: command not found`, exitCode: 127 }) : null) });
       const events = [];
-      const step = () => runClaude({ engine, cwd: f.repo, prompt: 'x', execEnv: env, bin: `/nonexistent/${cli}`, ...(engine === 'copilot' ? { model: 'copilot/gpt-5-mini' } : {}),
+      const step = () => runLegacy({ engine, cwd: f.repo, prompt: 'x', execEnv: env, bin: `/nonexistent/${cli}`, ...(engine === 'copilot' ? { model: 'copilot/gpt-5-mini' } : {}),
         permissionRules: { deny: ['Bash(rm:*)'] }, onEvent: (e) => events.push(e) });
       const stale = { message: new RegExp(`^the E2B template has no ${cli}: rebuild it \\(npm run e2b:build\\)$`) };
       await assert.rejects(step(), stale, engine);
@@ -471,10 +471,10 @@ test('the CLI probe runs once per sandbox and engine, never for claude, again af
     const server = { CODEX_API_KEY: 'sk-codex-server', CLAUDE_CODE_OAUTH_TOKEN: 'oat' };
     const { f, sdk, env, probes } = await started({ env: server }, { onCommand: (cmd) => (cmd.startsWith("'codex'") ? { lines: CODEX_STREAM, exitCode: 0 }
       : cmd.startsWith("'claude'") ? { lines: STREAM, exitCode: 0 } : null) });
-    const codex = (execEnv) => runClaude({ engine: 'codex', cwd: f.repo, prompt: 'x', execEnv, bin: '/nonexistent/codex' });
+    const codex = (execEnv) => runLegacy({ engine: 'codex', cwd: f.repo, prompt: 'x', execEnv, bin: '/nonexistent/codex' });
     assert.equal((await codex(env)).text, 'done');
     assert.equal((await codex(env)).text, 'done');
-    assert.equal((await runClaude({ cwd: f.repo, prompt: 'x', execEnv: env })).text, 'done');
+    assert.equal((await runLegacy({ cwd: f.repo, prompt: 'x', execEnv: env })).text, 'done');
     assert.deepEqual(probes, ['codex'], 'probed before the first codex spawn only');
     // A reconnected env (a resumed run) probes again: the template is the sandbox's, and the answer lives with the env.
     await env.park(60_000);                                              // the run paused: a resume reconnects to a held env

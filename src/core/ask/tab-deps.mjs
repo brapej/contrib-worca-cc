@@ -2,7 +2,7 @@
 // The tool panel's tab tools (issue 1064 slice 3): the MCP child's half. The tabs, the preview proxy and the headless
 // capture live in the worca server (src/core/tab-tools.mjs), so the classic child forwards each call to POST /api/ask/tabs
 // (loopback only). The URL rides mcpServers.env (WORCA_ASK_TABS, not secret); the per-turn token rides the claude
-// process env (ASK_TABS_TOKEN, buildAskSpawnOptions spawnEnv) and never touches disk. There is no relay-mode path:
+// process env (ASK_TABS_TOKEN, askRequestParts spawnEnv) and never touches disk. There is no relay-mode path:
 // under agent isolation the server hands out no tab bridge (the preview proxy refuses agent callers).
 export function defaultTabDeps({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   let cfg = null;

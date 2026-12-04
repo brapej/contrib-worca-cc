@@ -8,13 +8,12 @@ import { join } from 'node:path';
 import { execSync, execFileSync } from 'node:child_process';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
-import { runOpts } from '../src/core/phases.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
+import { mockSpawnLog } from '../src/core/engines/mock.mjs';
 import { addGlobalModel, setUtilityModels, setAskModels } from '../src/core/settings.mjs';
 import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { ENGINES } from './helpers/engines.mjs';
 import { fakeCodex } from './helpers/fake-codex.mjs';
-import { mockSpawnLog } from '../src/core/claude-runner.mjs';
 import { CODEX_DEFAULT_MODEL } from '../src/core/engines/codex.mjs';
 import { writableRootsInWorcaHome } from '../src/core/engines/spawn.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
@@ -24,8 +23,8 @@ import { fakeCursor } from './helpers/fake-cursor.mjs';
 import { removeInjectedPaths, writeRunManifest, readRunManifest } from '../src/core/run-manifest.mjs';
 import { readGuardrailSet } from '../src/core/guardrail-store.mjs';
 import { guardrailsToPermissionRules, gateRules, DEFAULT_GUARDRAILS, GUARDRAIL_PRESETS } from '../src/core/guardrails.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const POSIX = process.platform === 'win32' ? { skip: 'POSIX shell fixtures' } : {};
@@ -347,11 +346,11 @@ test('runClaude({engine:"codex"}) spawns codex; mock mode still spawns nothing',
   writeFileSync(bin, `#!/bin/sh\nnode -e 'require("fs").writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(1)))' -- "$@"\ncat > /dev/null\ncat ${JSON.stringify(fixture)}\n`);
   chmodSync(bin, 0o755);
   const events = [];
-  const r = await runClaude({ engine: 'codex', bin, cwd: dir, prompt: 'P', onEvent: (e) => events.push(e) });
+  const r = await runLegacy({ engine: 'codex', bin, cwd: dir, prompt: 'P', onEvent: (e) => events.push(e) });
   assert.match(r.text, /hello$/);
   assert.equal(JSON.parse(readFileSync(argsOut, 'utf8'))[0], 'exec');
   assert.equal(events[0].sessionId, 'codex:00000000-0000-4000-8000-000000000001');
-  const mocked = await runClaude({ engine: 'codex', mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', onEvent: () => {} });
+  const mocked = await runLegacy({ engine: 'codex', mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', onEvent: () => {} });
   assert.equal(mocked.exitCode, 0);
 });
 
@@ -362,11 +361,11 @@ test('the claude adapter never resumes another engine\'s session', POSIX, async 
   writeFileSync(bin, `#!/bin/sh\nnode -e 'require("fs").writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(1)))' -- "$@"\necho '{"type":"result","result":"ok"}'\n`);
   chmodSync(bin, 0o755);
   const events = [];
-  await runClaude({ bin, cwd: dir, prompt: 'P', resumeSessionId: 'codex:th-1', onEvent: (e) => events.push(e) });
+  await runLegacy({ bin, cwd: dir, prompt: 'P', resumeSessionId: 'codex:th-1', onEvent: (e) => events.push(e) });
   assert.equal(JSON.parse(readFileSync(argsOut, 'utf8')).includes('--resume'), false);
   assert.ok(events.some((e) => e.type === 'stderr' && /belongs to another engine/.test(e.text)));
   const cursorEvents = [];
-  await runClaude({ bin, cwd: dir, prompt: 'P', resumeSessionId: 'cursor:abc', onEvent: (e) => cursorEvents.push(e) });
+  await runLegacy({ bin, cwd: dir, prompt: 'P', resumeSessionId: 'cursor:abc', onEvent: (e) => cursorEvents.push(e) });
   assert.equal(JSON.parse(readFileSync(argsOut, 'utf8')).includes('--resume'), false);
   assert.ok(cursorEvents.some((e) => e.type === 'stderr' && /belongs to another engine/.test(e.text)));
 });
@@ -414,7 +413,7 @@ test('a codex spawn gets the output dirs as writable roots (its sandbox allows t
   const fixture = new URL('./fixtures/codex/exec-command.jsonl', import.meta.url).pathname;
   writeFileSync(bin, `#!/bin/sh\nnode -e 'require("fs").writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(1)))' -- "$@"\ncat > /dev/null\ncat ${JSON.stringify(fixture)}\n`);
   chmodSync(bin, 0o755);
-  await runClaude({ engine: 'codex', bin, cwd: dir, prompt: 'P', addDirs: ['/mem'], writableDirs: ['/store/plans', '/pipe', '/mem'], onEvent: () => {} });
+  await runLegacy({ engine: 'codex', bin, cwd: dir, prompt: 'P', addDirs: ['/mem'], writableDirs: ['/store/plans', '/pipe', '/mem'], onEvent: () => {} });
   const args = JSON.parse(readFileSync(argsOut, 'utf8'));
   const added = args.flatMap((a, i) => (a === '--add-dir' ? [args[i + 1]] : []));
   assert.deepEqual(added, ['/mem', '/store/plans', '/pipe']);
@@ -429,7 +428,7 @@ test('a codex spawn reports its thread as the step session (pause/resume re-atta
   writeFileSync(bin, `#!/bin/sh\ncat > /dev/null\ncat ${JSON.stringify(fixture)}\n`);
   chmodSync(bin, 0o755);
   const events = [];
-  await runClaude({ engine: 'codex', bin, cwd: dir, prompt: 'P', onEvent: (e) => events.push(e) });
+  await runLegacy({ engine: 'codex', bin, cwd: dir, prompt: 'P', onEvent: (e) => events.push(e) });
   const stamped = events.filter((e) => e.type === 'session' && !e.init).map((e) => e.sessionId);
   assert.deepEqual(stamped, ['codex:00000000-0000-4000-8000-000000000001']);
 });
@@ -553,7 +552,7 @@ test("a single-project codex run's project deny rules reach every codex spawn an
   for (const { key, claudeOpts: c } of seen) assert.deepEqual(c.permissionRules, { deny: ['Bash(git push:*)'] }, key);
   // What the spawn gets lands in the managed CODEX_HOME's rules file.
   const fake = fakeCodex(dir, 'ok');
-  await runClaude({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', permissionRules: seen[0].claudeOpts.permissionRules, onEvent: () => {} });
+  await runLegacy({ engine: 'codex', bin: fake.bin, cwd: dir, prompt: 'P', permissionRules: seen[0].claudeOpts.permissionRules, onEvent: () => {} });
   assert.match(readFileSync(join(fake.env().CODEX_HOME, 'rules', 'worca.rules'), 'utf8'), /pattern=\["git","push"\], decision="forbidden"/);
   // Claude Code reads the project's file itself: its spawns carry no copy.
   const c = make({});
@@ -738,7 +737,7 @@ test('a node keeps its model only on the engine that owns it; a dropped model ta
 test('runClaude forwards sandbox: a read-only codex spawn gets no writable dir', POSIX, async () => {
   const dir = tmp();
   const codex = fakeCodex(dir, 'ok');
-  await runClaude({ engine: 'codex', bin: codex.bin, cwd: dir, prompt: 'P', sandbox: 'read-only', addDirs: ['/mem'], writableDirs: ['/pipe'], onEvent: () => {} });
+  await runLegacy({ engine: 'codex', bin: codex.bin, cwd: dir, prompt: 'P', sandbox: 'read-only', addDirs: ['/mem'], writableDirs: ['/pipe'], onEvent: () => {} });
   const args = codex.args();
   assert.deepEqual(args.slice(args.indexOf('--sandbox'), args.indexOf('--sandbox') + 2), ['--sandbox', 'read-only']);
   assert.equal(args.includes('--add-dir'), false);
@@ -746,9 +745,9 @@ test('runClaude forwards sandbox: a read-only codex spawn gets no writable dir',
 
 test('the mock records the engine, sandbox and model of every spawn', async () => {
   const dir = tmp();
-  await runClaude({ engine: 'codex', mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', sandbox: 'read-only', model: 'gpt-5.5', onEvent: () => {} });
+  await runLegacy({ engine: 'codex', mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', sandbox: 'read-only', model: 'gpt-5.5', onEvent: () => {} });
   assert.deepEqual(mockSpawnLog.at(-1), { engine: 'codex', sandbox: 'read-only', model: 'gpt-5.5' });
-  await runClaude({ mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', onEvent: () => {} });
+  await runLegacy({ mock: true, cwd: dir, prompt: 'x\nMOCK_ROLE: gatetest', onEvent: () => {} });
   assert.deepEqual(mockSpawnLog.at(-1), { engine: 'claude', sandbox: null, model: null });
 });
 

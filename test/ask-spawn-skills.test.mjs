@@ -9,10 +9,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
-  buildAskSpawnOptions, sandboxNote, askWorktreeAllowRules, askSkillsAllowRules,
-  ASK_DENY_RULES, ASK_SKILL_SETTINGS, ASK_SKILL_MOUNT_SETTINGS, SANDBOX_NOTE,
+  sandboxNote, askWorktreeAllowRules, askSkillsAllowRules, ASK_DENY_RULES, ASK_SKILL_SETTINGS,
+  ASK_SKILL_MOUNT_SETTINGS, SANDBOX_NOTE,
 } from '../src/core/ask/spawn.mjs';
-import { buildClaudeArgs } from '../src/core/claude-runner.mjs';
+import { buildAskSpawnOptions } from './helpers/legacy-views.mjs';
+import { buildClaudeArgs } from '../src/core/engines/claude.mjs';
 
 const FAKE_HOME = '/Users/zed/.worca-cc';
 const DIRS = [join(FAKE_HOME, 'ask', 'ask_00000001', 'skills', 'askm_00000001', 'billing'), join(FAKE_HOME, 'ask', 'ask_00000001', 'skills', 'askm_00000001', 'general')];

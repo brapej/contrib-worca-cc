@@ -9,19 +9,18 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, mockStep, newBuild, newDesign, useDesignEnv, waitUntil } from './helpers/design-fixture.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { applyRound, DesignBuild } from '../src/core/design/build.mjs';
 import { countLayers } from '../src/core/design/draft.mjs';
 import { crewFile, designWorkDir, distDir, sectionDir } from '../src/core/design/paths.mjs';
 import { validatePlan } from '../src/core/design/plan.mjs';
 import { createAgent, getBuild, getDesign, latestBuild, listAgents } from '../src/core/design/store.mjs';
 import { DESIGN_MAX_TURNS } from '../src/core/design/spawn-options.mjs';
-import { asLegacyRunner, legacyOptionsOf } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, legacyOptionsOf, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const firstBuild = async (brief = 'MOCK_SECTIONS=3', fields = {}) => { const d = newDesign(fields); const { build } = newBuild(d, { brief }); await build.run(); return getDesign(d.id); };
 
-const mockRun = (o) => runClaude({ ...o, mock: true });
+const mockRun = (o) => runLegacy({ ...o, mock: true });
 const isBuilder = (o) => o.cwd.includes(`${sep}sections${sep}`);
 const inSection = (o, id) => o.cwd.endsWith(`${sep}sections${sep}${id}`);
 const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });

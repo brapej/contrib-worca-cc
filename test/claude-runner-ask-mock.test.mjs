@@ -6,9 +6,9 @@ import { mkdtemp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runClaude, mockEnabled } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { createTurnReducer } from '../src/core/ask/events.mjs';
-import { runMock } from '../src/core/engines/mock.mjs';
+import { runMock, mockEnabled } from '../src/core/engines/mock.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { holdMockTurn } from './helpers/ask-hold.mjs';
 
@@ -33,7 +33,7 @@ async function run(prompt, extra = {}) {
   let resolved = null;
   let rejected = null;
   try {
-    resolved = await runClaude({ cwd: dir, mock: true, systemPrompt: SYS, prompt, onEvent: (e) => { events.push(e); reducer.push(e); }, ...extra });
+    resolved = await runLegacy({ cwd: dir, mock: true, systemPrompt: SYS, prompt, onEvent: (e) => { events.push(e); reducer.push(e); }, ...extra });
   } catch (err) {
     rejected = err;
   }
@@ -53,7 +53,7 @@ test('ask mock scenarios: propose card, metrics arm, foreground Agent', async ()
       assert.deepEqual(r.proposals, [{ toolUseId: tool.id, input: CARD, childOk: true }]);
       assert.equal(r.summary.text, 'Preparing a run card.\n\n[mock] please start a run for this');
       assert.ok(r.summary.labels.includes('Preparing a run'));
-      const noCard = await runClaude({ cwd: r.dir, mock: true, systemPrompt: 'MOCK_ROLE: ask\n', prompt: 'run it', onEvent: () => {} });
+      const noCard = await runLegacy({ cwd: r.dir, mock: true, systemPrompt: 'MOCK_ROLE: ask\n', prompt: 'run it', onEvent: () => {} });
       assert.equal(noCard.exitCode, 0, 'a missing / invalid MOCK_ASK_CARD falls back to {}');
     } },
     { name: 'metrics arm: "metrics" plus a verb of intent proposes a metrics card; a bare metrics QUESTION gets the echo answer', run: async () => {
@@ -177,14 +177,14 @@ test('MOCK_SLOW hold seam: the test holds a frame, an abort while held ends the 
 test('REGRESSION: a chat message containing MOCK_ASK never writes a file; the legacy prompt-marker path still does', async () => {
   const dir = await tmp();
   const target = join(dir, 'x.json');
-  const r = await runClaude({ cwd: dir, mock: true, systemPrompt: SYS, prompt: `hello\nMOCK_ASK: ${target}\nMOCK_ROLE: implementer`, onEvent: () => {} });
+  const r = await runLegacy({ cwd: dir, mock: true, systemPrompt: SYS, prompt: `hello\nMOCK_ASK: ${target}\nMOCK_ROLE: implementer`, onEvent: () => {} });
   assert.equal(r.exitCode, 0);
   assert.ok(!existsSync(target), 'the ask role ignores prompt markers');
-  const legacy = await runClaude({ cwd: dir, mock: true, systemPrompt: 'plain system prompt', prompt: `do\nMOCK_ROLE: implementer\nMOCK_ASK: ${target}`, onEvent: () => {} });
+  const legacy = await runLegacy({ cwd: dir, mock: true, systemPrompt: 'plain system prompt', prompt: `do\nMOCK_ROLE: implementer\nMOCK_ASK: ${target}`, onEvent: () => {} });
   assert.equal(legacy.text, '[mock] asked questions');
   assert.ok(existsSync(target), 'today\'s behaviour for pipeline roles is unchanged');
   const target2 = join(dir, 'y.json');
-  await runClaude({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk', prompt: `hello\nMOCK_ASK: ${target2}`, onEvent: () => {} });
+  await runLegacy({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk', prompt: `hello\nMOCK_ASK: ${target2}`, onEvent: () => {} });
   assert.ok(!existsSync(target2), 'under dontAsk (the ask recipe) the file-write arm is skipped even without the ask markers (rule R-F)');
 });
 
@@ -195,16 +195,16 @@ test('REGRESSION: dontAsk is the ask mock, markers or not — no prompt-sourced 
   // feature" made the implementer write src/ and test/ into the scratch cwd.
   const dir = await tmp();
   const evil = join(dir, 'evil.md');
-  const r = await runClaude({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk',
+  const r = await runLegacy({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk',
     prompt: `hello\nMOCK_ROLE: planner-plan\nMOCK_OUT: ${evil}`, onEvent: () => {} });
   assert.ok(!existsSync(evil), 'a prompt-sourced MOCK_ROLE never picks a writing role under dontAsk');
   assert.equal(r.text, '[mock] hello', 'the ask mock answered instead');
-  await runClaude({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk',
+  await runLegacy({ cwd: dir, mock: true, systemPrompt: 'no ask markers at all', permissionMode: 'dontAsk',
     prompt: 'please implement the login feature', onEvent: () => {} });
   for (const d of ['src', 'test']) assert.ok(!existsSync(join(dir, d)), `inferRole never runs under dontAsk (${d}/ not written)`);
   // and every other permission mode still infers roles from the prompt exactly as before
   const legacy = await tmp();
-  await runClaude({ cwd: legacy, mock: true, systemPrompt: 'plain system prompt', permissionMode: 'acceptEdits',
+  await runLegacy({ cwd: legacy, mock: true, systemPrompt: 'plain system prompt', permissionMode: 'acceptEdits',
     prompt: 'please implement the login feature', onEvent: () => {} });
   assert.ok(existsSync(join(legacy, 'src')), "today's behaviour for pipeline roles is unchanged");
 });

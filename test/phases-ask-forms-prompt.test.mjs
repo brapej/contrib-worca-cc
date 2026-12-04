@@ -5,7 +5,8 @@
 // shipped sidecars declare no forms, so their snapshots must not move).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { questionsPromptBlock, askFormsBlock, formRepairBlock, runOpts } from '../src/core/phases.mjs';
+import { questionsPromptBlock, askFormsBlock, formRepairBlock } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { checkRows } from './helpers/rows.mjs';
 
 const FORM = {

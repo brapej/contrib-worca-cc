@@ -17,7 +17,7 @@ import { readPolicyState } from '../src/core/policy/state.mjs';
 import * as policyEffective from '../src/core/policy/effective.mjs';
 import { skillSkipMessage, skillSkipReasonText, skillLayerText } from '../src/core/skills-registry/texts.mjs';
 import { WORKSPACE_SCAN_WORKFLOW_ID, MEMORY_DEFRAG_WORKFLOW_ID } from '../src/core/graph/builtin-workflows.mjs';
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { renderSkillAudit } from '../src/core/run-context.mjs';
 
 useTempHome(after);   // detached run roots are the default

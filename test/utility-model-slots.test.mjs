@@ -12,7 +12,7 @@ import { generateOverview } from '../src/core/overview-agent.mjs';
 import { generatePrDescription } from '../src/core/pr-description.mjs';
 import { resolveAutoModel } from '../src/core/auto/model.mjs';
 import { generateTitle } from '../src/core/title.mjs';
-import { mockSpawnLog } from '../src/core/claude-runner.mjs';
+import { mockSpawnLog } from '../src/core/engines/mock.mjs';
 import { listModels, _setRoleAuthForTests, _resetRoleAuthForTests } from '../src/core/config.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { tmpDir } from './helpers/tmp.mjs';

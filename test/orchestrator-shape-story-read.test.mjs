@@ -26,14 +26,13 @@ import { storyFillPrompt } from '../src/core/shape/story-fill.mjs';
 import { storyOfPipeline } from '../src/core/shape/small-runs.mjs';
 import { renderCareStart } from '../ui/public/shape/proposal.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { resolveShapeRequest } from '../src/core/shape/run.mjs';
 import { NIGHT_ACTOR } from '../src/core/night/config.mjs';
 import { shapeRequirementsEligible } from '../src/shared/shape/requirements.mjs';
 import { criterionIds } from '../src/shared/review/coverage.mjs';
 import { getTicket } from '../src/core/scheduler.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -1727,7 +1726,7 @@ const SMALL_ROLES = ['clarify', 'planner-plan'];
 /** Every agent prompt of the runs this test starts, in spawn order. */
 function capturePrompts() {
   const prompts = [];
-  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runClaude(o); });
+  _testing.runStep = asLegacyRunner((o) => { prompts.push(o.prompt); return runLegacy(o); });
   return prompts;
 }
 const mockRoleOf = (p) => (/^MOCK_ROLE: (\S+)$/m.exec(p) || [])[1] || null;

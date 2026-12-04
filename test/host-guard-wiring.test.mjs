@@ -8,9 +8,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  buildClaudeArgs, buildSettingsPayload, planClaudeInvocation, runClaude, redactArgvForLog,
-} from '../src/core/claude-runner.mjs';
+import { buildClaudeArgs, buildSettingsPayload, planClaudeInvocation, redactArgvForLog } from '../src/core/engines/claude.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../src/core/host-guard.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -105,7 +104,7 @@ test('runClaude spawns with the guard settings, the preamble, and WORCA_HOST_PID
   const argvFile = join(dir, 'argv.txt');
   const envFile = join(dir, 'env.txt');
   const bin = await fakeBin(dir, argvFile, envFile);
-  await runClaude({ cwd: dir, prompt: 'hi', systemPrompt: 'ROLE PROMPT', bin });
+  await runLegacy({ cwd: dir, prompt: 'hi', systemPrompt: 'ROLE PROMPT', bin });
   const argv = (await readFile(argvFile, 'utf8')).split('\0');
   const settings = argv[argv.indexOf('--settings') + 1];
   assert.match(settings, /host-guard\.mjs/, 'guard hook in --settings');
@@ -122,7 +121,7 @@ test('runClaude systemPromptMode replace: --system-prompt starts with the preamb
   const envFile = join(dir, 'env.txt');
   const bin = await fakeBin(dir, argvFile, envFile);
   await withEnv({ WORCA_MOCK: undefined, ORCH_MOCK: undefined, WORCA_HOST_GUARD: undefined, WORCA_BROKER_URL: undefined },
-    () => runClaude({ cwd: dir, prompt: 'hi', systemPrompt: 'SYS', systemPromptMode: 'replace', bin }));
+    () => runLegacy({ cwd: dir, prompt: 'hi', systemPrompt: 'SYS', systemPromptMode: 'replace', bin }));
   const argv = (await readFile(argvFile, 'utf8')).split('\0');
   assert.ok(!argv.includes('--append-system-prompt'), 'no append flag when replacing');
   const sys = argv[argv.indexOf('--system-prompt') + 1];
@@ -137,7 +136,7 @@ test('runClaude systemPromptMode replace reaches the spawn argv with the preambl
   const dir = await tmp();
   const events = [];
   await withEnv({ WORCA_MOCK: undefined, ORCH_MOCK: undefined, WORCA_HOST_GUARD: undefined, WORCA_BROKER_URL: undefined, WORCA_DEBUG_SPAWN: '1' }, async () => {
-    await assert.rejects(runClaude({
+    await assert.rejects(runLegacy({
       cwd: dir, prompt: 'hi', systemPrompt: 'SYS', systemPromptMode: 'replace',
       bin: join(dir, 'no-such-claude'), onEvent: (e) => events.push(e),
     }));
@@ -159,7 +158,7 @@ test('runClaude with WORCA_HOST_GUARD=0 spawns the legacy argv and no env var', 
   const argvFile = join(dir, 'argv.txt');
   const envFile = join(dir, 'env.txt');
   const bin = await fakeBin(dir, argvFile, envFile);
-  await withEnv({ WORCA_HOST_GUARD: '0' }, () => runClaude({ cwd: dir, prompt: 'hi', bin }));
+  await withEnv({ WORCA_HOST_GUARD: '0' }, () => runLegacy({ cwd: dir, prompt: 'hi', bin }));
   const argv = (await readFile(argvFile, 'utf8')).split('\0');
   assert.ok(!argv.includes('--settings'), 'no settings payload');
   assert.ok(!argv.includes('--append-system-prompt'), 'no preamble when systemPrompt is empty');

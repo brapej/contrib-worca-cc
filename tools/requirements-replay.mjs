@@ -2,8 +2,9 @@
 // tools/requirements-replay.mjs
 // Measures what the requirements interview costs (A1.1): replays a fixed interview against the real
 // model, call by call, and reports tokens, cost (prompt side vs output side), latency and what Claude
-// Code loaded around the prompt. The calls are built through the same `interviewCallOptions` the
-// interview uses, so what is measured is what the interview sends.
+// Code loaded around the prompt. The calls are built through the same `interviewCallRequest` the
+// interview uses, read as Claude Code's own input (engines/claude.mjs claudeInput), so what is measured is what the
+// interview sends.
 //
 //   node tools/requirements-replay.mjs [--fixture <file>] [--rounds N] [--look <dir>] [--model <id>]
 //                                      [--effort <level>] [--max-usd <n>] [--no-cache] [--label <text>]
@@ -32,14 +33,14 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 
-import { runClaudeAdapter, DEFAULT_BIN } from '../src/core/engines/claude.mjs';
+import { runClaudeAdapter, claudeInput, DEFAULT_BIN } from '../src/core/engines/claude.mjs';
 import { normalizingOnEvent } from '../src/core/engines/claude-events.mjs';
 import { resolveModelCost } from '../src/core/config.mjs';
 import { safeParseJson } from '../src/core/protocol.mjs';
 import { REPO_LOOK_TIMEOUT_MS } from '../src/core/auto/classify.mjs';
 import { MAX_ROUNDS, emptySpec } from '../src/core/requirements/spec.mjs';
 import { buildRoundPrompt, roundPromptParts, buildOrientationPrompt, applyRound, ROUND_SYSTEM_PROMPT } from '../src/core/requirements/round.mjs';
-import { interviewCallOptions, interviewModel, DEFAULT_INTERVIEW_EFFORT, userClaudeSignIn, ROUND_TIMEOUT_MS } from '../src/core/requirements/interview.mjs';
+import { interviewCallRequest, interviewModel, DEFAULT_INTERVIEW_EFFORT, userClaudeSignIn, ROUND_TIMEOUT_MS } from '../src/core/requirements/interview.mjs';
 
 export const USAGE = 'usage: node tools/requirements-replay.mjs [--fixture <file>] [--rounds N] [--look <dir>] [--model <id>] '
   + '[--effort <level>] [--max-usd <n>] [--no-cache] [--label <text>] [--variant system-stable] [--out <file.json>] [--yes]\n'
@@ -65,9 +66,13 @@ export function loadFixture(path) {
   return fx;
 }
 
+/** A call's Claude Code input from its step request, as a spawn gets it; keys whose value is undefined are left out. */
+const callInput = (request) => Object.fromEntries(Object.entries(claudeInput(request)).filter(([, v]) => v !== undefined));
+
 /**
  * The calls of a replay, in order: the look first (when `lookDir` is given), then rounds 1..N. Each call:
- * { kind, round, options, timeoutMs, check } where `check` is what a reply is judged against.
+ * { kind, round, options, timeoutMs, check } where `options` is the call's Claude Code input (its unset keys left out)
+ * and `check` is what a reply is judged against.
  * `variant` 'system-stable' moves each round's stable blocks into the system prompt (the look is unchanged);
  * `keepUserSettings` is the interview's sign-in exception (userClaudeSignIn).
  */
@@ -82,7 +87,7 @@ export function replayPlan(fixture, { rounds = DEFAULT_ROUNDS, lookDir = null, r
   if (lookDir) {
     const prompt = buildOrientationPrompt({ feature: fixture.feature, context, cwd: lookDir });
     calls.push({ kind: 'look', round: null, timeoutMs: REPO_LOOK_TIMEOUT_MS, check: { kind: 'look' },
-      options: interviewCallOptions('look', { cwd: lookDir, prompt, model, effort }, how) });
+      options: callInput(interviewCallRequest('look', { cwd: lookDir, prompt, model, effort }, how)) });
   }
   for (let k = 1; k <= rounds; k += 1) {
     const prev = k === 1 ? null : fixture.rounds[k - 2];
@@ -102,7 +107,7 @@ export function replayPlan(fixture, { rounds = DEFAULT_ROUNDS, lookDir = null, r
     }
     calls.push({ kind: 'round', round: k, timeoutMs: ROUND_TIMEOUT_MS,
       check: { kind: 'round', spec, criteriaSeq: prev ? prev.criteriaSeq : 0, assumptionSeq: prev ? prev.assumptionSeq : 0, final },
-      options: interviewCallOptions('round', callArgs, how) });
+      options: callInput(interviewCallRequest('round', callArgs, how)) });
   }
   return calls;
 }

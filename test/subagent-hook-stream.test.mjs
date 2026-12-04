@@ -15,7 +15,8 @@ import { readFileSync } from 'node:fs';
 import { rm, writeFile, chmod } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runClaude, isHookEvent, buildHookSettings } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { isHookEvent, buildHookSettings } from '../src/core/engines/claude.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -56,7 +57,7 @@ async function replayBin(fixture) {
 async function replay(fixture) {
   const { bin, dir } = await replayBin(fixture);
   const events = [];
-  await runClaude({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
+  await runLegacy({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => events.push(e) });
   return events;
 }
 

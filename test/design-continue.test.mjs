@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame, waitUntil } from './helpers/design-fixture.mjs';
-import { mockSpawnLog, runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { DesignBuild } from '../src/core/design/build.mjs';
 import { asksDir, designWorkDir, distDir } from '../src/core/design/paths.mjs';
@@ -16,13 +15,13 @@ import {
   OPEN_BUILD_STATUSES, createAgent, createBuild, getAgent, getBuild, getDesign, listAgents, listOpenBuilds, updateAgent,
   updateBuild, updateDesign,
 } from '../src/core/design/store.mjs';
-import { MOCK_SPAWN_LOG_MAX } from '../src/core/engines/mock.mjs';
+import { MOCK_SPAWN_LOG_MAX, mockSpawnLog } from '../src/core/engines/mock.mjs';
 import { _testing as mockDesignTesting } from '../src/core/engines/mock-design.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 useDesignEnv(after);
 const crash = (buildId) => { updateBuild(buildId, { status: 'building', endedAt: null }); for (const a of listAgents(buildId)) if (a.status === 'stopped') updateAgent(a.id, { status: 'writing', endedAt: null }); };
-const again = (buildId, deps = {}) => { const calls = []; const frames = []; const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return runClaude({ ...o, mock: true }); }), ...deps } }); b.on('frame', (f) => frames.push(f)); return { b, calls, frames }; };
+const again = (buildId, deps = {}) => { const calls = []; const frames = []; const b = DesignBuild.rehydrate({ buildId, deps: { staggerMs: 0, retryDelayMs: 0, runStep: asLegacyRunner((o) => { calls.push(o); return runLegacy({ ...o, mock: true }); }), ...deps } }); b.on('frame', (f) => frames.push(f)); return { b, calls, frames }; };
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
 /** Closes every build of `ids` still open, so a later count sees only its own row's builds. */
 const close = (...ids) => {
@@ -183,7 +182,7 @@ test('a subset never finishes the round over a section still writing', async () 
 test('Continue before a plan held re-runs the lead on its own row, resuming its session', async () => {
   let cut = false;
   const haltLead = async (o) => {
-    const r = await runClaude({ ...o, mock: true });
+    const r = await runLegacy({ ...o, mock: true });
     if (!cut && o.maxTurns === 150) { cut = true; throw Object.assign(new Error('claude exited with code 1: mock usage limit'), { errorClass: 'usage_limit' }); }
     return r;
   };
@@ -298,7 +297,7 @@ test('M3: after a lost session, a rehydrate meters the fresh session alone: the 
   // The fresh session's first process builds, then leaves a question: the round waits on it.
   let fresh = null;
   const askAfterFresh = async (o) => {
-    const r = await runClaude({ ...o, mock: true });
+    const r = await runLegacy({ ...o, mock: true });
     if (o.cwd.endsWith(`${sep}hero`) && !o.resumeSessionId && !fresh) {
       fresh = o;
       writeFileSync(join(asksDir(d.id), `${hero.id}.json`), JSON.stringify({ questions: [{ id: 'q1', text: 'Tone?', why: 'mock', options: [{ label: 'Calm', value: 'a' }, { label: 'Bold', value: 'b' }] }] }));
@@ -336,7 +335,7 @@ test('M3: the fresh session\'s total survives its agent ending with a failed sec
   // The fresh session's first process books, then its index.html goes: the section fails, its agent ends error.
   let fresh = false;
   const failAfterFresh = async (o) => {
-    const r = await runClaude({ ...o, mock: true });
+    const r = await runLegacy({ ...o, mock: true });
     if (o.cwd.endsWith(`${sep}hero`) && !o.resumeSessionId && !fresh) { fresh = true; rmSync(join(o.cwd, 'index.html'), { force: true }); }
     return r;
   };
@@ -470,7 +469,7 @@ test('a halt during integrate, after the lead wrote integration.json, integrates
   const d = newDesign();
   let held = null;
   const hangIntegrate = (o) => {
-    if (o.maxTurns !== 120 || held) return runClaude({ ...o, mock: true });
+    if (o.maxTurns !== 120 || held) return runLegacy({ ...o, mock: true });
     writeFileSync(integrationFile(d.id), '{"v":1,"done":true,"rework":[]}\n');
     held = new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('hung')), 10000);
@@ -539,7 +538,7 @@ test('a section done before a stop is not redone; a stopped one is', async () =>
 
 test('an agent stopped before a Continue on the same instance can be stopped again', async () => {
   const hangHero = (o) => {
-    if (!o.cwd.endsWith(`${sep}hero`)) return runClaude({ ...o, mock: true });
+    if (!o.cwd.endsWith(`${sep}hero`)) return runLegacy({ ...o, mock: true });
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('hung')), 3000);
       o.signal.addEventListener('abort', () => { clearTimeout(t); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); }, { once: true });

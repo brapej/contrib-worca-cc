@@ -17,7 +17,7 @@ import { runAgentExecution } from '../src/core/graph/executor.mjs';
 import { memoryRoot, writeMemory, GLOBAL_SCOPE, projectScope } from '../src/core/memory-store.mjs';
 import { projectKey } from '../src/core/store.mjs';
 import { buildSettingsPayload, buildClaudeArgs } from '../src/core/engines/claude.mjs';
-import { _runOptsForTests as runOpts } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import {
   memoryUsageRoot, memoryUsageHookEntry, noteOfMemoryRel, noteOfReadMemory, createUsageTally, drainMemoryLoads,
   recordMemoryUsage, memoryLoadLogPath, MEMORY_LOADS_DIR,

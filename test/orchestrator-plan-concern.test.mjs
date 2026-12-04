@@ -17,11 +17,10 @@ import { readPipelineForResume } from '../src/core/artifacts.mjs';
 import { createSliceFeature } from '../src/core/shape/features.mjs';
 import { getDb } from '../src/core/db.mjs';
 import { _testing } from '../src/core/graph/executor.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { MOCK_OUTLINE } from '../src/core/engines/mock.mjs';
 import { resolveShapeRequest } from '../src/core/shape/run.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 
@@ -59,7 +58,7 @@ function start(opts = {}, onPlan = approve) {
   const plans = []; const execs = []; const prompts = []; const questions = [];
   _testing.runStep = asLegacyRunner(async (o) => {
     prompts.push(o.prompt);
-    const r = await runClaude(o);
+    const r = await runLegacy(o);
     if (afterImpl && IMPL.test(o.prompt)) await afterImpl(orch, o.prompt);
     return r;
   });

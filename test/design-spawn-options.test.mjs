@@ -7,13 +7,14 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { builderWriteDirs, designRoot, designWorkDir, leadWriteDirs, sectionDir } from '../src/core/design/paths.mjs';
-import { buildSettingsPayload, planClaudeInvocation } from '../src/core/claude-runner.mjs';
+import { buildSettingsPayload, planClaudeInvocation } from '../src/core/engines/claude.mjs';
+import { designSpawnOptions } from './helpers/legacy-views.mjs';
 import {
   answersPrompt, builderChangePrompt, builderPrompt, builderSystemPrompt, continuePrompt, integratePrompt, leadChangePrompt,
   leadPlanPrompt, leadSystemPrompt, leadTarget, noMoreQuestionsPrompt, pinsBlock, planFixPrompt, reworkPrompt, roundFixPrompt,
 } from '../src/core/design/prompts.mjs';
 import {
-  DESIGN_MAX_TURNS, DESIGN_TOOLS, designDenyRules, designSpawnOptions, resolveDesignModel,
+  DESIGN_MAX_TURNS, DESIGN_TOOLS, designDenyRules, resolveDesignModel,
 } from '../src/core/design/spawn-options.mjs';
 import { ASK_DENY_RULES } from '../src/core/ask/deny-rules.mjs';
 import { readGuardrailSet } from '../src/core/guardrail-store.mjs';

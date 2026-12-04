@@ -6,8 +6,8 @@ import { rmSync } from 'node:fs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { liveCostRates, CODEX_BUILTIN_MODELS } from '../src/core/config.mjs';
 import { CODEX_PRICES, estimateCodexCostUsd } from '../src/core/engines/codex.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
-import { runOpts } from '../src/core/phases.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { fakeCodex } from './helpers/fake-codex.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -32,7 +32,7 @@ test('a node spawn on codex carries its model to the adapter, which prices the t
   dirs.push(dir);
   const codex = fakeCodex(dir, 'done');
   const events = [];
-  await runClaude({ ...opts, bin: codex.bin, cwd: dir, onEvent: (e) => events.push(e) });
+  await runLegacy({ ...opts, bin: codex.bin, cwd: dir, onEvent: (e) => events.push(e) });
   const result = events.find((e) => e.type === 'result');
   assert.ok(result && Number.isFinite(result.costUsd), JSON.stringify(result));
   assert.ok(Math.abs(result.costUsd - (1000 * 4 + 20 * 20) / 1e6) < 1e-12);

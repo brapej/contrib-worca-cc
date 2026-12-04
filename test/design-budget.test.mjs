@@ -6,12 +6,11 @@ import { mkdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { framesOf, newBuild, newDesign, useDesignEnv, waitForFrame } from './helpers/design-fixture.mjs';
 import { withNoGit } from './helpers/git-off.mjs';
-import { runClaude } from '../src/core/claude-runner.mjs';
 import { prepare } from '../src/core/db.mjs';
 import { bridgeCostFor, recordBridgeCost } from '../src/core/bridge/telemetry.mjs';
 import { addProject } from '../src/core/projects.mjs';
 import { getBuild, listAgents } from '../src/core/design/store.mjs';
-import { asLegacyRunner } from './helpers/legacy-runner.mjs';
+import { asLegacyRunner, runLegacy } from './helpers/legacy-runner.mjs';
 
 const home = useDesignEnv(after);
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ? `${msg}: ` : ''}${a} vs ${b}`);
@@ -185,7 +184,7 @@ test('a model booked off list price gets no flag, even under a per-run cap', asy
 const bridged = (o) => {
   const a = listAgents(o.runId).find((x) => x.sectionId === (o.cwd.includes('sections') ? o.cwd.split(sep).at(-1) : null));
   if (a.role === 'builder') recordBridgeCost({ tag: a.id, costUsd: 0.4 });
-  return runClaude({ ...o, mock: true });
+  return runLegacy({ ...o, mock: true });
 };
 
 test('a bridged model books what its upstream reported, as runs do', async () => {

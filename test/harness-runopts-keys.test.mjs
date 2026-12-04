@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
-import { _runOptsForTests as runOpts, stepRequest } from '../src/core/phases.mjs';
+import { stepRequest } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 import { LEGACY_OPTION_KEYS } from '../src/core/harness/legacy.mjs';
 
 const base = () => ({ projectDir: tmpdir(), pipelineDir: tmpdir(), claudeOpts: { mock: true }, node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: false } });

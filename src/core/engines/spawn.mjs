@@ -93,7 +93,7 @@ export function buildSpawnEnv(envScrub, envAllowlist, prefixes = ['ANTHROPIC_', 
 export function cleanRunEnv(env) {
   if (!env || typeof env !== 'object') return null;
   const out = {};
-  // TMPDIR is reserved for a MODEL's env; in the run env it is the run's own scratch folder (phases.mjs runOpts).
+  // TMPDIR is reserved for a MODEL's env; in the run env it is the run's own scratch folder (phases.mjs stepRequest).
   for (const [k, v] of Object.entries(env)) if (typeof v === 'string' && (k === 'TMPDIR' || !isReservedModelEnvKey(k))) out[k] = v;
   return Object.keys(out).length ? out : null;
 }

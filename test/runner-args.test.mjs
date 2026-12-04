@@ -1,7 +1,7 @@
 // test/runner-args.test.mjs
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEffortArgs } from '../src/core/claude-runner.mjs';
+import { buildEffortArgs } from '../src/core/engines/claude.mjs';
 import { checkRows } from './helpers/rows.mjs';
 
 let prevFlag;

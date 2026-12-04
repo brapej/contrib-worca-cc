@@ -14,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
 import { createTurnReducer } from '../src/core/ask/events.mjs';
-import { runClaude, MOCK_WRITER_ROLES, extractResultCost } from '../src/core/claude-runner.mjs';
+import { runLegacy } from './helpers/legacy-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../src/core/engines/mock.mjs';
+import { extractResultCost } from '../src/core/engines/claude.mjs';
 import { recordShaperFeature } from './helpers/shaper-fixture.mjs';
 import { featureCardModel } from '../ui/public/shape/feature-card.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -89,7 +91,7 @@ for (const role of [...MOCK_WRITER_ROLES].sort()) {
     const cwd = tmpDir('worca-golden-');
     scratch.push(cwd);
     const events = [];
-    await runClaude({
+    await runLegacy({
       cwd, mock: true, onEvent: (e) => events.push(e),
       prompt: `x\nMOCK_ROLE: ${role}\nMOCK_OUT: ${join(cwd, 'out.md')}\nMOCK_JSON: ${join(cwd, 'out.json')}\nMOCK_TASKS_DIR: ${join(cwd, 'tasks')}`,
     }).catch(() => {});
@@ -117,7 +119,7 @@ for (const file of fixtureDir('ask')) {
     writeFileSync(bin, `#!/bin/sh\ncat '${file}'\ncat '${join(dir, 'stderr.txt')}' >&2\nexit ${Number(meta.exitCode) || 0}\n`);
     chmodSync(bin, 0o755);
     const events = [];
-    const outcome = await runClaude({ cwd: dir, bin, prompt: 'x', onEvent: (e) => events.push(e) }).then(
+    const outcome = await runLegacy({ cwd: dir, bin, prompt: 'x', onEvent: (e) => events.push(e) }).then(
       (r) => ({ text: r.text, exitCode: r.exitCode }),
       (err) => ({ error: err.message.split(dir).join('<DIR>'), errorClass: err.errorClass ?? null, stream: err.stream ?? null }));
     const ordered = [...events.filter((e) => e.type !== 'stderr'), ...events.filter((e) => e.type === 'stderr')];

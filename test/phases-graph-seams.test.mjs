@@ -5,9 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mockMarkers, runOpts, diffInstruction,
-  READ_WRITE_TOOLS, IMPLEMENTER_TOOLS, RESUME_HEADER,
+  mockMarkers, diffInstruction, READ_WRITE_TOOLS, IMPLEMENTER_TOOLS, RESUME_HEADER,
 } from '../src/core/phases.mjs';
+import { runOpts } from './helpers/legacy-views.mjs';
 
 test('mockMarkers renders KEY: value lines, keeps 0, and drops empty values', () => {
   assert.equal(
