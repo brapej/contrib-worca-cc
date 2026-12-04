@@ -55,12 +55,13 @@ run a model follows from its connection, never from a setting:
 
 | Connection | Runs on |
 |---|---|
-| A harness's own sign-in (Claude Code's login, Codex's ChatGPT sign-in, Cursor's, the Copilot CLI's, Goose's providers) | that harness only — a subscription works only in its own CLI |
+| A harness's own sign-in (Claude Code's login, Codex's ChatGPT sign-in, the Copilot CLI's, Cursor's, Gemini CLI's and Qwen Code's; Goose's and OpenCode's providers) | that harness only — a subscription works only in its own CLI |
 | Custom endpoint via env (`ANTHROPIC_BASE_URL` …) | Claude Code |
 | Through a provider: an OpenAI-compatible endpoint on the Responses API | Claude Code (through the bridge) **and** Codex (directly) |
 | Through a provider: chat completions, OpenRouter routing, GitHub Copilot, Anthropic-compatible | Claude Code (through the bridge) |
 
-Copilot, Cursor and Goose take no endpoint: they run their own sign-in's models.
+Copilot, Cursor, Gemini CLI, Goose, OpenCode and Qwen Code take no endpoint: they run the models of their own
+sign-in or providers.
 Copilot, Gemini CLI, Goose, OpenCode and Qwen Code can reach provider models
 through the bridge once a live run with their tool has checked it; until then
 this table holds. See [harness-contract.md](harness-contract.md#turning-a-front-on-for-a-harness).
@@ -108,10 +109,23 @@ carries one of those guards also drops both keys from the shell's env.
 
 ## Engines
 
-Agents run on Claude Code by default. The other engines are all in **beta**: OpenAI's
+Agents run on a harness, Claude Code by default. The other harnesses are all in **beta**: OpenAI's
 [Codex](#codex) CLI, GitHub's [Copilot CLI](#github-copilot-cli), Cursor's
 [CLI agent](#cursor), Google's [Gemini CLI and Qwen Code](#gemini-cli-and-qwen-code),
-[Goose](#goose) and [OpenCode](#opencode).
+[Goose](#goose) and [OpenCode](#opencode). What worca knows about each is one facts file,
+`src/shared/harness/facts/<name>.mjs` ([harness-contract.md](harness-contract.md#facts-one-place-per-harness)).
+This table comes from those files:
+
+| Harness | CLI | Guardrail rules it holds | Dollar cost | Helper jobs run on | Chat |
+|---|---|---|---|---|---|
+| Claude Code | `claude` | all | shown | Claude Code | yes |
+| OpenAI Codex | `codex` | in part | shown | Codex | yes |
+| GitHub Copilot | `copilot` | in part | unknown | Copilot | yes |
+| Cursor | `cursor-agent` | in part | unknown | the helper harness | no |
+| Gemini CLI | `gemini` | in part | unknown | the helper harness | yes |
+| Goose | `goose` | none | shown | the helper harness | yes |
+| OpenCode | `opencode` | in part | shown | the helper harness | yes |
+| Qwen Code | `qwen` | in part | unknown | the helper harness | yes |
 
 - Pick the run's **default harness** with **Default harness** on New run (Advanced) or
   `--engine claude|codex|copilot|cursor|gemini|goose|opencode|qwen`, or set a default with
@@ -124,15 +138,30 @@ Agents run on Claude Code by default. The other engines are all in **beta**: Ope
   the fix named, for example *GitHub Copilot CLI 1.0.6 has no --session-id, --usage-output-file. Update it to 1.0.92
   or newer (copilot update).* `node tools/harness-cli-check.mjs` prints the same check for every installed CLI.
   Set `WORCA_SKIP_CLI_CHECK=1` to turn the refusal into a warning, for a CLI that hides a flag from its help.
-- The beta engines hold guardrail rules only in part, so a run under Normal or Strict needs
+- The beta harnesses hold guardrail rules only in part, and Goose holds none, so a run under Normal or Strict needs
   **Allow unguarded** (`--allow-unguarded-engine`), or Permissive (`--guardrails permissive`); the partial
   rules still apply, and the run log lists what is held. One consent covers every harness the run uses, a Claude
   Code run with one step on Codex included.
 - Copilot, Cursor, Gemini CLI and Qwen Code report no dollar cost; Goose and OpenCode price
   what they know. Each section's **Cost** note says how worca shows it.
-- Chat runs on every engine but Cursor ([Chat](#chat)).
-- A model's connection decides which engines can run it
+- **Helper jobs** (titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night
+  decider) run on the run's harness when it runs them itself: Claude Code, Codex and Copilot. A Cursor, Gemini CLI,
+  Goose, OpenCode or Qwen Code run hands them to the **helper harness**: Claude Code, unless **Helper jobs of other
+  harnesses run on** (Models › Jobs, Advanced) names Codex or GitHub Copilot. Their models are that harness's helper
+  jobs on Models › Jobs.
+- Chat runs on every harness but Cursor ([Chat](#chat)).
+- A model's connection decides which harnesses can run it
   ([Harnesses, providers and models](#harnesses-providers-and-models)).
+- **Drivers.** worca drives each harness through its CLI. Gemini CLI also has a driver over the Agent Client Protocol
+  (`gemini --acp`), checked against a stand-in only, never a real Gemini CLI. It stays off unless worca's
+  `settings.json` holds `{ "engines": { "gemini": { "driver": "acp" } } }`, and a chat always uses the CLI driver.
+  What was checked is in `plans/harness-acp-result.md`.
+
+**Usage limits.** A usage limit is the allowance of whoever the step ran on:
+
+- **A harness's own sign-in** (your Claude Code, ChatGPT or Cursor subscription): the paused run offers to continue on each other harness that is ready (installed and signed in); the limit is the harness of the step that hit it, and continuing moves every remaining step to the new harness, steps set to another harness included. From the command line every other harness is listed; the resume refuses one that is not ready.
+- **A provider or a custom endpoint** (a gateway's quota, an API key's limit): the pause names the provider (*OpenAI-compatible limit — …*). No other harness is offered: it would reach the same provider.
+- **Either way**, *Switch model…* (the run page's row that needs you and the Resume menu) picks a model on another connection, and every remaining step of the run runs on it. From the command line: `worca resume <id> --model <model id>`. It must be a catalog model the run's harness can run.
 
 ![New run in Advanced mode for the nimbus-crm project: the Workflow picker on Auto beside the Engine picker set to Codex (Beta), the hint that Codex runs this pipeline including titles and summaries, a typed task to add an Idempotency-Key header to POST /contacts, and the Branches table starting from main, up to date](screenshots/engine-picker.png)
 
@@ -432,9 +461,9 @@ Roles are kept per harness (`modelRoles.claude`, `modelRoles.codex`,
 roles, not even for a step pinned to Codex: that step's own pick names its model. An empty role on Claude Code or Codex runs Worca's default for it (below);
 on every other harness the tool picks its own model. Nothing in `settings.json`
 is rewritten for this. Every engine has roles, so a Copilot, Cursor, Gemini CLI, Qwen Code,
-Goose or OpenCode run takes its steps' models from that engine's roles. Helper
-jobs still run on Claude or Codex only, so the other engines' roles cover
-steps and Chat. On OpenCode, which refuses a step that names no model, roles
+Goose or OpenCode run takes its steps' models from that engine's roles. Only Claude Code,
+Codex and Copilot run their own helper jobs; the others hand them to the helper harness ([Engines](#engines)),
+so their roles cover steps and Chat. On OpenCode, which refuses a step that names no model, roles
 are the simple way to give every step one. The setup assistant shows roles for
 Claude, the engines it found ready and your run engine; the harness tiles of
 Models › Jobs (Expert) show every engine. A team policy's `models.roles` and a
@@ -1093,7 +1122,7 @@ may ship `upstream` models under the same rule.
 
 ## Claude Code
 
-Claude Code is the default engine. Every run and every chat uses it unless you pick another engine. Real runs need
+Claude Code is the default harness. Every run and every chat uses it unless you pick another harness. Real runs need
 it installed and signed in. Mock runs (`worca ui --mock`, or the Mock switch) need neither.
 
 **Install and sign in:**
@@ -1152,7 +1181,7 @@ On a Codex run the helper jobs (titles, the run overview, the PR description, th
 - Codex has no fetch tool to deny, and it can fetch a page with its shell (`curl`) or its web search. A `WebFetch` rule holds only when the same set also has a bare `Bash` and a `WebSearch` rule. Otherwise it is not held, and the run needs **Allow unguarded**.
 - A deny rule for one MCP tool, such as `mcp__postgres__drop_table`, holds: Codex is never offered that tool. A rule for a whole server (`mcp__postgres` or `mcp__postgres__*`) holds too: worca does not attach that server. A rule that names its tools with any other wildcard (`mcp__postgres__drop*`) is not held.
 - File rules (`Read(…)`, `Edit(…)`, and the protected paths of the Normal and Secure sets) cannot be held on Codex. A run whose set has any of them needs **Allow unguarded** too. The run log lists the rules that are held fully, the ones held only in part, and the ones that are not held.
-- The Normal and Secure sets also protect worca's own state in `~/.worca-cc`: the database, `settings.json`, the MCP registry, plugin secrets, and the plugins, scripts, agents, workflows and policy folders. Codex cannot hold those rules either. Its sandbox already keeps it from writing outside the run's checkout and the folders worca adds for the run's outputs, and worca refuses to start Codex when any folder it could write is inside `~/.worca-cc`, other than the run store and the run's own folder. Codex can still read those files. A Claude agent can too, through its shell: the Read rules stop only Claude Code's file tools (see [Honest limitations](guardrails.md#honest-limitations)). Container mode is the containment on both engines.
+- The Normal and Secure sets also protect worca's own state in `~/.worca-cc`: the database, `settings.json`, the MCP registry, plugin secrets, and the plugins, scripts, agents, workflows and policy folders. Codex cannot hold those rules either. Its sandbox already keeps it from writing outside the run's checkout and the folders worca adds for the run's outputs, and worca refuses to start Codex when any folder it could write is inside `~/.worca-cc`, other than the run store and the run's own folder. Codex can still read those files. A Claude agent can too, through its shell: the Read rules stop only Claude Code's file tools (see [Honest limitations](guardrails.md#honest-limitations)). Container mode is the containment on both harnesses.
 - worca keeps the command rules in a Codex home of its own under `~/.worca-cc/engines/codex/homes/`, one per rule set, linked to your Codex sign-in (`auth.json`). The link follows your Codex home if it moves, and goes when you sign out. If you sign in to Codex some other way, a guarded run cannot find your sign-in.
 - Changing a paused run's guardrail set moves it to another Codex home. On resume, worca links the paused step's Codex session file into the new home, so the step continues where it stopped.
 - The host guard's kill-check hook does not run on Codex; its instructions to the agent still apply. (Codex hooks run only after you review and trust them in Codex itself.)
@@ -1182,7 +1211,7 @@ What an Ask chat on Codex can do, and what it cannot do:
 
 - It reads files only through worca's `read_file`, `grep` and `glob`, inside the chat's worktrees, attachments and memory, under the same protected-file rules as a Claude chat. It has no shell, no image viewer and no Codex web search; web access goes through worca's web tools as in any chat.
 - Codex keeps its sub-agent tools; no Codex setting removes them. A sub-agent gets the same locked-down tools, and the chat stops with an error as soon as one starts.
-- A chat can move to another engine from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
+- A chat can move to another harness from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
 - Images are sent with the message that carries them, and `read_attachment` returns any image attachment again (in Codex's `exec`, `image()` shows it). A Codex chat cannot view PDFs. Your sets' MCP servers start with the chat when they are local (stdio) servers (see [Chat](#chat)).
 - Skills from your sets work as in a Claude chat, and the Sets picker lists them. Codex does not load them itself: each message copies them into the chat's folder, the chat is told each skill's name, description and `SKILL.md` path, and `read_file` can open that message's copy for that message only. A skill keeps its own name; when two sets have a skill of the same name, each is called `<set>-<name>`.
 - The per-turn cost cap needs a model worca can price; on Codex the cap is checked when a reply ends.
@@ -1190,7 +1219,7 @@ What an Ask chat on Codex can do, and what it cannot do:
 
 ## GitHub Copilot CLI
 
-worca can run pipelines and chats on GitHub's own Copilot CLI (`copilot`). This is a separate engine from the Copilot *provider* above. The provider routes Claude Code's requests to Copilot's API through worca's bridge, as an editor client. The engine runs GitHub's own supported CLI as the agent, without worca's bridge in between. Your plan's AI-credit (premium request) allowance still does.
+worca can run pipelines and chats on GitHub's own Copilot CLI (`copilot`). This is a separate harness from the Copilot *provider* above. The provider routes Claude Code's requests to Copilot's API through worca's bridge, as an editor client. The harness runs GitHub's own supported CLI as the agent, without worca's bridge in between. Your plan's AI-credit (premium request) allowance still does.
 
 You need a GitHub account with Copilot access (any Copilot plan, including Free).
 
@@ -1224,7 +1253,7 @@ or a project's Settings. For Chat, use Settings › Chat › Engine & models.
 
 - Steps take Copilot's step models (Models › Jobs with the GitHub Copilot tile picked, or a project's Settings), else the run's model, else Copilot's default. Helper jobs run Copilot's default; Away mode's night decider uses the run's model when it has one.
 - An id the catalog does not hold (`auto`, `gpt-5.4`) is handed to Copilot as named.
-- A catalog model of another engine, or a Claude Code id or alias (`opus`, `claude-opus-4-8`), is dropped on Copilot, and the run log says so.
+- A catalog model of another harness, or a Claude Code id or alias (`opus`, `claude-opus-4-8`), is dropped on Copilot, and the run log says so.
 - Copilot bills AI credits, not tokens at list prices. worca records each node's tokens but leaves the dollar cost unknown, unless the model has a price override.
 
 **How a node runs.**
@@ -1271,7 +1300,7 @@ What a chat on Copilot can do, and what it cannot do:
 - It reads files only through worca's `read_file`, `grep` and `glob`, inside the chat's worktrees, attachments and memory, under the same protected-file rules as a Claude chat. Web access goes through worca's web tools as in any chat.
 - Copilot's built-in GitHub MCP server, your `~/.copilot` MCP servers and custom instructions (`AGENTS.md`, `~/.copilot` instructions) are off. Worca's environment is scrubbed; worca's MCP server inherits what is left.
 - If the chat calls a shell or any tool that is not worca's, worca stops the turn with an error.
-- A chat can move to another engine from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
+- A chat can move to another harness from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
 - A Copilot chat views an image when its model declares vision, and a PDF on a model Copilot calls through the Responses or Anthropic API (see [Chat](#chat)); for any other model Copilot drops it, and the chat says so. Your sets' MCP servers (local and remote) and skills work as in any chat.
 - Copilot reports no dollar cost: worca prices the chat's tokens with the model's price on the Models page, and a per-turn cost cap refuses a model with none. The next-prompt suggestion runs on GPT-5 Mini, an included model (no premium request on a paid plan; one on the free plan).
 - If Copilot is not installed, the chat says "Copilot isn't ready" with the reason. A signed-out Copilot fails the turn with an auth error. It never falls back to Claude.
@@ -1280,19 +1309,19 @@ What a chat on Copilot can do, and what it cannot do:
 
 worca can run pipelines on Cursor's headless CLI agent. Chat does not run on Cursor (see the end of this section).
 
-> **Unverified.** This engine was built without a Cursor CLI to test against. Each fact it relies on (binary name,
+> **Unverified.** worca's Cursor support was built without a Cursor CLI to test against. Each fact it relies on (binary name,
 > flags, the stream format, the permission and MCP files) is listed as unverified at the top of
 > `src/core/engines/cursor.mjs`. Try a short pipeline first, and report what differs.
 
 1. Install the Cursor CLI (`cursor-agent`) and make sure worca finds it: on `PATH`, or `WORCA_CURSOR_BIN=/path/to/cursor-agent` in worca's environment. On Windows a `.cmd`/`.bat` launcher on `PATH` is resolved too (never through a shell), and the variable may point at a `.exe` or a `.cmd`. The `cursor` command that opens the editor is not the agent.
 2. Sign in once in a terminal: `cursor-agent login`. `cursor-agent status` must say you are logged in. Or set `CURSOR_API_KEY` in worca's own environment; worca passes it to Cursor and stores nothing.
-3. Pick Cursor per run on New run, or as a default with **Default for new runs** (Models › Catalogue or Models › Jobs). Each harness tile on Models › Jobs shows whether that engine is ready.
+3. Pick Cursor per run on New run, or as a default with **Default for new runs** (Models › Catalogue or Models › Jobs). Each harness tile on Models › Jobs shows whether that harness is ready.
 
 **Models.** worca ships no Cursor models. With no model set, Cursor runs your account's default. To pick one, use **Add model** › *A sign-in* › **Cursor** with the id Cursor expects (for example `sonnet-4.5`). Cursor models take no env, no endpoint and no effort. A model id that looks like a Claude id (`sonnet-4.5`) only reaches Cursor when it is in the catalog on the Cursor harness; otherwise worca treats it as Claude's and the run uses Cursor's default (the run log says so). An id that is already a built-in (a Claude model or a Codex model such as `gpt-5.6-sol`) cannot be added as a Cursor model.
 
 **Cost.** Cursor reports no cost, so a Cursor run's cost shows as *cost unknown*, never $0.00. A pipeline cost limit cannot count Cursor's spend; the run log says so.
 
-**Helper jobs run on Claude** (or the harness Models › Jobs names for them). On a Cursor run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run on Claude, as on a Claude run. They read text worca did not write, and Cursor's shell cannot be switched off. Their models are Claude Code's helper jobs on Models › Jobs. The memory defrag and a workspace scan run on Cursor itself. The memory defrag uses the model you name at start, else Cursor's Quick jobs role (Models › Jobs › Roles), else a Steps override for the memory defragmenter, else Cursor's default model. A workspace scan uses the model you pick, else Cursor's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the engine with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
+**Helper jobs run on the helper harness** (Claude Code unless Models › Jobs names another; see [Engines](#engines)). On a Cursor run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run there. They read text worca did not write, and Cursor's shell cannot be switched off. Their models are that harness's helper jobs on Models › Jobs. The memory defrag and a workspace scan run on Cursor itself. The memory defrag uses the model you name at start, else Cursor's Quick jobs role (Models › Jobs › Roles), else a Steps override for the memory defragmenter, else Cursor's default model. A workspace scan uses the model you pick, else Cursor's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the harness with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
 
 **What Cursor holds, and what it does not.**
 
@@ -1306,13 +1335,7 @@ worca can run pipelines on Cursor's headless CLI agent. Chat does not run on Cur
 - Both files are added to the repository's `.git/info/exclude`. That file is shared with your main checkout, so these two lines also hide a root-level `.cursor/cli.json` or `.cursor/mcp.json` there from `git status`; delete the two lines under `# worca: Cursor engine config` if you mind. The files are removed when the run ends and never reach the run's diff or commit. worca never writes to `~/.cursor`. If the run's checkout already holds a `.cursor/cli.json` or `.cursor/mcp.json` that worca did not write (tracked or not) and the run needs to write it, the run stops with an error instead of changing your file. worca never removes such a file. An agent's own `.cursor/cli.json` or `.cursor/mcp.json` stays in the run's result: worca stages it even though its own exclude line would hide it, unless your own ignore rules exclude that path.
 - The host guard's kill-check hook does not run on Cursor; its instructions to the agent still apply.
 
-**Usage limits.** A usage limit is the allowance of whoever the step ran on:
-
-- **A harness's own sign-in** (your Claude Code, ChatGPT or Cursor subscription): the paused run offers to continue on each other harness that is ready (installed and signed in); the limit is the harness of the step that hit it, and continuing moves every remaining step to the new harness, steps set to another harness included. From the command line every other harness is listed; the resume refuses one that is not ready.
-- **A provider or a custom endpoint** (a gateway's quota, an API key's limit): the pause names the provider (*OpenAI-compatible limit — …*). No other harness is offered: it would reach the same provider.
-- **Either way**, *Switch model…* (the run page's row that needs you and the Resume menu) picks a model on another connection, and every remaining step of the run runs on it. From the command line: `worca resume <id> --model <model id>`. It must be a catalog model the run's harness can run.
-
-**Chat on Cursor is not available.** A chat needs every shell and disk tool switched off, and no Cursor switch for that has been verified: `cursor-agent` could not be installed where worca's lockdowns were checked, and it has no setting worca knows that points it at a test model endpoint, which the [self-test](#gemini-cli-and-qwen-code) every locked-down chat engine passes needs. Cursor models are not offered in Chat. What is left to verify is in `plans/ask-on-qwen-gemini-spike.md` (Cursor).
+**Chat on Cursor is not available.** A chat needs every shell and disk tool switched off, and no Cursor switch for that has been verified: `cursor-agent` could not be installed where worca's lockdowns were checked, and it has no setting worca knows that points it at a test model endpoint, which the [self-test](#gemini-cli-and-qwen-code) every locked-down chat harness passes needs. Cursor models are not offered in Chat. What is left to verify is in `plans/ask-on-qwen-gemini-spike.md` (Cursor).
 
 ## Gemini CLI and Qwen Code
 
@@ -1326,13 +1349,13 @@ Verified on Gemini CLI 0.63.0 (worca's policy file also on 0.71.1) and Qwen Code
    - **Qwen Code:** run `qwen` once in a terminal and choose how it signs in, or set a whole provider in worca's environment or `~/.qwen/.env` (for example `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `OPENAI_MODEL`). A key alone is not enough: Qwen Code then stops with "No auth type is selected".
 
    Neither CLI has a status command, so the harness tile's *Ready* on Models › Jobs only checks that the binary runs and that a sign-in is configured. worca never reads the credentials.
-3. Pick the engine per run on New run, or as a default with **Default for new runs** (Models › Catalogue or Models › Jobs). For Chat, Settings › Chat › Engine & models.
+3. Pick the harness per run on New run, or as a default with **Default for new runs** (Models › Catalogue or Models › Jobs). For Chat, Settings › Chat › Engine & models.
 
 **Models.** worca ships none. With no model set, the CLI runs its own default (Gemini CLI: `auto`). To pick one, use **Add model** › *A sign-in* › **Gemini CLI** or **Qwen Code** with the id the CLI expects (for example `gemini-3.8-flash` or `qwen3-coder-plus`). These models take no env and no endpoint; which provider a Qwen Code model reaches is Qwen Code's own setting. Their effort is the model's thinking on Gemini CLI (low, medium, high: a thinking level on Gemini 3, a thinking budget of 1024, 8192 or 24576 tokens on Gemini 2.5), written into the settings file worca hands the CLI, and `model.reasoningEffort` on Qwen Code (low to max), written into worca's system settings; a model without reasoning ignores it.
 
 **Cost.** Neither CLI reports a cost, only tokens, so the run's cost shows as *cost unknown*, never $0.00. A pipeline cost limit cannot count their spend; the run log says so.
 
-**Helper jobs run on Claude**, as on Cursor: titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider. They read text worca did not write, and these CLIs have no read-only mode for a helper job. The memory defrag and a workspace scan run on the engine itself. A workspace scan uses the model you pick, else the engine's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the engine with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
+**Helper jobs run on the helper harness**, as on Cursor: titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider. They read text worca did not write, and these CLIs have no read-only mode for a helper job. The memory defrag and a workspace scan run on the harness itself. A workspace scan uses the model you pick, else the harness's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the harness with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
 
 **What they hold, and what they do not.**
 
@@ -1362,9 +1385,9 @@ What a chat on Gemini CLI or Qwen Code can do, and what it cannot do:
 - It reads files only through worca's `read_file`, `grep` and `glob`, inside the chat's worktrees, attachments and memory, under the same protected-file rules as a Claude chat. Web access goes through worca's web tools as in any chat.
 - Your context files (`~/.gemini/GEMINI.md`, `~/.qwen/QWEN.md`) still reach the model as text, as do the descriptions of skills; they add no tool. Neither CLI has a setting that leaves them out: a different `context.fileName` only adds a name, and moving the CLI's home (`GEMINI_CLI_HOME`, `QWEN_HOME`) would move your sign-in and settings with it.
 - If the chat calls a shell or any tool that is not worca's, worca stops the turn with an error, as on Codex and Copilot.
-- A chat can move to another engine from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
+- A chat can move to another harness from its model picker (see [Switching a chat's engine](#switching-a-chats-engine)).
 - Images and PDFs are sent through `read_attachment` (Qwen Code only to a model that takes them). Your sets' MCP servers and skills work as in any chat. Effort is the model's thinking (Gemini CLI) or `model.reasoningEffort` (Qwen Code).
-- Neither CLI reports a cost: worca prices the chat's tokens with the model's price on the Models page, and a per-turn cost cap refuses a model with none. The title, the next-prompt suggestion and the Auto-workflow classifier run on the chat's own engine, locked down like the chat.
+- Neither CLI reports a cost: worca prices the chat's tokens with the model's price on the Models page, and a per-turn cost cap refuses a model with none. The title, the next-prompt suggestion and the Auto-workflow classifier run on the chat's own harness, locked down like the chat.
 - A Gemini CLI chat runs in a folder of its own under worca's temp folder, the same every turn, because Gemini CLI keeps its sessions per folder.
 - If the CLI is not installed, too old, not signed in, or fails the self-test, the chat says "Gemini CLI isn't ready" or "Qwen Code isn't ready" with the reason and a link here. It never falls back to Claude.
 
@@ -1380,9 +1403,9 @@ worca can run pipelines on [Goose](https://github.com/aaif-goose/goose)'s headle
 
 **Cost.** Goose prices a run itself when it knows the model (`cost_usd`), and worca shows that. A model Goose cannot price (a local Ollama model, a subscription) reports no cost: its steps show $0.00 and the run log warns on each one that no cost was reported, as a Codex model on an unpriced endpoint does.
 
-**A Claude subscription through Goose.** Goose's `claude-acp` provider runs Claude Code under your Claude login through the ACP adapter: install it (`npm install -g @agentclientprotocol/claude-agent-acp`), make sure `claude` is signed in, and use the model id `claude-acp/sonnet` (or `claude-acp/opus`). Claude Code then runs its own tools: they show in the run as Bash, Read, Edit and so on, without their arguments, and your own Claude Code settings, hooks and MCP servers apply to them. worca's MCP servers reach it too. Goose's older `claude-code` provider is deprecated (Goose's own words) and shows no tool calls at all. Running Claude through Goose is mainly a way to test the Goose engine: a Claude run on the Claude engine holds worca's guardrails, Goose's does not.
+**A Claude subscription through Goose.** Goose's `claude-acp` provider runs Claude Code under your Claude login through the ACP adapter: install it (`npm install -g @agentclientprotocol/claude-agent-acp`), make sure `claude` is signed in, and use the model id `claude-acp/sonnet` (or `claude-acp/opus`). Claude Code then runs its own tools: they show in the run as Bash, Read, Edit and so on, without their arguments, and your own Claude Code settings, hooks and MCP servers apply to them. worca's MCP servers reach it too. Goose's older `claude-code` provider is deprecated (Goose's own words) and shows no tool calls at all. Running Claude through Goose is mainly a way to test the Goose harness: a run on the Claude Code harness holds worca's guardrails, Goose's does not.
 
-**Helper jobs run on Claude**, as on Cursor: titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider. Goose has no verified read-only mode for text worca did not write.
+**Helper jobs run on the helper harness**, as on Cursor: titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider. Goose has no verified read-only mode for text worca did not write.
 
 **What Goose holds, and what it does not.**
 
@@ -1411,7 +1434,7 @@ worca can run pipelines on [OpenCode](https://opencode.ai) (`opencode run`), bot
 
 **Cost.** OpenCode prices every step from its own price table, and worca books that cost, sub-agents included (worca reads each sub-agent session's cost with `opencode export`, or `opencode session export` on 2.x). A provider OpenCode has no prices for (a custom one in your `opencode.json`) reports $0: add a price to the model on the Models page, and worca uses it.
 
-**Helper jobs run on Claude.** On an OpenCode run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run on Claude, as on a Claude run: they read text worca did not write, and no read-only mode of OpenCode has been verified. The memory defrag and a workspace scan run on OpenCode itself. A workspace scan uses the model you pick, else OpenCode's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the engine with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
+**Helper jobs run on the helper harness**, as on Cursor. On an OpenCode run, titles, the run overview, the PR description, the Auto workflow classifier and Away mode's night decider run there: they read text worca did not write, and no read-only mode of OpenCode has been verified. The memory defrag and a workspace scan run on OpenCode itself. A workspace scan uses the model you pick, else OpenCode's Workspace scan helper slot, then its Everyday tasks role, then its Worca default, else it asks for a model. Pick the harness with the Engine selector in the wizard, the pick-a-model window or Settings › Runs › Workspaces.
 
 **What OpenCode holds, and what it does not.**
 

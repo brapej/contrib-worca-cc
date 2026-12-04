@@ -51,9 +51,12 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
 - 11: superviseSession, the ACP client, the Gemini ACP driver behind settings engines.gemini.driver (off), the
   permission decider; plans/harness-acp-result.md says what is simulated and what a live run must check.
 - 12 (part): the mock carries its harness's plan and facts; docs/harness-contract.md says how to add a harness.
-- Left: the rest of 5e and 5f, the rest of 6; from 12: deleting runClaude, claude-runner.mjs and legacy.mjs (about 83
-  test files still call runClaude), the capability flags, the renames (this.claude, claudeOpts), the offenders list to
-  zero, the Engines parts of docs/models.md.
+- Done since (branch feat/harness-contract): every caller builds a step request, every adapter reads one, and
+  runClaude, claude-runner.mjs and legacy.mjs are gone (tests keep the old shape through test/helpers); the capability
+  flags gave way to facts and plans; this.claude is this.harness and claudeOpts is harnessOpts; the Engines parts of
+  docs/models.md come from the facts. The harness-name list stops at 93 comparisons in 28 files, each with its reason:
+  facts cannot replace per-harness words, ids that are not harnesses, or one harness's own rule.
+- Left: the rest of 5e and 5f, the rest of 6.
 
 ### Step 0a. Close the F17 fix
 

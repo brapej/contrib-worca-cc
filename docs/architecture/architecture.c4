@@ -297,12 +297,12 @@ model {
 
       budget = module 'Costs & budgets' {
         #gate
-        description 'Per-pipeline and total cost limits over a cost ledger. A cap pauses the run before its next step and blocks new runs until lifted or reset. Copilot and Cursor report no cost.'
+        description 'Per-pipeline and total cost limits over a cost ledger. A cap pauses the run before its next step and blocks new runs until lifted or reset. Copilot, Cursor, Gemini CLI and Qwen Code report no cost.'
         technology 'src/core/cost-budget.mjs'
       }
 
       engines = module 'Engine adapters' {
-        description 'The registry of harness adapters (claude, codex, copilot, cursor, mock) behind runStep(), which takes a step request and picks the adapter from its harness. Each adapter spawns its CLI through one shared supervisor.'
+        description 'The registry of harness adapters (claude, codex, copilot, cursor, gemini, goose, opencode, qwen, mock) behind runStep(), which takes a step request and picks the adapter from its harness. Each adapter spawns its CLI through one shared supervisor.'
         technology 'src/core/engines, src/core/harness'
       }
 
