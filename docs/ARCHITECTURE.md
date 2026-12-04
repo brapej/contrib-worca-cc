@@ -58,7 +58,7 @@ ruleReach, ruleKind, unattachableMcp, chat]}`:
   prompt, no `cost` ⇒ *cost unknown*, never $0.00.
 - **Guardrails.** `unenforcedRules`/`partialRules` say which deny rules the harness
   cannot hold, or holds only in part; the run gate refuses those unless the run allows
-  an unguarded engine or runs Permissive ([Engines](models.md#engines),
+  an unguarded harness or runs Permissive ([Engines](models.md#engines),
   [Guardrails](guardrails.md)). `unattachableMcp` names the MCP servers it cannot attach.
 - **`preflight`** checks at run start that the CLI runs and is signed in, for every
   harness the run's steps use; `classifyError` maps its failures to worca's retry and
