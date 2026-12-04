@@ -2835,7 +2835,7 @@ export class GraphOrchestrator extends RunHarness {
     c.ports = { ...(c.ports || {}), inputs: [], outputs: [] };
     c.outputs = {};
     c.verdict = null;
-    await appendAudit(this.pipeline.dir, auditLine(c.claudeOpts?.model || 'the default model')).catch(() => {});
+    await appendAudit(this.pipeline.dir, auditLine(c.harnessOpts?.model || 'the default model')).catch(() => {});
     const result = await this._runNodeAttempts(nc, c);
     await this._afterExecution(nc, c, result);
     let raw = null;
@@ -3221,7 +3221,7 @@ export class GraphOrchestrator extends RunHarness {
   /**
    * The per-execution context. This is the ONE ctx: it carries the phases.mjs
    * prompt fields (projectDir-as-cwd, workspace, toolInstruction, agentPrompts,
-   * claudeOpts) AND the graph fields the executors read (ports, meta, bindings,
+   * harnessOpts) AND the graph fields the executors read (ports, meta, bindings,
    * trigger, the allocated outputs/verdict). Allocation happens HERE, once per
    * execution, so a questions resume or a recovery retry never burns a second
    * plan version. It mirrors test/helpers/graph-run.mjs (P3's offline runner).
@@ -3335,7 +3335,7 @@ export class GraphOrchestrator extends RunHarness {
         ...(engineOpts.subagents && hasHookTelemetry(engineOpts.engine) ? {} : { noSubagents: true }),
         subagentModel: nc.subagentModel || '',
         subagentEffort: nc.subagentEffort || '',
-        // Same fallback as claudeOpts.model below: the flag must describe the
+        // Same fallback as harnessOpts.model below: the flag must describe the
         // model the spawn will actually use, global default included. Live
         // catalog on purpose — a resume re-resolves the env the same way. One
         // settings + plugins-lock read per dispatch; never call this per entry.
@@ -3387,7 +3387,7 @@ export class GraphOrchestrator extends RunHarness {
       // The night mode decision behind question `id`, or null — stored beside the answer.
       nightDecision: (id) => this.nightDecision(id),
       onEvent: (e) => this._onAgentEvent(nc.key || node.kind, e, attr),
-      claudeOpts: {
+      harnessOpts: {
         // The run's bin belongs to the run's engine (as _helperSpawn rules): a step on another harness gets none.
         bin: stepEngine === (this.claude.engine || 'claude') ? this.claude.bin : undefined,
         engine: stepEngine,
@@ -3739,7 +3739,7 @@ export class GraphOrchestrator extends RunHarness {
         if (isExecEnvFatal(err)) throw markTerminal(err);
         const cls = classifyError(err);
         const verdict = await this._recover({ node: { key: nc.key || ctx.nodeId }, cls, err, attempt,
-          model: nc.kind === 'agent' ? (ctx.claudeOpts?.model ?? null) : null });
+          model: nc.kind === 'agent' ? (ctx.harnessOpts?.model ?? null) : null });
         if (this.pauseRequested) throw pauseErr();          // a pause landed during backoff/prompt: its reason stands
         if (this.abort.signal.aborted || this.state.status === 'stopped') throw err;   // a stop landed during the network wait
         // Back to running for the retry; the network came back → a fresh retry budget.

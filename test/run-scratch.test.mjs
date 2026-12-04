@@ -17,7 +17,7 @@ const ROOT = '/h/.worca-cc/runs/r1';
 const SCRATCH = `${ROOT}/.scratch`;
 
 test('a detached run points its temp dirs at the scratch folder and may write there', () => {
-  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, claudeOpts: {} }, CALL);
+  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, harnessOpts: {} }, CALL);
   assert.equal(o.spawnEnv.TMPDIR, SCRATCH);
   assert.equal(o.spawnEnv.CLAUDE_CODE_TMPDIR, SCRATCH);
   assert.deepEqual(o.addDirs, [SCRATCH]);
@@ -25,14 +25,14 @@ test('a detached run points its temp dirs at the scratch folder and may write th
 });
 
 test('the scratch folder joins the memory mount and wins over a registry env', () => {
-  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, memoryMount: '/m', mcpEnv: { TMPDIR: '/elsewhere', A: '1' }, claudeOpts: {} }, CALL);
+  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, memoryMount: '/m', mcpEnv: { TMPDIR: '/elsewhere', A: '1' }, harnessOpts: {} }, CALL);
   assert.deepEqual(o.addDirs, ['/m', SCRATCH]);
   assert.equal(o.spawnEnv.TMPDIR, SCRATCH);
   assert.equal(o.spawnEnv.A, '1');
 });
 
 test('Playwright keeps its sockets out of a deep scratch folder: the server\'s temp dir, or a value already set', () => {
-  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, claudeOpts: {} }, CALL);
+  const o = runOpts({ projectDir: `${ROOT}/repos/shop`, runRoot: ROOT, harnessOpts: {} }, CALL);
   assert.equal(o.spawnEnv.PWTEST_SOCKETS_DIR, playwrightSocketsDir());
   const perUser = join(tmpdir(), `worca-pw-${typeof process.getuid === 'function' ? process.getuid() : 'u'}`);
   assert.equal(playwrightSocketsDir({}), perUser);
@@ -46,7 +46,7 @@ test('Playwright keeps its sockets out of a deep scratch folder: the server\'s t
 });
 
 test('a run without a run root changes nothing', () => {
-  const o = runOpts({ projectDir: '/p', claudeOpts: {} }, CALL);
+  const o = runOpts({ projectDir: '/p', harnessOpts: {} }, CALL);
   assert.equal(o.spawnEnv, undefined);
   assert.equal(o.addDirs, undefined);
   assert.equal(runScratchDir(null), null);

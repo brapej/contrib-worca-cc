@@ -90,7 +90,7 @@ export function makeCtxFor({ pipelineDir, projectDir }) {
       expandsPort: expandsOutputPort(PARITY_TPL, portsFn, node.id),
       projectDir, pipelineDir, taskPrompt: TASK_PROMPT, toolInstruction: 'TOOLS',
       checkpointRef: 'abc1234', extras, workspace, runRoot, template: PARITY_TPL,
-      priorAnswers: [], agentPrompts: {}, claudeOpts: { mock: true },
+      priorAnswers: [], agentPrompts: {}, harnessOpts: { mock: true },
     };
   };
 }

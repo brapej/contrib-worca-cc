@@ -46,7 +46,7 @@ export function defineStepSnapshots(harnesses, { after, afterEach }) {
 
   const RULES = { deny: ['Bash(git push:*)', 'Bash(curl:*)', 'Read(~/.ssh/**)', 'Edit(/etc/**)', 'WebFetch', 'mcp__github__delete_repo'] };
 
-  function ctxFor(key, { claudeOpts = {}, extra = {}, fanOut } = {}) {
+  function ctxFor(key, { harnessOpts = {}, extra = {}, fanOut } = {}) {
     const meta = REGISTRY[key];
     const node = { id: `n_${key}`, kind: 'agent', key, x: 0, y: 0, config: {}, fanOut: fanOut ?? !!meta.fanOut, agentPrompt: `You are ${meta.displayName}.`, tools: [] };
     const ports = portsFn(node);
@@ -65,7 +65,7 @@ export function defineStepSnapshots(harnesses, { after, afterEach }) {
       expandsPort: expandsOutputPort({ id: 'wf', nodes: [node], wires: [] }, portsFn, node.id),
       projectDir, pipelineDir, taskPrompt: 'BUILD THE THING', toolInstruction: 'TOOLS', checkpointRef: 'abc1234', extras: [], workspace: null, runRoot: null,
       template: { id: 'wf', nodes: [node], wires: [] }, priorAnswers: [], agentPrompts: {},
-      claudeOpts: { mock: false, ...claudeOpts },
+      harnessOpts: { mock: false, ...harnessOpts },
       ...extra,
     };
   }
@@ -76,10 +76,10 @@ export function defineStepSnapshots(harnesses, { after, afterEach }) {
     const mcpConfigPath = join(mcpDir, 'mcp.json');
     writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { github: { command: 'gh-mcp', args: ['--stdio'], env: { GITHUB_TOKEN: '${MCPSECRET_GITHUB}' } } } }));
     return {
-      'rw-rules': { key: 'implementer', fanOut: false, claudeOpts: { permissionRules: RULES, envScrub: true, envAllowlist: ['SSH_AUTH_SOCK'], effort: 'high' } },
-      'fan-out': { key: 'implementer', fanOut: true, claudeOpts: {} },
-      mcp: { key: 'implementer', fanOut: false, claudeOpts: { envScrub: true }, extra: { mcpConfigPath, mcpServerGrants: ['mcp__github'], mcpEnv: { MCPSECRET_GITHUB: 'gh-secret' }, mcpRedact: ['gh-secret'] }, subs: [[mcpDir, '<MCP_DIR>']] },
-      resume: { key: 'implementer', fanOut: false, claudeOpts: {}, extra: { resumeSessionId: h.resume } },
+      'rw-rules': { key: 'implementer', fanOut: false, harnessOpts: { permissionRules: RULES, envScrub: true, envAllowlist: ['SSH_AUTH_SOCK'], effort: 'high' } },
+      'fan-out': { key: 'implementer', fanOut: true, harnessOpts: {} },
+      mcp: { key: 'implementer', fanOut: false, harnessOpts: { envScrub: true }, extra: { mcpConfigPath, mcpServerGrants: ['mcp__github'], mcpEnv: { MCPSECRET_GITHUB: 'gh-secret' }, mcpRedact: ['gh-secret'] }, subs: [[mcpDir, '<MCP_DIR>']] },
+      resume: { key: 'implementer', fanOut: false, harnessOpts: {}, extra: { resumeSessionId: h.resume } },
     };
   }
 
@@ -90,7 +90,7 @@ export function defineStepSnapshots(harnesses, { after, afterEach }) {
         cleanEnv();
         const dir = caseDir(fakeDir, `${harness}-${name}`);
         const fake = h.make(dir);
-        const ctx = ctxFor(c.key, { fanOut: c.fanOut, claudeOpts: { engine: harness, bin: fake.bin, model: h.model, ...c.claudeOpts }, extra: c.extra });
+        const ctx = ctxFor(c.key, { fanOut: c.fanOut, harnessOpts: { engine: harness, bin: fake.bin, model: h.model, ...c.harnessOpts }, extra: c.extra });
         const tap = await tapRunner(() => runAgentExecution(ctx));
         const rec = h.read(fake);
         assert.ok(rec, `${harness} ${name}: the fake CLI was spawned (${tap.error?.message || 'no error'})`);

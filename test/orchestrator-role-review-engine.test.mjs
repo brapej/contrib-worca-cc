@@ -386,7 +386,7 @@ test('a role pinned to Codex spawns its slice on Codex with its own model, no Cl
   const realCtx = orch._execCtx.bind(orch);
   orch._execCtx = (node, nc, args) => {
     const ctx = realCtx(node, nc, args);
-    const c = ctx.claudeOpts;
+    const c = ctx.harnessOpts;
     seen.push({ node: node.id, role: args.slice?.role ?? null, engine: c.engine, nodeEngine: ctx.node?.engine, model: c.model, bin: c.bin ?? null, guard: !!c.modelGuard, deny: c.permissionRules?.deny || [] });
     return ctx;
   };

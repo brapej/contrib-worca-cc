@@ -299,7 +299,7 @@ function joinCtx(pipelineDir, workspace, signal) {
     projectDir: pipelineDir, runCtx: { pipelineDir, projectDir: pipelineDir, baseName: 'scan' }, runRoot: null, repos: [], checkpointRef: null,
     workspace, ports: { inputs: meta.inputs, outputs: meta.outputs }, outputs, verdict: null, bindings, trigger: { wireIds: [], freshPorts: Object.keys(bindings) },
     script: { meta, runtime: meta.runtime, file: meta.scriptPath, command: null, params: effectiveScriptParams(meta, {}), timeoutMs: meta.timeoutMs, mock: null },
-    claudeOpts: {}, signal, onEvent: () => {},
+    harnessOpts: {}, signal, onEvent: () => {},
   };
 }
 
@@ -332,7 +332,7 @@ function renderCtx(pipelineDir, workspace, signal) {
     projectDir: pipelineDir, runCtx: { pipelineDir, projectDir: pipelineDir, baseName: 'scan' }, runRoot: null, repos: [], checkpointRef: null,
     workspace, ports: { inputs: meta.inputs, outputs: meta.outputs }, outputs, verdict: null, bindings, trigger: { wireIds: [], freshPorts: Object.keys(bindings) },
     script: { meta, runtime: meta.runtime, file: meta.scriptPath, command: null, params: effectiveScriptParams(meta, {}), timeoutMs: meta.timeoutMs, mock: null },
-    claudeOpts: {}, signal, onEvent: () => {},
+    harnessOpts: {}, signal, onEvent: () => {},
   };
 }
 

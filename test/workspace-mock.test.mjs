@@ -160,7 +160,7 @@ test('detached workspace: the mock implementer writes into EVERY member repos/<k
     pipelineDir,
     taskPrompt: 'add a feature',
     node: { key: 'implementer' },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
   }, { planPath: join(pipelineDir, 'plan.md') });
   assert.match(res.text, /\[mock\]/);
   assert.ok(wroteFeature(wtA), `member a got the mock edits: ${wtA}`);
@@ -177,7 +177,7 @@ test('LEGACY workspace: the mock implementer writes ONLY to its cwd (no ctx.runR
     pipelineDir,
     taskPrompt: 'add a feature',
     node: { key: 'implementer' },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
   }, { planPath: join(pipelineDir, 'plan.md') });
   assert.ok(wroteFeature(wtA), 'the cwd (primary worktree) got the edits, exactly as today');
   assert.ok(!existsSync(join(wtB, 'src')), 'the OTHER member stays untouched under legacy');

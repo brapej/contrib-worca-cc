@@ -70,7 +70,7 @@ test('buildBenchCtx: the synthetic run — bench:true, cycle 1, the bench`s own 
   assert.equal(ctx.ordinal, 1);
   assert.equal(ctx.cycle, 1);
   assert.equal(ctx.bench, true);
-  assert.equal(ctx.claudeOpts.mock, false, 'W13: the bench always runs the program');
+  assert.equal(ctx.harnessOpts.mock, false, 'W13: the bench always runs the program');
   assert.equal(ctx.script.mock, null);
   assert.equal(ctx.pipelineDir, dirs.pipeline);
   assert.equal(ctx.projectDir, dirs.cwd);

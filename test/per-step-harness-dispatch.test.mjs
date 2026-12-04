@@ -17,8 +17,8 @@ function outsOf(ctx) {
 
 function recording(seen) {
   const note = (ctx) => seen.push({
-    key: ctx.node?.key, engine: ctx.claudeOpts?.engine, nodeEngine: ctx.node?.engine, model: ctx.claudeOpts?.model ?? null,
-    effort: ctx.claudeOpts?.effort ?? null, bin: ctx.claudeOpts?.bin ?? null, noSubagents: ctx.node?.noSubagents === true,
+    key: ctx.node?.key, engine: ctx.harnessOpts?.engine, nodeEngine: ctx.node?.engine, model: ctx.harnessOpts?.model ?? null,
+    effort: ctx.harnessOpts?.effort ?? null, bin: ctx.harnessOpts?.bin ?? null, noSubagents: ctx.node?.noSubagents === true,
   });
   const done = (ctx, verdict) => ({ outputs: outsOf(ctx), verdict, summary: '' });
   return {

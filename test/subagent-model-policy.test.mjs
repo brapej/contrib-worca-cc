@@ -111,7 +111,7 @@ test('ctxSubagentModel: node value wins, unset defaults to auto, no fan-out mean
 
 test('the policy never touches the spawn env: runOpts modelEnv is exactly the catalog env', () => {
   const call = { role: 'implementer', prompt: 'p', systemPrompt: 's', allowedTools: ['Read'] };
-  const base = { projectDir: proj, claudeOpts: {} };
+  const base = { projectDir: proj, harnessOpts: {} };
   for (const node of [
     { fanOut: true, subagentModel: SUBAGENT_AUTO },
     { fanOut: true, subagentModel: 'opus' },

@@ -30,7 +30,7 @@ for (const cold of [false, true]) {
 
 test('a pipeline step\'s request carries the cold marker the orchestrator set on its context', async () => {
   const { stepRequest } = await import('../src/core/phases.mjs');
-  const ctx = { projectDir: tmpdir(), claudeOpts: { mock: true }, node: { id: 'n_a', key: 'implementer', tools: [] } };
+  const ctx = { projectDir: tmpdir(), harnessOpts: { mock: true }, node: { id: 'n_a', key: 'implementer', tools: [] } };
   assert.equal(stepRequest({ ...ctx, coldRedispatch: true }, { role: 'implementer', prompt: 'P', systemPrompt: 'S' }).session?.cold, true);
   assert.equal(stepRequest(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S' }).session?.cold, undefined);
 });

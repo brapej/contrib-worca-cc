@@ -51,7 +51,7 @@ export const ENGINES = [
     /** Spy on the per-execution ctx builder: the graph engine's _execCtx(node, nc, args). */
     spyCtx: (orch, seen) => {
       const orig = orch._execCtx.bind(orch);
-      orch._execCtx = (node, nc, args) => { const ctx = orig(node, nc, args); seen.push({ key: nc.key, claudeOpts: ctx.claudeOpts || {} }); return ctx; };
+      orch._execCtx = (node, nc, args) => { const ctx = orig(node, nc, args); seen.push({ key: nc.key, harnessOpts: ctx.harnessOpts || {} }); return ctx; };
     },
     expectResumePoint: (rp, { sessionId }) => {
       assert.equal(rp.version, 2);

@@ -49,7 +49,7 @@ async function storeSetting(defrag) {
 
 /** A producer that records what the defragmenter was spawned with, then runs the real (mock) execution. */
 const recorder = (seen) => async (ctx) => {
-  if (ctx.node.key === 'memoryDefragmenter') seen.push({ model: ctx.claudeOpts.model, effort: ctx.claudeOpts.effort });
+  if (ctx.node.key === 'memoryDefragmenter') seen.push({ model: ctx.harnessOpts.model, effort: ctx.harnessOpts.effort });
   return runAgentExecution(ctx);
 };
 

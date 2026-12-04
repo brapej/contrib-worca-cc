@@ -92,7 +92,7 @@ test('formRepairBlock renders errors/schema/file and rides runOpts\' prompt; emp
       assert.match(b, /\/pd\/q-r1\.json/);
     } },
     { name: 'runOpts: the repair block rides the prompt, and is empty when there is nothing to repair', run: () => {
-      const base = { projectDir: '/p', claudeOpts: {} };
+      const base = { projectDir: '/p', harnessOpts: {} };
       const plain = runOpts(base, { role: 'r', prompt: 'BODY', systemPrompt: 's', allowedTools: [] });
       assert.equal(plain.prompt, 'BODY', 'no questions, no repair => the prompt is untouched');
       const repairing = runOpts({ ...base, formRepair: { form: 'f', errors: [], schema: {}, file: '/pd/q.json' } },

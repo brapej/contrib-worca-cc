@@ -161,7 +161,7 @@ test('claude.ai names seen at a run\'s start-up are remembered; ~/.claude.json s
 });
 
 test('spawn flags: a pretend try loads only its mcp.json and withholds claude.ai tools; others are unchanged', () => {
-  const base = { projectDir: '/p', claudeOpts: {} };
+  const base = { projectDir: '/p', harnessOpts: {} };
   const pretend = runOpts({ ...base, mcpStrict: true }, { role: 'producer', prompt: 'p', systemPrompt: 's', allowedTools: [] });
   assert.equal(pretend.strictMcpConfig, true);
   assert.deepEqual(pretend.disallowedTools, [CLAUDE_AI_TOOLS]);

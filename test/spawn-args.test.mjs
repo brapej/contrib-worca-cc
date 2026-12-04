@@ -999,7 +999,7 @@ test('#943 a run whose checkout commits an approved .mcp.json server spawns unde
     isWorkspace: false, requiredSkillResolutions: new Map(), graphInstructions: new Map(), homeDir: home, platform: 'darwin',
   });
   const ctx = {
-    projectDir: wt, claudeOpts: {}, runRoot, mcpConfigPath: rc.mcpConfigPath,
+    projectDir: wt, harnessOpts: {}, runRoot, mcpConfigPath: rc.mcpConfigPath,
     mcpConfigServers: rc.mcpConfigServers, mcpServerGrants: rc.mcpServerNames.map((n) => `mcp__${n}`), node: { key: 'implementer' },
   };
   const args = buildClaudeArgs(runOpts(ctx, { role: 'implementer', prompt: 'p', allowedTools: READ_WRITE_TOOLS }));
@@ -1011,7 +1011,7 @@ test('#943 a run whose checkout commits an approved .mcp.json server spawns unde
 
 test('#943 runOpts: --tools, --strict-mcp-config and autoMemoryEnabled:false reach the spawn argv', () => {
   const ctx = {
-    projectDir: '/p', claudeOpts: {}, runRoot: '/r', mcpConfigPath: '/r/mcp.json',
+    projectDir: '/p', harnessOpts: {}, runRoot: '/r', mcpConfigPath: '/r/mcp.json',
     mcpConfigServers: ['db'], mcpServerGrants: ['mcp__db'], node: { key: 'implementer', fanOut: true, tools: ['WebFetch'] },
   };
   const o = runOpts(ctx, { role: 'implementer', prompt: 'p', allowedTools: READ_WRITE_TOOLS });
@@ -1024,7 +1024,7 @@ test('#943 runOpts: --tools, --strict-mcp-config and autoMemoryEnabled:false rea
   assert.equal(args[args.indexOf('--mcp-config') + 1], '/r/mcp.json');
   assert.deepEqual(JSON.parse(args[args.indexOf('--settings') + 1]), { autoMemoryEnabled: false });
 
-  const plain = runOpts({ projectDir: '/p', claudeOpts: {}, node: { key: 'reviewer' } }, { role: 'reviewer', prompt: 'p', allowedTools: READ_WRITE_TOOLS });
+  const plain = runOpts({ projectDir: '/p', harnessOpts: {}, node: { key: 'reviewer' } }, { role: 'reviewer', prompt: 'p', allowedTools: READ_WRITE_TOOLS });
   assert.deepEqual(plain.tools, [...READ_WRITE_TOOLS, 'WebFetch', 'ToolSearch'], 'no fan-out: no sub-agent tool');
   assert.equal('strictMcpConfig' in plain, false, 'a legacy run keeps every MCP server it loads natively');
   assert.ok(!buildClaudeArgs(plain).includes('--strict-mcp-config'));

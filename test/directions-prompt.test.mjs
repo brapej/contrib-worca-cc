@@ -21,7 +21,7 @@ test('directionsPromptBlock: "" with nothing pending; renders and names the file
   ]);
 });
 test('runOpts appends the block after the questions block', () => {
-  const ctx = { projectDir: '/p', claudeOpts: {}, executionId: 'x:n_build:2',
+  const ctx = { projectDir: '/p', harnessOpts: {}, executionId: 'x:n_build:2',
     directionsPending: [{ id: 'd1', ts: 't', source: 'ui', text: 'cut the roadmap' }] };
   const o = runOpts(ctx, { role: 'producer', prompt: 'BODY', systemPrompt: '', allowedTools: ['Read'] });
   assert.match(o.prompt, /^BODY/);

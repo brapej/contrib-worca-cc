@@ -14,7 +14,7 @@ function fakeCtx(dir) {
     taskPrompt: 'demo task',
     toolInstruction: '',
     agentPrompts: { clarify: '' },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
     signal: undefined,
     onEvent: () => {},
   };

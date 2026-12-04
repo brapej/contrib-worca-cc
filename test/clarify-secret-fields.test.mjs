@@ -40,7 +40,7 @@ async function ctxFor({ askImpl }) {
     outputs: { answers: { path: join(pipelineDir, 'deck-outputs.json'), type: 'json' } },
     verdict: null, ordinal: 1, executionId: 'x:n_outputs:1',
     runCtx: { pipelineDir, baseName: 'demo', secretEnv },
-    claudeOpts: { mock: true },
+    harnessOpts: { mock: true },
     onEvent: () => {},
     ask: askImpl,
   };

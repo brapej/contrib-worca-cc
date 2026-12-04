@@ -266,7 +266,7 @@ test('agent isolation: the agent user\'s ~/.claude.json is not worca\'s, so its 
 const RO = { role: 'planner', prompt: 'p', systemPrompt: '', allowedTools: ['Read'] };
 
 test('runOpts: no registry layer ⇒ spawnEnv / redactValues / disallowedTools stay absent (byte-identical spawn)', () => {
-  const o = runOpts({ projectDir: tmpdir(), claudeOpts: {}, mcpEnv: {}, mcpRedact: [], mcpDisallowed: [] }, RO);
+  const o = runOpts({ projectDir: tmpdir(), harnessOpts: {}, mcpEnv: {}, mcpRedact: [], mcpDisallowed: [] }, RO);
   assert.equal(o.spawnEnv, undefined);
   assert.equal(o.redactValues, undefined);
   assert.equal(o.disallowedTools, undefined);
@@ -274,7 +274,7 @@ test('runOpts: no registry layer ⇒ spawnEnv / redactValues / disallowedTools s
 
 test('runOpts: the registry env joins the fan-out env; redaction values and withheld tools ride along', () => {
   const ctx = {
-    projectDir: tmpdir(), claudeOpts: {}, node: { fanOut: true },
+    projectDir: tmpdir(), harnessOpts: {}, node: { fanOut: true },
     mcpEnv: { MCPSECRET_9FFCEB29: PG_SECRET }, mcpRedact: [PG_SECRET], mcpDisallowed: ['mcp__pg_billing__a_very_long_tool'],
   };
   const o = runOpts(ctx, RO);
@@ -286,7 +286,7 @@ test('runOpts: the registry env joins the fan-out env; redaction values and with
 
 // Also: pipelines give registry servers 2 minutes to start, so every dispatch with the
 // config gets MCP_TIMEOUT 120000, and worca's own MCP_TIMEOUT wins. The scrub guardrail
-// only sets claudeOpts.envAllowlist, so it leaves spawnEnv.MCP_TIMEOUT alone.
+// only sets harnessOpts.envAllowlist, so it leaves spawnEnv.MCP_TIMEOUT alone.
 test('every dispatch whose mcp.json carries a ${MCPSECRET_…} ref gets its env and MCP_TIMEOUT 120000 (worca\'s own wins); a scrubbed spawn with a stdio copy keeps the launcher keep-list', async () => {
   const { dir, set } = await fixture();
   const gr = await writeGuardrailSet({ name: `Scrub ${set.id}`, settings: { honorProjectSettings: true, envScrub: true, envAllowlist: ['NPM_TOKEN'], protectedPaths: [], deny: [] } });
@@ -303,14 +303,14 @@ test('every dispatch whose mcp.json carries a ${MCPSECRET_…} ref gets its env 
     const o = runOpts(ctx, RO);
     for (const r of refs) assert.ok(o.spawnEnv?.[r], `${r} reaches the spawn env`);
     assert.deepEqual([...o.redactValues].sort(), [PG_SECRET, SENTRY_SECRET].sort());
-    assert.deepEqual(ctx.claudeOpts.envAllowlist, ['NPM_TOKEN', ...keepListNames()]);
+    assert.deepEqual(ctx.harnessOpts.envAllowlist, ['NPM_TOKEN', ...keepListNames()]);
     assert.equal(runOpts(ctx, RO).spawnEnv.MCP_TIMEOUT, '120000');
   }
 
   const httpOnly = [];
   const orch2 = createOrchestrator({ projectDir: dir, prompt: 'x', auto: true, claude: { mock: true }, runners: runners(httpOnly), guardrailsId: gr.id, mcpOptOut: [`${set.id}|manual:pg`] });
   assert.equal((await orch2.run()).status, 'done');
-  assert.deepEqual(httpOnly[0].ctx.claudeOpts.envAllowlist, ['NPM_TOKEN'], 'no stdio copy ⇒ the set\'s own allowlist');
+  assert.deepEqual(httpOnly[0].ctx.harnessOpts.envAllowlist, ['NPM_TOKEN'], 'no stdio copy ⇒ the set\'s own allowlist');
 
   await withEnv({ MCP_TIMEOUT: '300000' }, async () => {
     const { result } = await createOrchestrator({ projectDir: dir, claude: { mock: true } })._resolveMcp([]);
@@ -336,7 +336,7 @@ test('a pipeline step with ZERO registry servers still gets MCP_TIMEOUT 120000 (
 test('runOpts: a bridged model keeps its own withheld tools beside the registry ones', () => withGw(() => {
   const excl = bridgedModelInfo('gw-gpt').excludeTools;
   assert.ok(excl?.length, 'the bridge withholds tools for this model');
-  const o = runOpts({ projectDir: tmpdir(), claudeOpts: { model: 'gw-gpt' }, mcpDisallowed: ['mcp__pg_billing__x'] }, RO);
+  const o = runOpts({ projectDir: tmpdir(), harnessOpts: { model: 'gw-gpt' }, mcpDisallowed: ['mcp__pg_billing__x'] }, RO);
   assert.deepEqual(o.disallowedTools, [...excl, 'mcp__pg_billing__x']);
 }));
 

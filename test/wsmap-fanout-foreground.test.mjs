@@ -61,13 +61,13 @@ test('every fan-out node of the default workflow keeps background tasks: its spa
     const r = await resolveGraph(projectDir, 'wf_default', loadAgentRegistry(), DEFAULT_AGENTS_DIR, { isWorkspace });
     const fanOut = Object.values(r.nodes).filter((n) => n.kind === 'agent' && n.fanOut);
     assert.ok(fanOut.some((n) => n.key === 'implementer'), 'the implementer fans out');
-    for (const node of fanOut) assert.deepEqual(runOpts({ projectDir, claudeOpts: {}, node }, CALL).spawnEnv, CAP_ONLY, `${node.key} (workspace: ${isWorkspace})`);
+    for (const node of fanOut) assert.deepEqual(runOpts({ projectDir, harnessOpts: {}, node }, CALL).spawnEnv, CAP_ONLY, `${node.key} (workspace: ${isWorkspace})`);
   }
 });
 
 /** runOpts(ctx) -> runClaude against a fake `claude` that dumps its env; the child's FLAG line ('' when
  *  unset), never the whole dump (a host's tokens live there). `ambient` = the parent's own FLAG. */
-async function childFlag(node, { ambient, claudeOpts = {} } = {}) {
+async function childFlag(node, { ambient, harnessOpts = {} } = {}) {
   const dir = await tmp();
   const out = join(dir, 'env.txt');
   const bin = join(dir, 'fake-claude-env.sh');
@@ -77,7 +77,7 @@ async function childFlag(node, { ambient, claudeOpts = {} } = {}) {
   delete process.env.WORCA_MOCK;                                   // must reach runReal, not runMock
   if (ambient === undefined) delete process.env[FLAG]; else process.env[FLAG] = ambient;
   try {
-    await runLegacy({ ...runOpts({ projectDir: dir, claudeOpts: { ...claudeOpts, bin }, node }, CALL), onEvent: () => {} });
+    await runLegacy({ ...runOpts({ projectDir: dir, harnessOpts: { ...harnessOpts, bin }, node }, CALL), onEvent: () => {} });
   } finally {
     if (prev.mock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prev.mock;
     if (prev.flag === undefined) delete process.env[FLAG]; else process.env[FLAG] = prev.flag;
@@ -89,7 +89,7 @@ test('end to end: the survey node\'s child runs with background tasks off — ov
   const scanner = { fanOut: true, key: 'workspaceScanner' };
   assert.equal(await childFlag(scanner), `${FLAG}=1`);
   assert.equal(await childFlag(scanner, { ambient: '0' }), `${FLAG}=1`, 'the run env replaces the ambient value');
-  assert.equal(await childFlag(scanner, { claudeOpts: { envScrub: true, envAllowlist: [] } }), `${FLAG}=1`, 'it survives the scrub');
+  assert.equal(await childFlag(scanner, { harnessOpts: { envScrub: true, envAllowlist: [] } }), `${FLAG}=1`, 'it survives the scrub');
   assert.equal(await childFlag({ fanOut: true, key: 'implementer' }), '', 'a fan-out implementer\'s child never gets the variable');
   assert.equal(await childFlag({ fanOut: false }), '', 'a plain node\'s child never gets the variable');
 });

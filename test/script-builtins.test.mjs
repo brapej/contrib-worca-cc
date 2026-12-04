@@ -39,7 +39,7 @@ function ctxFor(key, { params = {}, ports: configPorts, cwd = tmp('worca-bi-cwd-
     projectDir: cwd, runCtx: { pipelineDir, projectDir: cwd, baseName: 'feature' }, checkpointRef, ports, outputs, verdict,
     bindings: {}, trigger: { wireIds: [], freshPorts: [] },
     script: { meta, runtime: meta.runtime, file: meta.scriptPath, command: meta.commandResolved, params: effectiveScriptParams(meta, { params }), timeoutMs: meta.timeoutMs, mock: null },
-    claudeOpts: {}, onEvent: () => {},
+    harnessOpts: {}, onEvent: () => {},
     ...extra,
   };
 }

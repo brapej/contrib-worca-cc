@@ -363,7 +363,7 @@ test('fix 4: the setup step keeps the package-registry tokens, never a forge tok
     const checkEnv = tryShellEnv({ logFile: join(home, 's.ndjson') });
     assert.deepEqual([checkEnv.NPM_TOKEN, checkEnv.NODE_AUTH_TOKEN, checkEnv.GITLAB_TOKEN], [undefined, undefined, undefined]);
     assert.equal(tryShellEnv().NPM_TOKEN, undefined, 'no log file: still guarded, never fails open (final review I3)');
-    const ctx = { executionId: 'e1', projectDir: home, pipelineDir: home, pipelineId: 'abcd1234', claudeOpts: {} };
+    const ctx = { executionId: 'e1', projectDir: home, pipelineDir: home, pipelineId: 'abcd1234', harnessOpts: {} };
     const script = envForShell(buildEnvelope({ ...ctx, node: { id: 'n1', key: 's1' }, script: { meta: {}, params: {} }, testConnectors: 'pretend', tryGuard: { logFile: join(home, 's.ndjson') } }));
     assert.deepEqual([script.NPM_TOKEN, script.GITLAB_TOKEN], [undefined, undefined], 'a Library script step: full strip');
     const spawned = composeSpawnEnv({ tryGuard: { logFile: join(home, 's.ndjson') } }).env;
@@ -799,13 +799,13 @@ test('the spawn env and the run options: the guard only for a try', () => {
   const env = composeSpawnEnv({ tryGuard: { logFile: join(home, 'c.ndjson') } }).env;
   assert.equal(env[TRY_GUARD_LOG_ENV], join(home, 'c.ndjson'));
   assert.equal(env.GIT_TERMINAL_PROMPT, '0');
-  const base = { claudeOpts: {}, projectDir: home };
+  const base = { harnessOpts: {}, projectDir: home };
   assert.equal('tryGuard' in runOpts(base, { role: 'r', prompt: 'p', systemPrompt: 's', allowedTools: [] }), false);
   assert.deepEqual(runOpts({ ...base, tryGuard: { logFile: 'x' } }, { role: 'r', prompt: 'p', systemPrompt: 's', allowedTools: [] }).tryGuard, { logFile: 'x' });
 });
 
 test('a script step of a try gets the guard env; any other script step does not', () => {
-  const ctx = { executionId: 'e1', projectDir: home, pipelineDir: home, pipelineId: 'abcd1234', claudeOpts: {} };
+  const ctx = { executionId: 'e1', projectDir: home, pipelineDir: home, pipelineId: 'abcd1234', harnessOpts: {} };
   const node = { id: 'n1', key: 's1' };
   const script = { meta: {}, params: {} };
   const plain = envForShell(buildEnvelope({ ...ctx, node, script }));

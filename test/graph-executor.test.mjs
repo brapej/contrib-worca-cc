@@ -476,7 +476,7 @@ function ctx8(over = {}) {
     verdict: allocateVerdict({ node: nodeObj, ports: CUSTOM, ordinal: 2, runCtx: rc }),
     expandsPort: null, runCtx: rc, priorAnswers: [],
     projectDir, pipelineDir, taskPrompt: 'BUILD IT', toolInstruction: 'TOOLS', extras: [],
-    checkpointRef: 'abc1234', workspace: null, agentPrompts: {}, claudeOpts: { mock: true },
+    checkpointRef: 'abc1234', workspace: null, agentPrompts: {}, harnessOpts: { mock: true },
     ...over,
   };
 }
@@ -602,7 +602,7 @@ test('18 runClarifierExecution gates the human and rewrites the file as {questio
     trigger: { freshPorts: ['task'] }, runCtx: rc, priorAnswers: [],
     outputs: allocateOutputs({ node: nodeObj, ports: meta, ordinal: 1, runCtx: rc }),
     verdict: null, projectDir, pipelineDir, taskPrompt: 'BUILD IT', toolInstruction: 'T',
-    extras: [], workspace: null, agentPrompts: {}, claudeOpts: { mock: true },
+    extras: [], workspace: null, agentPrompts: {}, harnessOpts: { mock: true },
     ask: async (a) => { asked.push(a); return { answers: [{ id: a.questions[0].id, choice: 'Option A' }] }; },
   };
   const r = await runClarifierExecution(c);
@@ -658,7 +658,7 @@ test('19 a routed fan-out prompt carries the same-endpoint block, never the alia
 
 test('20 an alias pin on a routed node warns on the execution result; auto/inherit stay silent', async () => {
   const meta = { ...CUSTOM, mockRole: 'generic-verifier' };
-  const mk = (over) => ctx8({ node: routedNode(over), meta, ports: meta, claudeOpts: { mock: true, model: 'ds-stable' } });
+  const mk = (over) => ctx8({ node: routedNode(over), meta, ports: meta, harnessOpts: { mock: true, model: 'ds-stable' } });
   const pinned = await runAgentExecution(mk({ subagentModel: 'sonnet' }));
   assert.deepEqual(pinned.warnings, [
     'sub-agent model pin "sonnet" ignored: custom runs on an endpoint-routed model ("ds-stable"), children run without an explicit model',
@@ -676,7 +676,7 @@ test('runExecution dispatches kind:script to the script runner, and the runners.
   const res = await runExecution({ node: { id: 'n_s', kind: 'script', key: 'echo' }, runners: { script: async (c) => { seen.push(c.node.key); return { summary: 'seam', outputs: {} }; } } });
   assert.deepEqual(res, { summary: 'seam', outputs: {} });
   assert.deepEqual(seen, ['echo']);
-  await assert.rejects(runExecution({ node: { id: 'n_s', kind: 'script', key: 'echo' }, script: { meta: { runtime: 'ruby' } }, ports: {}, outputs: {}, pipelineDir: tmp('worca-exec-sd-'), claudeOpts: {} }),
+  await assert.rejects(runExecution({ node: { id: 'n_s', kind: 'script', key: 'echo' }, script: { meta: { runtime: 'ruby' } }, ports: {}, outputs: {}, pipelineDir: tmp('worca-exec-sd-'), harnessOpts: {} }),
     (e) => /unknown runtime "ruby"/.test(e.message) && e.errorClass === null);
 });
 
@@ -877,7 +877,7 @@ test('R-po-2, R-qa-2: an env var and a workflow-wide limit stop nothing on a qui
 test('R-rel-2: a node paused at the former 300 min idle default resumes and runs on; a saved workflow-wide 90 min limit is ignored', async (t) => {
   // The resumed spawn goes through the same limit computation as any spawn (plan D10): its node config is empty.
   const s = await fakedSpawn(t, {}, { id: 'n_impl', template: { ...TPL8, limits: { timeLimitMinutes: 90 } },
-    claudeOpts: { mock: true, resumeSessionId: 's-paused' } });
+    harnessOpts: { mock: true, resumeSessionId: 's-paused' } });
   await s.pass(91 * MIN);
   assert.equal(s.stopped(), false, 'past the workflow-wide 90 min');
   await s.pass(301 * MIN);
@@ -1005,9 +1005,9 @@ test('#1450 init guard: a premium [init] model nobody chose stops the spawn with
   });
   const guard = (over = {}) => ({ requested: undefined, source: null, step: 'Plan', nodeId: 'n_c', stepKey: 'custom', confirmed: [],
     premium: (id) => id === 'claude-fable-5-2', routed: () => false, ...over });
-  const run = async (claudeOpts, model) => {
+  const run = async (harnessOpts, model) => {
     const c = ctx8({ node: { id: 'n_c', kind: 'agent', key: 'custom', config: {}, agentPrompt: 'x', tools: [] }, signal: new AbortController().signal,
-      claudeOpts: { mock: true, ...claudeOpts }, onEvent: (e) => seenEvents.push(e) });
+      harnessOpts: { mock: true, ...harnessOpts }, onEvent: (e) => seenEvents.push(e) });
     _testing.runStep = asLegacyRunner(initThenHang(model));
     try { return await runAgentExecution(c).then(() => null, (e) => e); } finally { _testing.runStep = null; }
   };
@@ -1091,7 +1091,7 @@ test('E9/E10: each spawn appends a manifest line (prompt hashes, model, effort, 
   mkdirSync(join(rules, 'worca'), { recursive: true });
   writeFileSync(join(rules, 'worca', 'note.md'), 'a rule\n');
   const events = [];
-  const c = ctx8({ claudeOpts: { mock: true, model: 'claude-opus-5-5', effort: 'high' }, memoryRules: rules, cliVersion: '2.1.400',
+  const c = ctx8({ harnessOpts: { mock: true, model: 'claude-opus-5-5', effort: 'high' }, memoryRules: rules, cliVersion: '2.1.400',
     onEvent: (e) => events.push(e) });
   // A Bash path counts only when its first segment exists: /private on macOS, /tmp elsewhere.
   const scratch = `${existsSync('/private/tmp') ? '/private/tmp' : '/tmp'}/claude-501/other-session/scratchpad/tree/a.mjs`;

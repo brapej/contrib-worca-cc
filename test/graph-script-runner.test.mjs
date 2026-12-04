@@ -44,7 +44,7 @@ const PORTS = {
 };
 
 /** A runner ctx the way _execCtx builds it, over a temp pipeline dir. */
-function ctxFor({ meta, params = {}, file = null, command = null, timeoutMs = 20000, mock = null, ports = PORTS, bindings, signal, claudeOpts = {}, events = [],
+function ctxFor({ meta, params = {}, file = null, command = null, timeoutMs = 20000, mock = null, ports = PORTS, bindings, signal, harnessOpts = {}, events = [],
   pipelineDir = tmp('worca-sr-pipe-'), cwd = tmp('worca-sr-cwd-'), execEnv }) {
   const ordinal = 2;
   const outputs = {};
@@ -59,7 +59,7 @@ function ctxFor({ meta, params = {}, file = null, command = null, timeoutMs = 20
     bindings: bindings ?? { done: { seq: 1, type: 'void' }, planMd: { seq: 2, type: 'md', path: join(pipelineDir, 'plan.md') } },
     trigger: { wireIds: ['w1'], freshPorts: ['done'] },
     script: { meta, runtime: meta.runtime, file, command, params, timeoutMs, mock },
-    claudeOpts, signal, onEvent: (e) => events.push(e), events,
+    harnessOpts, signal, onEvent: (e) => events.push(e), events,
     ...(execEnv ? { execEnv } : {}),
   };
 }
@@ -97,7 +97,7 @@ test('buildEnvelope: bound inputs only (await never), fresh mirrors the trigger,
     repos: [{ projectKey: 'app', dir: ctx.projectDir, checkpointRef: 'abc123' }] });
   assert.deepEqual(wsRef.ctx.repos, [{ key: 'app', dir: ctx.projectDir, checkpointRef: 'abc123' }], 'a member\'s own diff base rides its repo entry');
   assert.equal(ws.ctx.runRoot, '/abs/root');
-  assert.equal(buildEnvelope({ ...ctx, claudeOpts: { mock: true } }).ctx.mock, true);
+  assert.equal(buildEnvelope({ ...ctx, harnessOpts: { mock: true } }).ctx.mock, true);
   assert.equal(envelopeAuditPath(ctx), join(ctx.pipelineDir, 'scripts', 'n_tests-c2.envelope.json'));
   assert.equal(envelopeAuditPath({ ...ctx, slice: { id: 'p1t2' } }), join(ctx.pipelineDir, 'scripts', 'n_tests-c2-p1t2.envelope.json'));
 });
@@ -445,7 +445,7 @@ import { runScriptExecution } from ${JSON.stringify(runner)};
 const command = ${JSON.stringify(`${NODE} -e "require('fs').writeFileSync(process.argv[1],String(process.pid));setInterval(()=>{},1000)" ${JSON.stringify(pidFile)}`)};
 runScriptExecution({
   node: { id: 'n_q', kind: 'script', key: 'sh' }, executionId: 'x:n_q:1', ordinal: 1, pipelineDir: ${JSON.stringify(pipelineDir)}, projectDir: ${JSON.stringify(dir)},
-  ports: { inputs: [], outputs: [] }, outputs: {}, verdict: null, bindings: {}, claudeOpts: {}, onEvent: () => {},
+  ports: { inputs: [], outputs: [] }, outputs: {}, verdict: null, bindings: {}, harnessOpts: {}, onEvent: () => {},
   script: { meta: { key: 'sh', runtime: 'shell', params: [{ id: 'command', type: 'command' }] }, params: { command }, timeoutMs: 60000 },
 }).catch(() => {});
 const wait = setInterval(() => { if (existsSync(${JSON.stringify(pidFile)})) { clearInterval(wait); process.exit(0); } }, 25);
@@ -463,7 +463,7 @@ test('mock (D13): a declared mock spawns nothing and writes what it declares; no
   const marker = join(dir, 'ran.txt');
   const file = writeProgram(dir, `export default async function ({ outputs }) { const fs = await import('node:fs'); fs.writeFileSync(${JSON.stringify(marker)}, '1'); fs.writeFileSync(outputs.log.path, 'real'); return {}; }\n`);
   const ports = { ...PORTS, outputs: PORTS.outputs.filter((o) => o.id !== 'report') };
-  const mocked = ctxFor({ meta: nodeMeta(), file, ports, claudeOpts: { mock: true },
+  const mocked = ctxFor({ meta: nodeMeta(), file, ports, harnessOpts: { mock: true },
     mock: { summary: 'mocked', verdict: { issues: [{ severity: 'major', title: 'm' }] }, outputs: { log: { text: '# mock log' } } } });
   const r = await runScriptExecution(mocked);
   assert.equal(existsSync(marker), false, 'nothing was spawned');
@@ -473,12 +473,12 @@ test('mock (D13): a declared mock spawns nothing and writes what it declares; no
   assert.equal(r.exitCode, 0);
   assert.deepEqual(r.outputs.pass, {});
   assert.equal(mocked.events.find((e) => e.type === 'result').raw.mock, true);
-  const real = ctxFor({ meta: nodeMeta(), file, ports, claudeOpts: { mock: true } });
+  const real = ctxFor({ meta: nodeMeta(), file, ports, harnessOpts: { mock: true } });
   await runScriptExecution(real);
   assert.equal(existsSync(marker), true, 'mock mode without a declaration runs the script');
-  const bad = ctxFor({ meta: nodeMeta(), file, ports, claudeOpts: { mock: true }, mock: { outputs: { nope: { text: '' } } } });
+  const bad = ctxFor({ meta: nodeMeta(), file, ports, harnessOpts: { mock: true }, mock: { outputs: { nope: { text: '' } } } });
   await assert.rejects(runScriptExecution(bad), /mock names output "nope"/);
-  const unwritten = ctxFor({ meta: nodeMeta(), file, ports, claudeOpts: { mock: true }, mock: { summary: 'x' } });
+  const unwritten = ctxFor({ meta: nodeMeta(), file, ports, harnessOpts: { mock: true }, mock: { summary: 'x' } });
   await assert.rejects(runScriptExecution(unwritten), /mock leaves output "log" unwritten/);
 });
 
@@ -491,7 +491,7 @@ test('P11: under the run`s env-scrub guardrail a script child starts from the ag
     const open = await runScriptExecution(ctxFor({ meta: shellMeta(), params: { command: print }, ports }));
     assert.match(readFileSync(open.outputs.log.path, 'utf8'), /^S=s3cret K=kept O=y$/m, 'scrub off: the server env (D11)');
     const scrubbed = await runScriptExecution(ctxFor({ meta: shellMeta(), params: { command: print }, ports,
-      claudeOpts: { envScrub: true, envAllowlist: ['WORCA_TEST_KEEP'] } }));
+      harnessOpts: { envScrub: true, envAllowlist: ['WORCA_TEST_KEEP'] } }));
     assert.match(readFileSync(scrubbed.outputs.log.path, 'utf8'), /^S= K=kept O=y$/m, 'scrub on: the secret is gone, the allowlisted var and the contract stay');
     assert.deepEqual(scriptBaseEnv({}), stripHostCredentials(process.env), 'scrub off: the server env minus code-host credentials');
     process.env.GH_TOKEN_PROBE_PREV = process.env.GH_TOKEN ?? '';
@@ -838,7 +838,7 @@ test('wired params: a script that DECLARES its own `params` input keeps it, and 
   assert.deepEqual(env.params, { ref: 'master' });
   assert.deepEqual(await resolveWiredParams(ctx), { params: { ref: 'master' }, wired: [] });
   const ports = { ...WIRED_PORTS, outputs: PORTS.outputs.filter((o) => o.id !== 'report') };
-  const mocked = wiredCtx({ seq: 1, type: 'json', value: ['garbage'] }, { ports, claudeOpts: { mock: true }, mock: { summary: 'mocked', outputs: { log: { text: '# m' } } } });
+  const mocked = wiredCtx({ seq: 1, type: 'json', value: ['garbage'] }, { ports, harnessOpts: { mock: true }, mock: { summary: 'mocked', outputs: { log: { text: '# m' } } } });
   assert.equal((await runScriptExecution(mocked)).summary, 'mocked', 'upstream mock JSON is arbitrary: a mock run spawns nothing and validates nothing');
 });
 
@@ -851,11 +851,11 @@ test('wired params: nothing bound still enforces a required param V22 deferred t
   await assert.rejects(resolveWiredParams(wiredCtx({ seq: 1, type: 'json' })), /wired params: the wire carried no JSON$/);
   // A card with no mock of its own runs for REAL on a mock run, fed by the mock agent's generic artifact.
   const events = [];
-  const res = await runScriptExecution(wiredCtx({ seq: 1, type: 'json', value: { mock: true, note: 'generic artifact' } }, { claudeOpts: { mock: true }, events }));
+  const res = await runScriptExecution(wiredCtx({ seq: 1, type: 'json', value: { mock: true, note: 'generic artifact' } }, { harnessOpts: { mock: true }, events }));
   assert.deepEqual(res.outputs.report.value.params, { ref: 'master', stat: false, cmd: 'x' }, "the card's own params stand");
   assert.deepEqual(res.warnings, ["script \"runTests\": wired params: unknown param 'mock'; a wire can set ref, stat; unknown param 'note'; a wire can set ref, stat; ignored on a mock run; the card's own params apply"]);
   assert.deepEqual(JSON.parse(readFileSync(res.envelopePath, 'utf8')).wiredParams, []);
-  const honoured = await runScriptExecution(wiredCtx({ seq: 1, type: 'json', value: { ref: 'dev' } }, { claudeOpts: { mock: true } }));
+  const honoured = await runScriptExecution(wiredCtx({ seq: 1, type: 'json', value: { ref: 'dev' } }, { harnessOpts: { mock: true } }));
   assert.equal(honoured.outputs.report.value.params.ref, 'dev', 'a VALID payload (an upstream script ran for real) is honoured on a mock run too');
 });
 

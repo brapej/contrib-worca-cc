@@ -8,12 +8,12 @@ import { stepRequest } from '../src/core/phases.mjs';
 import { runOpts } from './helpers/legacy-views.mjs';
 import { LEGACY_OPTION_KEYS } from './helpers/legacy-request.mjs';
 
-const base = () => ({ projectDir: tmpdir(), pipelineDir: tmpdir(), claudeOpts: { mock: true }, node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: false } });
+const base = () => ({ projectDir: tmpdir(), pipelineDir: tmpdir(), harnessOpts: { mock: true }, node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: false } });
 
 /** Contexts that switch on each optional part of runOpts. */
 const CONTEXTS = [
   {},
-  { claudeOpts: { mock: true, model: 'opus', effort: 'high', cliDefault: true, permissionMode: 'acceptEdits', permissionRules: { deny: ['Bash(curl:*)'] }, envScrub: true, envAllowlist: ['X'], bin: '/b', engine: 'codex', execEnv: { remote: false } } },
+  { harnessOpts: { mock: true, model: 'opus', effort: 'high', cliDefault: true, permissionMode: 'acceptEdits', permissionRules: { deny: ['Bash(curl:*)'] }, envScrub: true, envAllowlist: ['X'], bin: '/b', engine: 'codex', execEnv: { remote: false } } },
   { node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: true, subagentEffort: 'high' } },
   { workMode: 'folder' }, { workMode: 'none' },
   { pluginsOff: true, claudeSettingSources: ['project', 'user'] }, { claudeSettingSources: null },
@@ -27,7 +27,7 @@ const CONTEXTS = [
 test('every key runOpts sets is one the request shim maps, and the request is built without a word', () => {
   const seen = new Set();
   for (const c of CONTEXTS) {
-    const ctx = { ...base(), ...c, claudeOpts: { ...base().claudeOpts, ...(c.claudeOpts || {}) } };
+    const ctx = { ...base(), ...c, harnessOpts: { ...base().harnessOpts, ...(c.harnessOpts || {}) } };
     for (const k of Object.keys(runOpts(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read'] }))) seen.add(k);
     assert.ok(stepRequest(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read'] }));
   }
@@ -41,7 +41,7 @@ test('the run manifest hashes what worca passed a step the same way as when step
   const { legacyFromRequest } = await import('./helpers/legacy-request.mjs');
   const sha = (t) => createHash('sha256').update(String(t)).digest('hex');
   for (const c of [{}, CONTEXTS[1], { mcpStrict: true, mcpDisallowed: ['mcp__a__b'] }, { claudeSettingSources: null }, { pluginsOff: true }]) {
-    const ctx = { ...base(), ...c, claudeOpts: { ...base().claudeOpts, ...(c.claudeOpts || {}) } };
+    const ctx = { ...base(), ...c, harnessOpts: { ...base().harnessOpts, ...(c.harnessOpts || {}) } };
     const request = stepRequest(ctx, { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read', 'Bash'] });
     const o = legacyFromRequest(request);
     const before = sha(JSON.stringify({ tools: o.tools ?? o.allowedTools ?? null, permissionRules: o.permissionRules ?? null,
@@ -49,7 +49,7 @@ test('the run manifest hashes what worca passed a step the same way as when step
     assert.equal(worcaSettingsHash(request), before, JSON.stringify(c));
   }
   // One fixed step, pinned: the hash two runs of the same setup compare by.
-  const fixed = stepRequest({ ...base(), claudeOpts: { mock: true, permissionRules: { deny: ['Bash(curl:*)'] } } },
+  const fixed = stepRequest({ ...base(), harnessOpts: { mock: true, permissionRules: { deny: ['Bash(curl:*)'] } } },
     { role: 'implementer', prompt: 'P', systemPrompt: 'S', allowedTools: ['Read', 'Bash'] });
   assert.equal(worcaSettingsHash(fixed), sha(JSON.stringify({ tools: ['Read', 'Bash', 'WebFetch', 'ToolSearch'], permissionRules: { deny: ['Bash(curl:*)'] },
     extraSettings: { autoMemoryEnabled: false }, disallowedTools: null, settingSources: ['project'] })));

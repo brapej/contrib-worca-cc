@@ -36,12 +36,12 @@ test('renderSkillAudit / renderContextAudit: no layer ⇒ the line is unchanged;
 });
 
 test('runOpts: no set skills ⇒ pluginDirs stays absent (byte-identical spawn); a layer ⇒ one entry per set plugin', () => {
-  assert.equal(runOpts({ projectDir: scratch, claudeOpts: {} }, RO).pluginDirs, undefined);
-  assert.equal(runOpts({ projectDir: scratch, claudeOpts: {}, skillPluginDirs: [] }, RO).pluginDirs, undefined, 'a blocked layer carries []');
-  assert.deepEqual(runOpts({ projectDir: scratch, claudeOpts: {}, skillPluginDirs: DIRS }, RO).pluginDirs, DIRS);
+  assert.equal(runOpts({ projectDir: scratch, harnessOpts: {} }, RO).pluginDirs, undefined);
+  assert.equal(runOpts({ projectDir: scratch, harnessOpts: {}, skillPluginDirs: [] }, RO).pluginDirs, undefined, 'a blocked layer carries []');
+  assert.deepEqual(runOpts({ projectDir: scratch, harnessOpts: {}, skillPluginDirs: DIRS }, RO).pluginDirs, DIRS);
 });
 
-/** One agent execution through the real executor; `claudeOpts.mock` keeps any fallthrough offline. */
+/** One agent execution through the real executor; `harnessOpts.mock` keeps any fallthrough offline. */
 const agentCtx = (over = {}) => ({
   node: { id: 'n_a', kind: 'agent', key: 'custom', config: {}, agentPrompt: 'You are custom.', tools: [] },
   nodeId: 'n_a', executionId: 'x:n_a:1', ordinal: 1, cycle: 1,
@@ -49,7 +49,7 @@ const agentCtx = (over = {}) => ({
   bindings: {}, outputs: {}, verdict: null, expandsPort: null, priorAnswers: [], trigger: { wireIds: [], freshPorts: [] },
   runCtx: { pipelineDir: scratch, projectDir: scratch, baseName: 'f', datePrefix: '01-01-26', planVersion: () => 1 },
   projectDir: scratch, pipelineDir: scratch, taskPrompt: 'T', toolInstruction: '', extras: [], agentPrompts: {}, workspace: null,
-  claudeOpts: { mock: true }, ...over,
+  harnessOpts: { mock: true }, ...over,
 });
 /** A fake runClaude: `script(opts, n)` answers call n (1-based); every call's options are kept. */
 const seam = (script) => {

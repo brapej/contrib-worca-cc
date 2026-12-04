@@ -81,7 +81,7 @@ async function clarifierCtx(key, { askImpl, pipelineDir }) {
     outputs: { answers: { path: join(dir, answers.filename), type: 'json' } },
     verdict: null, ordinal: 1, executionId: `x:${node.id}:1`,
     runCtx: { pipelineDir: dir, baseName: 'promo', secretEnv: {} },
-    claudeOpts: { mock: true }, onEvent: () => {}, ask: askImpl,
+    harnessOpts: { mock: true }, onEvent: () => {}, ask: askImpl,
   };
 }
 

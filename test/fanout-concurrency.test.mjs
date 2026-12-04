@@ -55,7 +55,7 @@ test('fanOutSpawnEnv: the cap is LIMITS.INVESTIGATOR_CONCURRENCY (8), min(8, amb
 });
 
 test('runOpts: spawnEnv exactly for fan-out nodes; modelEnv never carries the cap', async () => {
-  const base = { projectDir: await tmp(), claudeOpts: {} };
+  const base = { projectDir: await tmp(), harnessOpts: {} };
   assert.deepEqual(runOpts({ ...base, node: { fanOut: true } }, CALL).spawnEnv, CAP);
   assert.equal(runOpts({ ...base, node: { fanOut: false } }, CALL).spawnEnv, undefined);
   assert.equal(runOpts({ ...base, node: {} }, CALL).spawnEnv, undefined);
@@ -78,7 +78,7 @@ async function childEnvOf(node, ambient) {
   if (ambient === undefined) delete process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY;   // nothing to mistake for the cap
   else process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY = ambient;
   try {
-    await runLegacy({ ...runOpts({ projectDir: dir, claudeOpts: { bin }, node }, CALL), onEvent: () => {} });
+    await runLegacy({ ...runOpts({ projectDir: dir, harnessOpts: { bin }, node }, CALL), onEvent: () => {} });
   } finally {
     if (prev.mock === undefined) delete process.env.WORCA_MOCK; else process.env.WORCA_MOCK = prev.mock;
     if (prev.cap === undefined) delete process.env.CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY;

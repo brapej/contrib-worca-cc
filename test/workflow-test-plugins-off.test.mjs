@@ -102,21 +102,21 @@ test('what is carried: the person\'s sign-in; nothing with the broker on or into
 });
 
 test('runOpts: a Pretend try\'s node gets the sources and pluginsOff; any other node keeps the run\'s own sources', () => {
-  const o = runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true }, OPTS);
+  const o = runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true }, OPTS);
   assert.deepEqual([o.settingSources, o.pluginsOff], [['project'], true]);
   assert.deepEqual(PLUGINS_OFF_SOURCES, ['project', 'local']);
   // D70a: the run's own sources without the user's. A run that loads every source (opted in, or a sign-in in the user
   // settings) gives its Pretend try the project and local ones; a project-only run gives project only.
-  const all = runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true, claudeSettingSources: null }, OPTS);
+  const all = runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true, claudeSettingSources: null }, OPTS);
   assert.deepEqual(all.settingSources, ['project', 'local']);
-  const proj = runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true, claudeSettingSources: ['project'] }, OPTS);
+  const proj = runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true, claudeSettingSources: ['project'] }, OPTS);
   assert.deepEqual(proj.settingSources, ['project']);
   // Any other node: the run's own sources (#943 C3: project-only unless the run opted in), and no pluginsOff.
-  const n = runOpts({ projectDir: '/p', claudeOpts: {} }, OPTS);
+  const n = runOpts({ projectDir: '/p', harnessOpts: {} }, OPTS);
   assert.deepEqual(n.settingSources, ['project']);
   assert.equal('pluginsOff' in n, false);
-  assert.equal('settingSources' in runOpts({ projectDir: '/p', claudeOpts: {}, claudeSettingSources: null }, OPTS), false);
-  const yes = runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: 'yes' }, OPTS);
+  assert.equal('settingSources' in runOpts({ projectDir: '/p', harnessOpts: {}, claudeSettingSources: null }, OPTS), false);
+  const yes = runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: 'yes' }, OPTS);
   assert.deepEqual([yes.settingSources, 'pluginsOff' in yes], [['project'], false], 'only true');
 });
 
@@ -219,11 +219,11 @@ test('M7/M11: the guards are read with the spawn\'s sources and whether the run 
   assert.deepEqual([seen.sources, seen.userLoaded], [['project'], false]);
   signInCarry({ read: none, readSafety: (o) => { seen = o; return { deny: [], sandbox: null }; } });
   assert.deepEqual([seen.sources, seen.userLoaded], [undefined, true], 'not said: both sources, as before');
-  const ro = (ctx) => runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true, ...ctx }, OPTS);
+  const ro = (ctx) => runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true, ...ctx }, OPTS);
   assert.equal(ro({ claudeSettingSources: null }).runLoadsUserSettings, true, 'a run that loads every source');
   assert.equal('runLoadsUserSettings' in ro({ claudeSettingSources: ['project'] }), false, 'a project-only run');
   assert.equal('runLoadsUserSettings' in ro({}), false);
-  assert.equal('runLoadsUserSettings' in runOpts({ projectDir: '/p', claudeOpts: {}, claudeSettingSources: null }, OPTS), false, 'not a Pretend try: absent');
+  assert.equal('runLoadsUserSettings' in runOpts({ projectDir: '/p', harnessOpts: {}, claudeSettingSources: null }, OPTS), false, 'not a Pretend try: absent');
 });
 
 test('concern 1: the guards are read knowing Worca\'s own deny rules, and runClaudeProcess passes its permission rules\' deny list', async () => {
@@ -249,9 +249,9 @@ test('concern 1: the guards are read knowing Worca\'s own deny rules, and runCla
 });
 
 test('M4: a Pretend try whose run sources hold neither project nor local still never loads every source', () => {
-  const o = runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true, claudeSettingSources: ['user'] }, OPTS);
+  const o = runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true, claudeSettingSources: ['user'] }, OPTS);
   assert.deepEqual(o.settingSources, ['project']);
-  assert.deepEqual(runOpts({ projectDir: '/p', claudeOpts: {}, pluginsOff: true, claudeSettingSources: [] }, OPTS).settingSources, ['project']);
+  assert.deepEqual(runOpts({ projectDir: '/p', harnessOpts: {}, pluginsOff: true, claudeSettingSources: [] }, OPTS).settingSources, ['project']);
 });
 
 test('D81b/L5: the carry\'s notes reach the run log as carry notes, after its warnings and before the deny count', async () => {

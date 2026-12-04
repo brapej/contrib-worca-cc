@@ -219,7 +219,7 @@ test('the switch note on a run whose steps use several harnesses', () => {
 test('a usage limit on a step pinned to Codex names Codex, on a Claude-default run', async () => {
   const orch = createOrchestrator({ projectDir: gitDir(), workflowId: 'wf_default', prompt: 'demo', auto: true, guardrailsId: 'permissive', claude: { mock: true },
     overlay: { nodes: { n_plan: { model: 'gpt-5.5', engine: 'codex' } } },
-    runners: { producer: async (ctx) => { if (ctx.claudeOpts.engine === 'codex') throw LIMIT_ERR(); return { status: 'ok', summary: 'done' }; }, verifier: okVerifier } });
+    runners: { producer: async (ctx) => { if (ctx.harnessOpts.engine === 'codex') throw LIMIT_ERR(); return { status: 'ok', summary: 'done' }; }, verifier: okVerifier } });
   const res = await orch.run();
   assert.deepEqual([res.status, res.reason, res.limitEngine], ['paused', 'usage_limit', 'codex']);
   assert.equal(readPipelineForResume(orch.state.id).resumePoint.limitEngine, 'codex');

@@ -980,7 +980,7 @@ const runLoadsUserSettings = (ctx) => ctx.claudeSettingSources === null
  * @returns {Readonly<object>}
  */
 export function stepRequest(ctx, { role, prompt, systemPrompt, allowedTools }) {
-  const c = ctx.claudeOpts || {};
+  const c = ctx.harnessOpts || {};
   // MCP registry (design §6.1): the copies' secret env joins the fan-out env, and the tools
   // withheld for the run's tool-name limit join the bridge's. Both stay undefined without a
   // registry layer, so every other spawn is byte-identical.
