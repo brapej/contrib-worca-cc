@@ -164,7 +164,7 @@ describe('writeReadinessSnapshot', () => {
     const guard = body.indexOf('if (detached) await writeRunManifest(');
     const call = body.indexOf('if (detached) await writeReadinessSnapshot(');
     assert.ok(guard !== -1 && call > guard, 'snapshot follows the Phase-1 manifest write');
-    assert.match(body.slice(call), /engine: this\.claude\.engine/);
+    assert.match(body.slice(call), /engine: this\.harness\.engine/);
     const args = body.slice(call, body.indexOf('});', call));
     assert.doesNotMatch(args, /timeoutMs/, 'the harness takes the snapshot\'s own cap');
     assert.ok(!/getCachedOrEvaluate/.test(src), 'the harness never writes the shared readiness cache');
