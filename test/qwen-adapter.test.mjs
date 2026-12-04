@@ -7,14 +7,18 @@ import { readFileSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node
 import { join } from 'node:path';
 import {
   buildQwenArgs, createQwenNormalizer, classifyQwenError, QWEN_SESSION_PREFIX, qwenRulePlan, qwenSystemSettings,
-  qwenCapabilities, qwenPreflight, runQwenProcess, QWEN_ASK_LOCKDOWN, QWEN_RESUME_NOT_FOUND_RE, qwenSignedIn,
+  qwenPreflight, runQwenProcess, QWEN_ASK_LOCKDOWN, QWEN_RESUME_NOT_FOUND_RE, qwenSignedIn,
   qwenEnvPrefixes,
 } from '../src/core/engines/qwen.mjs';
 import { NO_MCP_SERVER } from '../src/core/engines/gemini-family.mjs';
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { fakeQwen, qwenReplyLines } from './helpers/fake-gemini-family.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/qwen/', import.meta.url);
 const fixture = (name) => readFileSync(new URL(name, FIX), 'utf8');
@@ -79,9 +83,8 @@ test('unknown resume is recognized from its captured stderr', () => {
   assert.match(fixture('resume-unknown.stderr.txt'), QWEN_RESUME_NOT_FOUND_RE);
 });
 
-test('capabilities: the system prompt flag is the one Gemini lacks; cost is false', () => {
-  assert.deepEqual(Object.keys(qwenCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(CAPABILITY_KEYS.filter((k) => qwenCapabilities[k] === false),
+test('gaps: the system prompt flag is the one Gemini lacks; cost is one', () => {
+  assert.deepEqual(gapsOf('qwen'),
     ['allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
   assert.ok(QWEN_ASK_LOCKDOWN, 'Chat runs on Qwen Code, locked down (plans/ask-on-qwen-gemini-spike.md)');
 });

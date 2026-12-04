@@ -88,7 +88,6 @@ import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit } from './spawn.mjs';
 import { createRedactor } from '../redact.mjs';
 import { strongestClass } from '../recoverable-error.mjs';
@@ -192,9 +191,6 @@ export function opencodeSessionOf(sessionId) {
   const id = sessionId.slice(OPENCODE_SESSION_PREFIX.length);
   return /^ses_[A-Za-z0-9]+$/.test(id) ? id : null;
 }
-
-const OPENCODE_FALSE = new Set(['allowedTools', 'hookTelemetry']);
-export const opencodeCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !OPENCODE_FALSE.has(k)])));
 
 /** The `--variant` values worca offers (model-env.mjs, the zero-import leaf settings validate against): the union of
  *  the providers' reasoning variants (OpenAI minimal…high, Anthropic high/max, Google low/high). A variant the model

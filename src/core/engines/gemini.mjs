@@ -52,7 +52,6 @@ import { isAbsolute, join, relative } from 'node:path';
 import { assertOwnFolders } from '../agent-user.mjs';
 import { worcaHome } from '../projects.mjs';
 import { homedir } from 'node:os';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { writeProjectFiles } from './project-files.mjs';
 import {
   claudeToolName, commandRuleBody, mcpRuleParts, familyMcpServers, classifyFamilyError, familyPreflight, runFamilyProcess,
@@ -72,8 +71,6 @@ export const GEMINI_SESSION_PREFIX = 'gemini:';
  *  (geminicli.com/docs/cli/gemini-md/; AGENTS.md only when `context.fileName` names it). */
 export const GEMINI_INSTRUCTION_FILES = HARNESS_FACTS.gemini.instructionFiles;
 
-const GEMINI_FALSE = new Set(['systemPromptFlag', 'allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
-
 /** An effort as Gemini CLI's thinking (GEMINI_EFFORTS): a thinking level for the Gemini 3 family, a thinking budget for
  *  Gemini 2.5, set through its settings' model config overrides on the base aliases every chat model extends (the
  *  overrides apply over an alias's own thinking). A model outside those families keeps its own. */
@@ -87,7 +84,6 @@ export function geminiEffortSettings(effort) {
   const over = (alias, thinkingConfig) => ({ match: { model: alias }, modelConfig: { generateContentConfig: { thinkingConfig } } });
   return { modelConfigs: { customOverrides: [over('chat-base-3', { thinkingLevel: t.level }), over('chat-base-2.5', { thinkingBudget: t.budget })] } };
 }
-export const geminiCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !GEMINI_FALSE.has(k)])));
 
 /** The `tools.core` value that names no built-in: none is registered (see the chat notes above). */
 export const GEMINI_NO_CORE_TOOL = '__worca_no_core_tool__';

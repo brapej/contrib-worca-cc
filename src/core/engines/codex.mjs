@@ -31,7 +31,7 @@ import { join, resolve, dirname, relative } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { toUsagePct, toResetMs, recordUsageReading } from '../usage-limits.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
-import { CAPABILITY_KEYS, describeUnattachableMcp } from './capabilities.mjs';
+import { describeUnattachableMcp } from './mcp-attach.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit, writableRootsInWorcaHome } from './spawn.mjs';
 import { createRedactor } from '../redact.mjs';
 import { strongestClass } from '../recoverable-error.mjs';
@@ -58,8 +58,8 @@ export function codexThreadOf(sessionId) {
     ? sessionId.slice(CODEX_SESSION_PREFIX.length) : null;
 }
 
-/** What the adapter can do for worca (design §10.3). Only a literal false degrades:
- *  codex has no per-spawn tool allowlist, no hook stream (its hooks run only once a person
+/** What codex does for worca (design §10.3; its facts in shared/harness/facts/codex.mjs, its answers in
+ *  codex-plan.mjs). It has no per-spawn tool allowlist, no hook stream (its hooks run only once a person
  *  has reviewed and trusted them) and no native turn or spend cap (the adapter counts tool
  *  calls against maxTurns itself; a spend cap has nothing to stop mid-turn).
  *  - MCP servers attach through `-c mcp_servers.*` (stdio only).
@@ -68,13 +68,11 @@ export function codexThreadOf(sessionId) {
  *  - Sub-agents: codex's own spawn_agent, with worca's investigator defined as an agent role
  *    that carries the memory block (codexInvestigatorRole).
  *  - Skills: codex loads `.agents/skills` from the cwd, where the run context mounts them. */
-const CODEX_FALSE = new Set(['allowedTools', 'hookTelemetry', 'turnBudget']);
 
 /** The model a codex spawn runs when worca names none (list-prices.mjs). `exec --json` never names the model it
  *  ran, so worca names it on every spawn: that keeps every Codex call priced (CODEX_PRICES) instead of a $0.00
  *  "cost unknown". */
 export { CODEX_DEFAULT_MODEL };
-export const codexCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !CODEX_FALSE.has(k)])));
 
 /** Ask Worca on Codex (cascading-settings-design.md D13): the flags that leave codex no shell, no image viewer, no native
  *  web search, no browser / apps / plugins / goals / hooks, and no rules of its own, valid on `exec` and `exec resume`
@@ -369,7 +367,7 @@ export function codexInvestigatorRole({ agents, subagentSystemPrompt, inheritMod
 const MCP_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ENV_REF_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
-/** The servers of an --mcp-config document that codex cannot attach, each with its reason (capabilities.mjs
+/** The servers of an --mcp-config document that codex cannot attach, each with its reason (mcp-attach.mjs
  *  describeUnattachableMcp): `remote` (codex takes stdio servers only), `name` (outside MCP_NAME_RE, which codex's
  *  `-c mcp_servers.<name>` key needs) or `incomplete` (no command and no url). */
 export function codexMcpProblems(servers) {

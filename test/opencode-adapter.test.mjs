@@ -7,17 +7,21 @@ import { readFileSync, rmSync, writeFileSync, realpathSync, existsSync, chmodSyn
 import { join } from 'node:path';
 import {
   buildOpencodeArgs, createOpencodeNormalizer, classifyOpencodeError, opencodeSessionOf, OPENCODE_SESSION_PREFIX,
-  opencodeRulePlan, opencodeCapabilities, opencodePreflight, runOpencodeProcess, OPENCODE_ASK_LOCKDOWN, opencodeMcpServers,
+  opencodeRulePlan, opencodePreflight, runOpencodeProcess, OPENCODE_ASK_LOCKDOWN, opencodeMcpServers,
   parseOpencodeProviders, parseOpencodeAuth, readSubsession, OPENCODE_EFFORTS, OPENCODE_RESUME_NOT_FOUND_RE,
   opencodeAskSupport, opencodeVersion, resetOpencodeVersions,
 } from '../src/core/engines/opencode.mjs';
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { fakeOpencode, opencodeReplyLines } from './helpers/fake-opencode.mjs';
 import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
 import { OPENCODE_CLI_FLAGS } from '../src/core/engines/opencode.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/opencode/', import.meta.url);
 const text = (name) => readFileSync(new URL(name, FIX), 'utf8');
@@ -248,9 +252,8 @@ test('sub-session export (OpenCode 2): info totals and content tool parts; settl
   assert.equal(readSubsession('not json'), null);
 });
 
-test('capabilities: declared honestly from the spike', () => {
-  assert.deepEqual(Object.keys(opencodeCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(CAPABILITY_KEYS.filter((k) => opencodeCapabilities[k] === false), ['allowedTools', 'hookTelemetry']);
+test('gaps: declared honestly from the spike', () => {
+  assert.deepEqual(gapsOf('opencode'), ['allowedTools', 'hookTelemetry']);
   assert.ok(OPENCODE_ASK_LOCKDOWN, 'Chat runs on OpenCode, locked down (plans/ask-on-qwen-gemini-spike.md)');
   assert.deepEqual(OPENCODE_EFFORTS, ['minimal', 'low', 'medium', 'high', 'max']);
 });

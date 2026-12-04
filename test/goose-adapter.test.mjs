@@ -7,13 +7,17 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import {
   buildGooseArgs, createGooseNormalizer, classifyGooseError, gooseSessionOf, GOOSE_SESSION_PREFIX, splitGooseModel,
-  gooseCapabilities, goosePreflight, runGooseProcess, GOOSE_ASK_LOCKDOWN, gooseMcpProblems, gooseMcpWrappers, gooseMcpDirect, shWord,
+  goosePreflight, runGooseProcess, GOOSE_ASK_LOCKDOWN, gooseMcpProblems, gooseMcpWrappers, gooseMcpDirect, shWord,
   GOOSE_RESUME_NOT_FOUND_RE,
 } from '../src/core/engines/goose.mjs';
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { fakeGoose } from './helpers/fake-goose.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/goose/', import.meta.url);
 const frames = (name) => readFileSync(new URL(name, FIX), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -134,9 +138,8 @@ test('error classes', () => {
   assert.match(readFileSync(new URL('stderr-session-not-found.txt', FIX), 'utf8'), GOOSE_RESUME_NOT_FOUND_RE);
 });
 
-test('capabilities: declared honestly; no Ask lockdown', () => {
-  assert.deepEqual(Object.keys(gooseCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(CAPABILITY_KEYS.filter((k) => gooseCapabilities[k] === false),
+test('gaps: declared honestly; no Ask lockdown', () => {
+  assert.deepEqual(gapsOf('goose'),
     ['allowedTools', 'subagents', 'hookTelemetry', 'skills', 'permissionRules', 'subagentSystemPrompt', 'turnBudget']);
   assert.ok(GOOSE_ASK_LOCKDOWN, 'Chat runs on Goose, locked down (plans/ask-on-qwen-gemini-spike.md)');
 });

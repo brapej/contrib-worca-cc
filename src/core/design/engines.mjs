@@ -1,6 +1,6 @@
 // src/core/design/engines.mjs
-// What each engine can do in Design (P8, SPEC section 1, C-3): the one table, kept honest against each adapter's own
-// capabilities by test/design-engines.test.mjs, and the gate every design meets before it exists, at start and at
+// What each engine can do in Design (P8, SPEC section 1, C-3): the one table, kept honest against each harness's facts
+// (shared/harness/facts) by test/design-engines.test.mjs, and the gate every design meets before it exists, at start and at
 // Continue. An engine that cannot be held to "no Bash" (`allowedTools` false), reports no cost or cannot hold the deny
 // rules needs a person's consent (L8.1, L8.4); Goose and any unknown engine are refused (L23). Consent comes only from
 // a person pressing `Allow unguarded`: a design stores its engine at creation, and a stored engine is the consent
@@ -17,6 +17,7 @@ import { DesignRefusal } from './build.mjs';
 import { resolveDesignModel } from './spawn-options.mjs';
 import { gateRules } from '../guardrails.mjs';
 import { ruleGate } from '../harness/plan.mjs';
+import { factsOf } from '../../shared/harness/index.mjs';
 
 /**
  * One row per engine. `gate`: `open` builds, `consent` needs a person's `Allow unguarded`, `refused` never builds.
@@ -76,9 +77,13 @@ export function designEngineRow(engine, { models = [], bridged = bridgedModelInf
   return DESIGN_ENGINES[engine];
 }
 
+/** The facts of the harness `adapter` runs (shared/harness/facts); a mock stand-in carries those of the harness it
+ *  stands in for (engines/index.mjs mockFor). */
+const factsFor = (adapter) => adapter.facts ?? factsOf(adapter.standsIn ?? adapter.name) ?? {};
+
 /** The adapter's deny rules it cannot hold, or holds only in part, as `RunHarness._engineUnenforced`/`_enginePartial`. */
 function looseRules(adapter, rules) {
-  if (adapter.capabilities?.permissionRules === false) return [];
+  if (factsFor(adapter).rules === 'none') return [];
   if (typeof adapter.plan === 'function') {
     const { unenforced, partial } = ruleGate(adapter.name, rules, { adapterOf: () => adapter });
     return [...new Set([...unenforced, ...partial])];
@@ -119,10 +124,10 @@ export function designEngineGate({
     return refuse(OPENCODE_NO_MODEL);
   }
   const label = engineLabel(engine);
-  const caps = adapter.capabilities ?? {};
+  const facts = factsFor(adapter);
   const reasons = [];
-  if (caps.allowedTools === false) reasons.push(row.confine === 'sandbox' ? sandboxReason(label) : unguardedReason(label));
-  if (caps.cost === false) reasons.push(costReason(label));
+  if (facts.allowedTools === false) reasons.push(row.confine === 'sandbox' ? sandboxReason(label) : unguardedReason(label));
+  if (facts.cost === false) reasons.push(costReason(label));
   if (!HOOKED.has(engine)) {
     const loose = looseRules(adapter, gateRules(rules));   // the secret-file floor is never weighed (guardrails.mjs gateRules)
     if (loose.length) reasons.push(rulesReason(label, loose));

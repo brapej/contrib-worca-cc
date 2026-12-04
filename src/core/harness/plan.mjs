@@ -91,16 +91,21 @@ export function planFor(harness, partial, ctx = {}, { adapterOf }) {
 
 // ── building an adapter's plan ───────────────────────────────────────────────
 
-/** Which request field each adapter capability (engines/capabilities.mjs) speaks for, and the answer when it is false. */
-const CAPABILITY_FIELDS = Object.freeze({
-  resume: [['session.resume', 'dropped', 'it cannot resume: the step starts fresh']],
-  systemPromptFlag: [['task.instructions', 'worca', 'folded into the prompt behind a delimiter']],
-  effort: [['model.effort', 'dropped', 'it takes no effort setting']],
-  subagents: [['delegation.agents', 'dropped', 'it runs no sub-agents'], ['access.subagents', 'dropped', 'it runs no sub-agents']],
-  skills: [['context.skills', 'dropped', 'it loads no skill folders']],
-  subagentSystemPrompt: [['delegation.sharedInstructions', 'dropped', 'its sub-agents get no shared instructions']],
-  turnBudget: [['limits.turns', 'worca', "worca counts the main agent's tool calls and stops the step past the cap"]],
+/** The answer for a field a harness does not hold, by field: a plan names the fields (its spec's `notHeld`), the words
+ *  are shared so every harness says the same thing. */
+export const NOT_HELD = Object.freeze({
+  'session.resume': Object.freeze({ answer: 'dropped', how: 'it cannot resume: the step starts fresh' }),
+  'task.instructions': Object.freeze({ answer: 'worca', how: 'folded into the prompt behind a delimiter' }),
+  'model.effort': Object.freeze({ answer: 'dropped', how: 'it takes no effort setting' }),
+  'delegation.agents': Object.freeze({ answer: 'dropped', how: 'it runs no sub-agents' }),
+  'access.subagents': Object.freeze({ answer: 'dropped', how: 'it runs no sub-agents' }),
+  'context.skills': Object.freeze({ answer: 'dropped', how: 'it loads no skill folders' }),
+  'delegation.sharedInstructions': Object.freeze({ answer: 'dropped', how: 'its sub-agents get no shared instructions' }),
+  'limits.turns': Object.freeze({ answer: 'worca', how: "worca counts the main agent's tool calls and stops the step past the cap" }),
 });
+
+/** A rule answer for a harness that holds no permission rule at all. */
+export const NO_RULE = Object.freeze({ answer: 'dropped', how: 'it holds no permission rule' });
 
 /** Fields only Claude Code reads (its flags): another harness drops them. */
 const CLAUDE_ONLY = Object.freeze({
@@ -112,16 +117,17 @@ const CLAUDE_ONLY = Object.freeze({
 });
 
 /**
- * An adapter's answers from its facts and capabilities, its rule plan and its MCP problems; `over` answers a field
- * its own way (a function of the request, or an answer object, or null to leave the field to the defaults).
+ * An adapter's answers: the fields it does not hold (`notHeld`, answered as NOT_HELD says), its rule plan and its MCP
+ * problems; `over` answers a field its own way (a function of the request, or an answer object, or null to leave the
+ * field to the defaults). A field it names nowhere is held.
  * @param {object} request
- * @param {{name:string, claudeFlags?:boolean, capabilities:object, ruleAnswers?:(rules:object[])=>Array<{answer:string, how?:string}>,
+ * @param {{name:string, claudeFlags?:boolean, notHeld?:string[], ruleAnswers?:(rules:object[])=>Array<{answer:string, how?:string}>,
  *   mcpAnswers?:(servers:object[], ctx:object)=>Array<{answer:string, how?:string, why?:string}>, reportsCost:boolean,
  *   over?:Record<string, (request:object, ctx:object)=>(object|null)>}} spec
  * @param {object} ctx
  */
 export function adapterPlan(request, spec, ctx = {}) {
-  const { capabilities: caps = {}, ruleAnswers, mcpAnswers, reportsCost, over = {}, claudeFlags = false } = spec;
+  const { notHeld = [], ruleAnswers, mcpAnswers, reportsCost, over = {}, claudeFlags = false } = spec;
   const out = [];
   const add = (field, answer, extra = {}) => out.push({ field, answer, ...extra });
   const claude = claudeFlags;   // the harness reads Claude Code's own flags (the file limits, the session transcript, …)
@@ -137,24 +143,20 @@ export function adapterPlan(request, spec, ctx = {}) {
       add(field, reportsCost ? 'worca' : 'dropped', { how: reportsCost ? "worca's own cost limits count its spend" : 'it reports no cost, so no cap can count its spend' });
       continue;
     }
-    const capEntry = Object.entries(CAPABILITY_FIELDS).find(([, fields]) => fields.some(([f]) => f === field));
-    if (capEntry && caps[capEntry[0]] === false) {
-      const [, answer, how] = capEntry[1].find(([f]) => f === field);
-      add(field, answer, { how });
+    if (notHeld.includes(field) && Object.hasOwn(NOT_HELD, field)) {
+      add(field, NOT_HELD[field].answer, { how: NOT_HELD[field].how });
       continue;
     }
     add(field, 'held');
   }
   const rules = Array.isArray(request.rules) ? request.rules : [];
   if (rules.length) {
-    const answers = caps.permissionRules === false ? rules.map(() => ({ answer: 'dropped', how: 'it holds no permission rule' }))
-      : ruleAnswers ? ruleAnswers(rules) : rules.map(() => ({ answer: 'held' }));
+    const answers = ruleAnswers ? ruleAnswers(rules) : rules.map(() => ({ answer: 'held' }));
     rules.forEach((_, i) => { if (!out.some((a) => a.field === `rules[${i}]`)) out.push({ field: `rules[${i}]`, ...answers[i] }); });
   }
   const servers = Array.isArray(request.access?.mcp?.servers) ? request.access.mcp.servers : [];
   if (servers.length) {
-    const answers = caps.mcpTools === false ? servers.map(() => ({ answer: 'refused', why: 'it cannot attach MCP servers' }))
-      : mcpAnswers ? mcpAnswers(servers, ctx) : servers.map(() => ({ answer: 'held' }));
+    const answers = mcpAnswers ? mcpAnswers(servers, ctx) : servers.map(() => ({ answer: 'held' }));
     servers.forEach((_, i) => out.push({ field: `access.mcp.servers[${i}]`, ...answers[i] }));
   }
   return out;

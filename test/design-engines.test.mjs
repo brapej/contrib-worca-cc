@@ -1,5 +1,5 @@
 // test/design-engines.test.mjs
-// Design P8 Task 2: the engine gate. One table row per engine, kept honest against what each adapter declares; open,
+// Design P8 Task 2: the engine gate. One table row per engine, kept honest against each harness's facts; open,
 // consent and refused engines; consent never lifts the broker, a bridged model that is not ready or a missing
 // OpenCode model; the copy each case shows, and the project note. `env: {}` keeps the OpenCode opt-in out of reach of
 // the shell running the suite.
@@ -8,7 +8,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkRows } from './helpers/rows.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
-import { getEngine } from '../src/core/engines/index.mjs';
+import { factsOf } from '../src/shared/harness/index.mjs';
 import { ENGINE_NAMES } from '../src/shared/engine-switch.mjs';
 import { DESIGN_ENGINES, designEngineFor, designEngineGate, designEngineRow, resolveDesignEngine } from '../src/core/design/engines.mjs';
 import { DEFAULT_GUARDRAILS, guardrailsToPermissionRules } from '../src/core/guardrails.mjs';
@@ -17,16 +17,16 @@ useTempHome(after);
 const gate = (o) => designEngineGate({ broker: () => null, bridged: () => null, env: {}, ...o });
 const verdict = (r) => [r.ok, r.overridable, r.code];
 
-test('the table agrees with what the adapters declare', async () => {
+test('the table agrees with what the harness facts declare', async () => {
   await checkRows([...ENGINE_NAMES, 'mock'].map((name) => ({
     name,
     run: () => {
       assert.ok(Object.hasOwn(DESIGN_ENGINES, name), 'a row exists');
       const row = DESIGN_ENGINES[name];
-      const caps = getEngine(name).capabilities;
-      if (caps.allowedTools === false) assert.notEqual(row.gate, 'open', 'no Bash cannot be enforced: gated');
-      assert.equal(row.cost === 'unknown', caps.cost === false, 'cost unknown exactly where the adapter reports none');
-      if (caps.permissionRules === false) assert.equal(row.gate, 'refused', 'no rules at all: refused');
+      const facts = factsOf(name === 'mock' ? 'claude' : name);   // the mock stands in for Claude Code
+      if (facts.allowedTools === false) assert.notEqual(row.gate, 'open', 'no Bash cannot be enforced: gated');
+      assert.equal(row.cost === 'unknown', facts.cost === false, 'cost unknown exactly where the adapter reports none');
+      if (facts.rules === 'none') assert.equal(row.gate, 'refused', 'no rules at all: refused');
       if (name !== 'claude' && name !== 'mock') assert.notEqual(row.live, 'toolInput', 'only Claude streams tool input');
       assert.deepEqual(designEngineRow(name), row);
     },

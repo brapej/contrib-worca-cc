@@ -76,8 +76,8 @@ worca reads), `realBin`, `preflight` (installed + signed in), `models`
 (`cheap`/`mid`/`top`/`matrix`), `expectInitModel`, `parseWire` (stream →
 `{inits, sessionIds, results, tools, subagentSpawns, hookEvents}`), `isProbe`,
 `callSite`, `argvShape`. Scenarios declare the engine capabilities they need
-(`requires: ['resume']`, keys from `src/core/engines/capabilities.mjs`); the
-runner reads the build's declared capabilities and skips what the engine lacks.
+(`requires: ['resume']`, keys from the gap list in `src/core/harness/gaps.mjs`); the
+runner reads what the build says the engine lacks and skips those scenarios.
 Engine-specific scenarios set `engines: ['claude']`. `profiles/codex.mjs` and
 `profiles/copilot.mjs` are scaffolds that have not been validated live yet.
 

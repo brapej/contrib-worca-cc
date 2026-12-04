@@ -4,12 +4,13 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { cursorCapabilities, unenforcedRules, partialRules, CURSOR_RULE_TERMS } from './cursor.mjs';
+import { unenforcedRules, partialRules, CURSOR_RULE_TERMS } from './cursor.mjs';
 
 /** Cursor's answers for every field `request` sets (harness/plan.mjs). */
 export function cursorPlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'cursor', capabilities: cursorCapabilities, reportsCost: HARNESS_FACTS.cursor.cost,
+    name: 'cursor', reportsCost: HARNESS_FACTS.cursor.cost,
+    notHeld: ['task.instructions', 'model.effort', 'delegation.agents', 'access.subagents', 'context.skills', 'delegation.sharedInstructions', 'limits.turns'],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: CURSOR_RULE_TERMS.reach });

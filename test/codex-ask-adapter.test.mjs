@@ -6,9 +6,11 @@ import { mkdirSync, writeFileSync, rmSync, readFileSync, chmodSync } from 'node:
 import { join } from 'node:path';
 import {
   buildCodexArgs, createCodexNormalizer, codexMcpOverrides, mcpResultText, codexModelPriced, codexResumeNotFound,
-  CODEX_ASK_LOCKDOWN, CODEX_ASK_FEATURES, CODEX_DEFAULT_MODEL, runCodexProcess, codexCapabilities, codexAskSupport, parseCodexFeatures,
+  CODEX_ASK_LOCKDOWN, CODEX_ASK_FEATURES, CODEX_DEFAULT_MODEL, runCodexProcess, codexAskSupport, parseCodexFeatures,
   codexRolloutUsage, codexRolloutLimits, estimateCodexCostUsd, expandMcpRefs,
 } from '../src/core/engines/codex.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { lacks } from '../src/core/harness/gaps.mjs';
 import { usageLimits, _resetUsageLimitsForTests } from '../src/core/usage-limits.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { runLegacy } from './helpers/legacy-runner.mjs';
@@ -30,7 +32,7 @@ test('the lockdown (plans/ask-on-codex-spike.md (h)): no shell, no image viewer,
   }
   assert.equal(CODEX_ASK_FEATURES.includes('code_mode_host'), false, 'on codex 0.162 MCP tools are called through code mode');
   assert.ok(CODEX_ASK_LOCKDOWN.includes('web_search="disabled"') && CODEX_ASK_LOCKDOWN.includes('--ignore-rules'));
-  assert.equal(codexCapabilities.mcpTools, true);
+  assert.equal(lacks('codex', 'mcpTools', { adapterOf: getEngine }), false, 'codex attaches MCP servers');
 });
 
 test('runCodexProcess: askLockdown: true spawns with the shipped lockdown, on a fresh spawn and a resume alike', POSIX, async () => {

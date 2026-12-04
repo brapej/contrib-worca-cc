@@ -13,7 +13,7 @@ import { viewContext, buildCatalogView, buildSetsView, buildSetView, manualNameT
 import { addManualServer, addManualServers, editManualServer, removeServerEverywhere } from '../mcp/store.mjs';
 import { retestServers } from '../mcp/test.mjs';
 import { getEngine } from '../engines/index.mjs';
-import { describeUnattachableMcp } from '../engines/capabilities.mjs';
+import { describeUnattachableMcp } from '../engines/mcp-attach.mjs';
 import { ENGINE_NAMES, engineLabel } from '../../shared/engine-switch.mjs';
 import { createMcpChangeValidator, describeForChat, keepMasked, MCP_PAGE } from './mcp-proposal.mjs';
 import { discoverMcpConfigs, homeConfigsAllowed } from '../mcp/discover.mjs';

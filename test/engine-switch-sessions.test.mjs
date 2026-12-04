@@ -1,11 +1,12 @@
-// test/engine-switch-sessions.test.mjs — which engines can host a session, kept equal to the adapters.
+// test/engine-switch-sessions.test.mjs — which engines can host a session, kept equal to the harness facts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENGINES, SESSION_SUBAGENTS_VERIFIED, sessionSupport } from '../src/shared/engine-switch.mjs';
 import { listEngines } from '../src/core/engines/index.mjs';
+import { factsOf } from '../src/shared/harness/index.mjs';
 
-test('ENGINES[e].subagents equals the adapter capability', () => {
-  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(ENGINES[e.name].subagents, e.capabilities.subagents !== false, e.name);
+test('ENGINES[e].subagents equals the harness fact', () => {
+  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(ENGINES[e.name].subagents, factsOf(e.name)?.subagents !== false, e.name);
   assert.deepEqual(Object.keys(ENGINES).filter((e) => ENGINES[e].subagents), ['claude', 'codex', 'copilot', 'opencode']);
 });
 

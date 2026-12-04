@@ -2,7 +2,7 @@
 // The engine registry: the only way to get a runner. An unknown name is a hard
 // error at run start, never a silent fallback; mock mode (WORCA_MOCK or
 // opts.mock) resolves every known engine to the offline mock. An adapter is
-// {name, capabilities, run, classifyError[, preflight, unenforcedRules, partialRules,
+// {name, plan, input, run, classifyError[, preflight, unenforcedRules, partialRules,
 // ruleReach, ruleKind, unattachableMcp, chat]}: see the codex, copilot, cursor, gemini, goose, opencode and qwen entries below.
 import { harnessNames, HARNESS_FACTS } from '../../shared/harness/index.mjs';
 import { claudePlan } from './claude-plan.mjs';
@@ -16,20 +16,20 @@ import { geminiPlan } from './gemini-plan.mjs';
 import { goosePlan } from './goose-plan.mjs';
 import { opencodePlan } from './opencode-plan.mjs';
 import { qwenPlan } from './qwen-plan.mjs';
-import { runClaudeAdapter, claudeInput, claudeCapabilities, claudePrepare } from './claude.mjs';
+import { runClaudeAdapter, claudeInput, claudePrepare } from './claude.mjs';
 import { runMock, mockInput } from './mock.mjs';
 import { normalizingOnEvent } from './claude-events.mjs';
 import { classifyError } from '../recoverable-error.mjs';
-import { runCodexProcess, codexInput, codexCapabilities, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
+import { runCodexProcess, codexInput, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
 import * as copilot from './copilot.mjs';
-import { runCursorProcess, cursorInput, cursorCapabilities, classifyCursorError, cursorPreflight,
+import { runCursorProcess, cursorInput, classifyCursorError, cursorPreflight,
   unenforcedRules as cursorUnenforced, partialRules as cursorPartial, CURSOR_RULE_TERMS, cursorChat } from './cursor.mjs';
 import * as gemini from './gemini.mjs';
 import * as goose from './goose.mjs';
 import * as opencode from './opencode.mjs';
 import * as qwen from './qwen.mjs';
 
-export { CAPABILITY_KEYS, CAPABILITY_FALLBACKS, describeUnattachableMcp } from './capabilities.mjs';
+export { describeUnattachableMcp } from './mcp-attach.mjs';
 // #1144: the server boot reaps the agent process groups (superviseSpawn) a SIGKILLed host left running.
 export { reapAgentGroupsAtBoot } from '../agent-groups.mjs';
 
@@ -76,48 +76,48 @@ function withConnected(run) {
 // endpoint `connect` gave (`connected`), the settings `prepare` left (`extraSettings`), a chat self-test's `probe`.
 // `ownsGatewayRoute`: the adapter routes and meters a gateway connection itself (Claude Code: its model env, runViaBroker);
 // runStep does it for the rest.
-const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, input: claudeInput, capabilities: claudeCapabilities, run: runClaudeEngine, classifyError, prepare: claudePrepare, connect: claudeConnect,
+const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, input: claudeInput, run: runClaudeEngine, classifyError, prepare: claudePrepare, connect: claudeConnect,
   ownsGatewayRoute: true });
 // codex emits the normalized vocabulary itself (engines/codex.mjs). `preflight` is the
 // optional run-start check (the binary runs and is signed in); the Claude adapter has
 // its own (preflight.mjs).
 // `unenforcedRules(rules)`: the deny rules this engine cannot hold (the run gate refuses those unless allowed);
-// an engine without it holds every rule its `permissionRules` capability says it can.
+// an engine without it holds every rule its facts say it can (shared/harness/facts: `rules`).
 // `partialRules(rules)`: the deny rules it holds only in part (codex: command rules); the gate refuses those
 // unless allowed too, and the spawn still applies them; `ruleReach` says in words how far those rules reach, and
 // `ruleKind` what those rules are on this engine (the gate and the run log name them so).
 // `unattachableMcp(servers)`: the --mcp-config servers this engine cannot attach, as `{name, reason}` (reasons:
-// capabilities.mjs describeUnattachableMcp); the run gate refuses a registry copy among them and warns about the rest.
+// mcp-attach.mjs describeUnattachableMcp); the run gate refuses a registry copy among them and warns about the rest.
 // An engine without it attaches what Claude Code does.
 // `chat`: the adapter's chat descriptor (engines/chat-descriptor.mjs) — Chat runs on it, locked down (engines/chat.mjs).
-const codexAdapter = Object.freeze({ name: 'codex', connect: codexConnect, plan: codexPlan, input: codexInput, capabilities: codexCapabilities, run: runCodexProcess, classifyError: classifyCodexError, preflight: codexPreflight,
+const codexAdapter = Object.freeze({ name: 'codex', connect: codexConnect, plan: codexPlan, input: codexInput, run: runCodexProcess, classifyError: classifyCodexError, preflight: codexPreflight,
   unenforcedRules, partialRules, ruleReach: CODEX_COMMAND_RULE_REACH, ruleKind: 'command rules', unattachableMcp: codexMcpProblems, chat: codexChat });
 // The GitHub Copilot CLI (engines/copilot.mjs): emits the normalized vocabulary itself, like codex.
-const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectFor('copilot'), plan: copilotPlan, input: copilot.copilotInput, capabilities: copilot.copilotCapabilities, run: withConnected(copilot.runCopilotProcess),
+const copilotAdapter = Object.freeze({ name: 'copilot', connect: gatewayConnectFor('copilot'), plan: copilotPlan, input: copilot.copilotInput, run: withConnected(copilot.runCopilotProcess),
   classifyError: copilot.classifyCopilotError, preflight: copilot.copilotPreflight, unenforcedRules: copilot.unenforcedRules,
   partialRules: copilot.partialRules, ruleReach: copilot.COPILOT_COMMAND_RULE_REACH, ruleKind: 'command and write rules',
   unattachableMcp: copilot.copilotMcpProblems, chat: copilot.copilotChat });
 // cursor emits the normalized vocabulary itself (engines/cursor.mjs). Every rule it is given is partial (cursorRulePlan).
-const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, input: cursorInput, capabilities: cursorCapabilities, run: runCursorProcess, classifyError: classifyCursorError,
+const cursorAdapter = Object.freeze({ name: 'cursor', plan: cursorPlan, input: cursorInput, run: runCursorProcess, classifyError: classifyCursorError,
   preflight: cursorPreflight, unenforcedRules: cursorUnenforced, partialRules: cursorPartial,
   ruleReach: CURSOR_RULE_TERMS.reach, ruleKind: CURSOR_RULE_TERMS.kind, chat: cursorChat });
 // Gemini CLI and Qwen Code (engines/gemini.mjs, engines/qwen.mjs on the shared engines/gemini-family.mjs runner):
 // emit the normalized vocabulary themselves; command rules (and Gemini's path rules) are partial.
-const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor('gemini'), plan: geminiPlan, input: gemini.geminiInput, capabilities: gemini.geminiCapabilities, run: withConnected(gemini.runGeminiProcess),
+const geminiAdapter = Object.freeze({ name: 'gemini', connect: gatewayConnectFor('gemini'), plan: geminiPlan, input: gemini.geminiInput, run: withConnected(gemini.runGeminiProcess),
   classifyError: gemini.classifyGeminiError, preflight: gemini.geminiPreflight, unenforcedRules: gemini.unenforcedRules,
   partialRules: gemini.partialRules, ruleReach: gemini.GEMINI_RULE_TERMS.reach, ruleKind: gemini.GEMINI_RULE_TERMS.kind, chat: gemini.geminiChat });
-// Goose (engines/goose.mjs) emits the normalized vocabulary itself. It holds no permission rule (capability false).
-const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('goose'), plan: goosePlan, input: goose.gooseInput, capabilities: goose.gooseCapabilities, run: withConnected(goose.runGooseProcess),
+// Goose (engines/goose.mjs) emits the normalized vocabulary itself. It holds no permission rule (its facts: rules none).
+const gooseAdapter = Object.freeze({ name: 'goose', connect: gatewayConnectFor('goose'), plan: goosePlan, input: goose.gooseInput, run: withConnected(goose.runGooseProcess),
   classifyError: goose.classifyGooseError, preflight: goose.goosePreflight, unattachableMcp: goose.gooseMcpProblems, chat: goose.gooseChat });
 // OpenCode (engines/opencode.mjs) emits the normalized vocabulary itself; its rules ride OPENCODE_CONFIG_CONTENT.
-const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, input: opencode.opencodeInput, capabilities: opencode.opencodeCapabilities, run: withConnected(opencode.runOpencodeProcess),
+const opencodeAdapter = Object.freeze({ name: 'opencode', connect: gatewayConnectFor('opencode'), plan: opencodePlan, input: opencode.opencodeInput, run: withConnected(opencode.runOpencodeProcess),
   classifyError: opencode.classifyOpencodeError, preflight: opencode.opencodePreflight, unenforcedRules: opencode.unenforcedRules,
   partialRules: opencode.partialRules, ruleReach: opencode.OPENCODE_RULE_TERMS.reach, ruleKind: opencode.OPENCODE_RULE_TERMS.kind, chat: opencode.opencodeChat });
-const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, input: qwen.qwenInput, capabilities: qwen.qwenCapabilities, run: withConnected(qwen.runQwenProcess),
+const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qwen'), plan: qwenPlan, input: qwen.qwenInput, run: withConnected(qwen.runQwenProcess),
   classifyError: qwen.classifyQwenError, preflight: qwen.qwenPreflight, unenforcedRules: qwen.unenforcedRules,
   partialRules: qwen.partialRules, ruleReach: qwen.QWEN_RULE_TERMS.reach, ruleKind: qwen.QWEN_RULE_TERMS.kind, chat: qwen.qwenChat });
-// The mock stands in for Claude in tests and smokes, so it declares Claude's map.
-const mockAdapter = Object.freeze({ name: 'mock', input: mockInput, capabilities: claudeCapabilities, run: normalized(runMock), classifyError });
+// The mock stands in for Claude in tests and smokes.
+const mockAdapter = Object.freeze({ name: 'mock', input: mockInput, run: normalized(runMock), classifyError });
 
 const ENGINES = new Map([
   ['claude', claudeAdapter],
@@ -152,12 +152,12 @@ export function getEngine(name = 'claude', { mock = false } = {}) {
 }
 
 const mocks = new Map();
-/** The offline mock standing in for `engine` (the harness contract C7): it runs the mock, and carries the plan,
- *  capabilities and facts of the harness it stands in for, so a mock run shows that harness's gaps, not Claude Code's. */
+/** The offline mock standing in for `engine` (the harness contract C7): it runs the mock, and carries the plan
+ *  and facts of the harness it stands in for, so a mock run shows that harness's gaps, not Claude Code's. */
 function mockFor(engine) {
   if (engine === mockAdapter) return mockAdapter;
   if (!mocks.has(engine.name)) {
-    mocks.set(engine.name, Object.freeze({ ...mockAdapter, standsIn: engine.name, capabilities: engine.capabilities,
+    mocks.set(engine.name, Object.freeze({ ...mockAdapter, standsIn: engine.name,
       ...(engine.plan ? { plan: engine.plan } : {}), facts: HARNESS_FACTS[engine.name] }));
   }
   return mocks.get(engine.name);
