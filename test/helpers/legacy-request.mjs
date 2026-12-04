@@ -1,11 +1,10 @@
-// src/core/harness/legacy.mjs — SCAFFOLDING for the harness contract (removed in its last step): the 62 options
-// `runClaude` takes today, mapped onto a step request (harness/request.mjs) and back. A caller that still speaks the
-// old options goes in through `requestFromLegacy`; every adapter reads the request itself (its registry entry's
-// `input`). `legacyFromRequest` is the exact inverse of the way in, for test runners injected in place of the runner
-// and for the views that still read a request as the old options.
-import { makeRequest } from './request.mjs';
-import { accessFromLegacy, legacyFromAccess, mcpServersOf } from './access.mjs';
-import { rulesFromClaude, claudeRulesFrom } from './rules.mjs';
+// test/helpers/legacy-request.mjs — the runner's old options (the 63 keys runClaude took before the harness contract)
+// mapped onto a step request (src/core/harness/request.mjs) and back, for tests that still write or read that shape
+// (test/helpers/legacy-runner.mjs, legacy-views.mjs). A test that speaks the old options goes in through
+// `requestFromLegacy`; `legacyFromRequest` is the exact inverse, for fake runners and the old-shape views.
+import { makeRequest } from '../../src/core/harness/request.mjs';
+import { accessFromLegacy, lockdownOf, sandboxOf, mcpServersOf } from '../../src/core/harness/access.mjs';
+import { rulesFromClaude, claudeRulesFrom } from '../../src/core/harness/rules.mjs';
 
 /** Every option runClaude reads: the 61 it destructures, `mock` (read off the options by mockEnabled), and
  *  `coldRedispatch`, which only the session host reads (F20: no builder set it, so it never arrived). */
@@ -24,24 +23,28 @@ const KNOWN = new Set(LEGACY_OPTION_KEYS);
 /** The option keys of `o` that runClaude does not read. */
 export const unknownOptionKeys = (o) => Object.keys(o || {}).filter((k) => !KNOWN.has(k));
 
-const warnedKeys = new Set();
-/**
- * An option no harness reads was dropped without a word (F17, F20). Every way into a request names one: once as a
- * warning, or it throws with WORCA_STRICT_OPTIONS set (tools/test.mjs sets it for the suite).
- */
+/** An option no harness reads would be dropped without a word (F17, F20): the way into a request throws on it. */
 export function checkOptionKeys(o) {
   const unknown = unknownOptionKeys(o);
-  if (!unknown.length) return;
-  const strict = ['1', 'true', 'yes'].includes(String(process.env.WORCA_STRICT_OPTIONS ?? '').trim().toLowerCase());
-  if (strict) throw new TypeError(`runClaude: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')}`);
-  for (const k of unknown) {
-    if (warnedKeys.has(k)) continue;
-    warnedKeys.add(k);
-    console.warn(`[worca] runClaude: unknown option ${JSON.stringify(k)} is ignored`);
-  }
+  if (unknown.length) throw new TypeError(`requestFromLegacy: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => JSON.stringify(k)).join(', ')}`);
 }
 
 export { mcpServersOf };
+
+/** The older options back from neutral access: `{askLockdown?, sandbox?, mcpConfigPath?, mcpServerGrants?, strictMcpConfig?}`. */
+export function legacyFromAccess(access) {
+  if (!access) return {};
+  const out = {};
+  const askLockdown = lockdownOf(access);
+  if (access.level === 'locked' || Object.hasOwn(access, 'lockdownValue')) out.askLockdown = askLockdown;
+  const sandbox = sandboxOf(access);
+  if (sandbox !== undefined) out.sandbox = sandbox;
+  const mcp = access.mcp || {};
+  if (Object.hasOwn(mcp, 'configPath')) out.mcpConfigPath = mcp.configPath;
+  if (Object.hasOwn(mcp, 'grants')) out.mcpServerGrants = Array.isArray(mcp.grants) ? mcp.grants.map((g) => g.text) : mcp.grants;
+  if (Object.hasOwn(mcp, 'only')) out.strictMcpConfig = mcp.only;
+  return out;
+}
 
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 /** An object of the given entries without the undefined ones, or undefined when none is left. */

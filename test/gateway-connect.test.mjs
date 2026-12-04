@@ -18,7 +18,7 @@ import { _resetForTests } from '../src/core/db.mjs';
 import { gatewayConnect, gatewayOn, GATEWAY_FRONT_OF } from '../src/core/engines/gateway-connect.mjs';
 import { codexConnect } from '../src/core/engines/codex-connect.mjs';
 import { runStep } from '../src/core/harness/run-step.mjs';
-import { requestFromLegacy } from '../src/core/harness/legacy.mjs';
+import { requestFromLegacy } from './helpers/legacy-request.mjs';
 import { withRequest } from '../src/core/harness/request.mjs';
 import { _setGatewayFrontsForTests } from '../src/core/harness/connection.mjs';
 import { HARNESS_FAKES } from './helpers/harness-fakes.mjs';

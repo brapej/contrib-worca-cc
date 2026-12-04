@@ -1,14 +1,14 @@
 // test/helpers/spawn-snapshot.mjs — record, normalise and compare what a harness CLI receives (argv, stdin, the files the
-// adapter writes for it, the env it adds) and the two option shapes on the way there: what a caller hands the runner
-// and what the adapter's `run` gets. Lifted from test/claude-argv-snapshot.test.mjs and shared by the
+// adapter writes for it, the env it adds) and the two shapes on the way there: the step request runStep gets and what
+// the adapter's `run` gets. Lifted from test/claude-argv-snapshot.test.mjs and shared by the
 // test/harness-snapshot-*.test.mjs files, which pin every harness and every kind of caller so the harness contract
 // work can prove each change leaves every command line as it was.
 //
 // Fixtures: test/fixtures/argv-snapshots/<harness>/<case>.json (the CLI's side) and
-// test/fixtures/option-snapshots/{caller,request,adapter}/<case>.json (the options on the way). Two switches regenerate
+// test/fixtures/option-snapshots/{request,adapter}/<case>.json (the shapes on the way). Two switches regenerate
 // them, so a change to how callers build their calls can never also accept a change to what a CLI gets:
 //   UPDATE_ARGV_SNAPSHOTS=1    the CLI's side (what must not change while callers and adapters move onto requests)
-//   UPDATE_CALLER_SNAPSHOTS=1  what a caller hands the runner, the request runStep gets, the adapter's options (what moves)
+//   UPDATE_CALLER_SNAPSHOTS=1  the request runStep gets and the adapter's input (what moves)
 // Review the diff: UPDATE_…=1 WORCA_HOME=$(mktemp -d) node --test test/harness-snapshot-*.test.mjs
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -76,7 +76,7 @@ export function assertFixture(file, actual, leaks = [], { kind = 'argv' } = {}) 
   const sw = kind === 'caller' ? 'UPDATE_CALLER_SNAPSHOTS' : 'UPDATE_ARGV_SNAPSHOTS';
   assert.ok(existsSync(file), `${file}: no snapshot yet; regenerate with ${sw}=1 (see test/helpers/spawn-snapshot.mjs)`);
   assert.equal(text, readFileSync(file, 'utf8').replace(/\r\n/g, '\n'),
-    `${file}: ${kind === 'caller' ? 'what a caller hands the runner' : 'what the harness receives'} changed. If deliberate, review the diff and regenerate with ${sw}=1.`);
+    `${file}: ${kind === 'caller' ? 'the request or the adapter input' : 'what the harness receives'} changed. If deliberate, review the diff and regenerate with ${sw}=1.`);
 }
 
 /**
@@ -105,23 +105,21 @@ export function plainOptions(o, scrub) {
 }
 
 /**
- * Listen to the runner while `fn` runs: every caller option set (what reaches runClaude), every step request (what
- * runStep gets) and every adapter option set (what the adapter's run gets), in order.
- * @returns {Promise<{result:unknown, error:unknown, caller:object[], requests:object[], adapter:Array<{engine:string, opts:object}>}>}
+ * Listen to the runner while `fn` runs: every step request (what runStep gets) and every adapter input (what the
+ * adapter's run gets), in order.
+ * @returns {Promise<{result:unknown, error:unknown, requests:object[], adapter:Array<{engine:string, opts:object}>}>}
  */
 export async function tapRunner(fn) {
-  const caller = [];
   const requests = [];
   const adapter = [];
   const prev = _spawnTap.fn;
   _spawnTap.fn = (kind, a, b) => {
-    if (kind === 'caller') caller.push(a);
-    else if (kind === 'request') requests.push(a);
+    if (kind === 'request') requests.push(a);
     else adapter.push({ engine: a, opts: b });
   };
   try {
     let result; let error = null;
     try { result = await fn(); } catch (err) { error = err; }
-    return { result, error, caller, requests, adapter };
+    return { result, error, requests, adapter };
   } finally { _spawnTap.fn = prev; }
 }

@@ -1,22 +1,4 @@
 {
-  "caller": [
-    {
-      "allowedTools": [
-        "Read",
-        "Edit"
-      ],
-      "cwd": "<CWD>",
-      "mock": true,
-      "model": "sonnet",
-      "permissionMode": "acceptEdits",
-      "prompt": "MOCK_ROLE: generic-producer\nTASK",
-      "resumeSessionId": "sess-1",
-      "systemPrompt": "SYS",
-      "workspaceWriteTargets": [
-        "/abs/member"
-      ]
-    }
-  ],
   "requests": [
     {
       "access": {

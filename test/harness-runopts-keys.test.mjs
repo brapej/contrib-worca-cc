@@ -1,12 +1,12 @@
 // test/harness-runopts-keys.test.mjs — every option a pipeline step's runOpts can set is one the request shim maps
-// (harness/legacy.mjs LEGACY_OPTION_KEYS). A key runOpts gains and the shim does not know would reach no harness without
+// (test/helpers/legacy-request.mjs LEGACY_OPTION_KEYS). A key runOpts gains and the shim does not know would reach no harness without
 // a word (the F17 class): this builds runOpts over a matrix of contexts and fails on any such key.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { stepRequest } from '../src/core/phases.mjs';
 import { runOpts } from './helpers/legacy-views.mjs';
-import { LEGACY_OPTION_KEYS } from '../src/core/harness/legacy.mjs';
+import { LEGACY_OPTION_KEYS } from './helpers/legacy-request.mjs';
 
 const base = () => ({ projectDir: tmpdir(), pipelineDir: tmpdir(), claudeOpts: { mock: true }, node: { id: 'n_x', key: 'implementer', tools: ['Read'], fanOut: false } });
 
@@ -38,7 +38,7 @@ test('every key runOpts sets is one the request shim maps, and the request is bu
 test('the run manifest hashes what worca passed a step the same way as when steps spoke the older options (R10)', async () => {
   const { createHash } = await import('node:crypto');
   const { worcaSettingsHash } = await import('../src/core/graph/exec-manifest.mjs');
-  const { legacyFromRequest } = await import('../src/core/harness/legacy.mjs');
+  const { legacyFromRequest } = await import('./helpers/legacy-request.mjs');
   const sha = (t) => createHash('sha256').update(String(t)).digest('hex');
   for (const c of [{}, CONTEXTS[1], { mcpStrict: true, mcpDisallowed: ['mcp__a__b'] }, { claudeSettingSources: null }, { pluginsOff: true }]) {
     const ctx = { ...base(), ...c, claudeOpts: { ...base().claudeOpts, ...(c.claudeOpts || {}) } };

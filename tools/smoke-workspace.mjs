@@ -103,7 +103,7 @@ async function main() {
       return r;
     };
 
-    // §9.2 per-node cwd: `ctx.projectDir` is what phases.mjs passes to runClaude as
+    // §9.2 per-node cwd: `ctx.projectDir` is what phases.mjs passes to runStep as
     // `cwd`, so recording every execution ctx records every spawn's cwd.
     const nodeCwds = [];
     const origExecCtx = orch._execCtx.bind(orch);

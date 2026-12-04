@@ -1,18 +1,4 @@
 {
-  "caller": [
-    {
-      "cwd": "<CWD>",
-      "effort": "high",
-      "engine": "codex",
-      "mock": true,
-      "model": "gpt-5.5",
-      "prompt": "MOCK_ROLE: generic-producer\nTASK",
-      "systemPrompt": "SYS",
-      "writableDirs": [
-        "/abs/out"
-      ]
-    }
-  ],
   "requests": [
     {
       "access": {

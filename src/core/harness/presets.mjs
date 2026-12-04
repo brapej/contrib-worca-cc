@@ -26,7 +26,7 @@ export function textCallRequest(o) {
   const named = o.harness && o.harness !== defaultHarness();
   const access = o.level && o.level !== 'read' ? { ...NO_TOOLS_ACCESS, level: o.level } : NO_TOOLS_ACCESS;
   return makeRequest({
-    // The default harness is named by no option, as runClaude's callers always did.
+    // The default harness is named by no option, as the runner's callers always did.
     harness: named ? o.harness : undefined,
     bin: o.bin,
     task: some({ instructions: o.systemPrompt, prompt: o.prompt }),

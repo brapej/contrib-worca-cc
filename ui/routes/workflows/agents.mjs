@@ -70,7 +70,7 @@ app.post('/api/agents/generate', async (req, res) => {
 });
 
 // POST /api/agents/generate/stop  body:{genId} -> entry.orch.stop() (aborts the
-// in-flight runClaude; the engine's finally reaps its scratch dir); marks the
+// in-flight runStep; the engine's finally reaps its scratch dir); marks the
 // entry 'stopped'. Idempotent: an unknown/finished generation still returns ok.
 app.post('/api/agents/generate/stop', (req, res) => {
   const genId = req.body && typeof req.body.genId === 'string' ? req.body.genId : '';

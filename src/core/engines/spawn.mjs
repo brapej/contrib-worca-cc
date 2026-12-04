@@ -84,7 +84,7 @@ export function buildSpawnEnv(envScrub, envAllowlist, prefixes = ['ANTHROPIC_', 
 }
 
 /**
- * The run-level spawn env (runClaude's `spawnEnv`, wsmap D9) as it may reach a child: string
+ * The run-level spawn env (a step request's `isolation.env`, wsmap D9) as it may reach a child: string
  * values only, never a reserved key (isReservedModelEnvKey: PATH, HOME, NODE_OPTIONS, WORCA_*, …).
  * null when nothing survives, so the caller merges nothing. Pure + exported for testing.
  * @param {Record<string,*>|undefined} env

@@ -2,7 +2,8 @@
 // lockdown and sandbox of the other harnesses, and Claude Code's tool lists; and back, exactly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessFromLegacy, legacyFromAccess, grantFromClaude, mayWrite } from '../src/core/harness/access.mjs';
+import { accessFromLegacy, grantFromClaude, mayWrite } from '../src/core/harness/access.mjs';
+import { legacyFromAccess } from './helpers/legacy-request.mjs';
 
 test('precedence: a lockdown is locked, else a read-only sandbox is read, else write', () => {
   assert.equal(accessFromLegacy({ askLockdown: true, sandbox: 'read-only' }).level, 'locked');

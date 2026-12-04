@@ -6,8 +6,8 @@
 //                        such as _testing.runStep hands its runner a request)
 //   legacyOptionsOf(r)   a step request as old options, for a test that records what its runner was handed
 //   legacyRequest(o)     old options as a step request, for a test that hands a caller a request it wrote in the old shape
-import { runStep, _spawnTap } from '../../src/core/harness/run-step.mjs';
-import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/legacy.mjs';
+import { runStep } from '../../src/core/harness/run-step.mjs';
+import { requestFromLegacy, legacyFromRequest } from './legacy-request.mjs';
 
 /**
  * Run the runner's old options: they become one step request and run on its harness (or the offline mock).
@@ -15,7 +15,6 @@ import { requestFromLegacy, legacyFromRequest } from '../../src/core/harness/leg
  * @returns {Promise<{text:string, exitCode:number}>}
  */
 export async function runLegacy(o = {}) {
-  if (_spawnTap.fn) _spawnTap.fn('caller', o);
   return runStep(requestFromLegacy(withoutTurn(o)), turnOf(o));
 }
 

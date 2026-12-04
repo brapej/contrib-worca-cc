@@ -283,7 +283,7 @@ export function subagentHooksEnabled() {
  * "routing env applied" confirmation below is a separate, always-on line: it
  * fires only for a model env that carries an ANTHROPIC_* routing key, once per
  * distinct model + env, never per spawn.) Read directly in runClaudeProcess (not a
- * runClaude option) so it bypasses the runClaude→runClaudeProcess gate by construction.
+ * request field) so it bypasses the runStep→runClaudeProcess gate by construction.
  */
 export function debugSpawnEnabled() {
   return effectiveDebugSpawn().enabled;
