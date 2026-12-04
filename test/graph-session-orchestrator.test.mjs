@@ -14,6 +14,7 @@ import { _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { createSessionHosts } from '../src/core/session-host.mjs';
 import { fakePort, spec, decisions, gatedTransport, memberOpts, member } from './helpers/session-host-fakes.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 useTempHome(after);
 const SID = 's_aaaaaaaa';
@@ -221,12 +222,12 @@ test('v3 — C5: a verdict noted after close writes nothing (close waited for th
 test('v3 — C30 / C42: a degraded host resumes only a plain session it was told is its own (keepPlainSession)', async () => {
   const plain = [];
   const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port: fakePort(), transport: gatedTransport().transport,
-    plainRun: async (o) => { plain.push(o.resumeSessionId); return { text: 'P', exitCode: 0 }; } });
+    plainRun: asLegacyRunner(async (o) => { plain.push(o.resumeSessionId); return { text: 'P', exitCode: 0 }; }) });
   const host = hosts.hostFor('n_a');
   host._degrade('the main agent did not dispatch');
   host.keepPlainSession('P-own'); host.keepPlainSession(''); host.keepPlainSession(null);
   assert.deepEqual([...host.plainSessions], ['P-own'], 'only a real id is kept');
-  await host.run({ ...memberOpts(), resumeSessionId: 'P-own' }, member('n_a'));
-  await host.run({ ...memberOpts(), resumeSessionId: 'mock-host-1' }, member('n_a', 2));
+  await host.run(memberOpts({ resumeSessionId: 'P-own' }), member('n_a'));
+  await host.run(memberOpts({ resumeSessionId: 'mock-host-1' }), member('n_a', 2));
   assert.deepEqual(plain, ['P-own', undefined], 'its own session resumes; a host transcript never does (C30)');
 });

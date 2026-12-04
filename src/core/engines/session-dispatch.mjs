@@ -1,6 +1,8 @@
 // src/core/engines/session-dispatch.mjs — NEW. Task 27 writes only this part; Task 31 appends the rest below it.
 // The session host's dispatch contract (session groups, spec §5). A main agent that did not dispatch as told raises
 // SessionHostError; its stamped errorClass is what classifyError returns (recoverable-error.mjs:27: a stamp is authoritative).
+import { makeRequest, withRequest } from '../harness/request.mjs';
+import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';
 
 /** Watchdog codes (C1, C11, C20, Task 41). Every one classifies as `session_host`. */
 export const SESSION_HOST_CODES = Object.freeze(['SESSION_HOST_NO_DISPATCH', 'SESSION_HOST_MULTI_DISPATCH', 'SESSION_HOST_STRAY_TOOL',
@@ -67,19 +69,28 @@ export const dispatchMessage = ({ agentType, label }) =>
   + `a short description, the prompt "${CHILD_PROMPT}" and no other parameter. Dispatch again even if an earlier attempt exists. Then reply DONE.`;
 
 /** The member as ONE sub-agent definition (C4, C32), plus its own investigator definitions unchanged. */
-export function memberDefinition(opts, { executionId, attempt, label }, { dropFields = DROP_DEFINITION_FIELDS, baseTools = MEMBER_BASE_TOOLS } = {}) {
-  const o = opts || {};
+export function memberDefinition(request, { executionId, attempt, label }, { dropFields = DROP_DEFINITION_FIELDS, baseTools = MEMBER_BASE_TOOLS } = {}) {
+  const r = request || {};
   const agentType = agentTypeFor(executionId, attempt);
   const def = {
     description: `${label} (worca step)`,
-    prompt: `${o.systemPrompt || ''}${BRIEF_DIVIDER}${o.prompt || ''}`,
-    tools: uniq(o.allowedTools || [], o.mcpServerGrants || [], baseTools || []),
-    ...(o.model ? { model: o.model } : {}),
-    ...(o.effort ? { effort: o.effort } : {}),
+    prompt: `${r.task?.instructions || ''}${BRIEF_DIVIDER}${r.task?.prompt || ''}`,
+    tools: uniq(r.extras?.claude?.toolLists?.allowed || [], grantTexts(r.access) || [], baseTools || []),
+    ...(r.model?.id ? { model: r.model.id } : {}),
+    ...(r.model?.effort ? { effort: r.model.effort } : {}),
   };
   for (const f of dropFields || []) if (!KEEP_DEFINITION_FIELDS.has(f)) delete def[f];
-  return { agentType, definitions: { ...(o.agents || {}), [agentType]: def } };
+  return { agentType, definitions: { ...(r.delegation?.agents || {}), [agentType]: def } };
 }
+
+/** An access's MCP grants as Claude Code's tool names (`mcp__server__tool`), as its `--allowedTools` carries them. */
+const grantTexts = (access) => {
+  const mcp = access?.mcp;
+  if (!mcp || !Object.hasOwn(mcp, 'grants')) return undefined;
+  return Array.isArray(mcp.grants) ? mcp.grants.map((g) => g.text) : mcp.grants;
+};
+/** The entries of `o` that are set. */
+const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 /** The host's --model / --effort for one dispatch (C26). `undefined` = omit the flag. */
 export function hostFlagsFor({ settings, firstMemberModel, member, inherits = CHILD_INHERITS_PARENT } = {}) {
@@ -96,40 +107,70 @@ export function hostFlagsFor({ settings, firstMemberModel, member, inherits = CH
 export const SHARED_SESSION_PREAMBLE = 'You are working through a worca pipeline in one conversation. Each user message gives you your role for that step and its task. Follow the latest role only.';
 export const SHARED_ROLE_HEADING = '## Your role for this step\n\n';
 
-/** The options of one `shared` turn (Task 65): the member's own runOpts — its model, effort, tools and modelEnv unchanged
- *  (04 §5.1) — with its role moved into the user turn and the conversation resumed (none on its first turn). `shared: true`
- *  tells the offline host (mock-session.mjs) to run the member itself; the real transport drops it. */
-export function sharedTurnOpts(memberOpts, { hostSessionId } = {}) {
-  const m = memberOpts || {};
-  return { ...m, systemPrompt: SHARED_SESSION_PREAMBLE, prompt: `${SHARED_ROLE_HEADING}${m.systemPrompt || ''}\n\n${m.prompt || ''}`,
-    resumeSessionId: hostSessionId || undefined, shared: true };
+/** The request of one `shared` turn (Task 65): the member's own request — its model, effort, tools and model env
+ *  unchanged (04 §5.1) — with its role moved into the user turn and the conversation resumed (none on its first turn).
+ *  The host hands the transport `{ shared: true }` beside it: the offline host (mock-session.mjs) then runs the member
+ *  itself; the real transport runs it as a plain step. */
+export function sharedTurnRequest(member, { hostSessionId } = {}) {
+  const t = member?.task || {};
+  // The MCP servers are read from the member's config file at the turn, as every spawn reads them.
+  const mcp = member?.access?.mcp;
+  let access;
+  if (mcp) {
+    const { servers, ...rest } = mcp;
+    void servers;
+    const read = mcpServersOf(mcp.configPath);
+    const now = read !== undefined ? { ...rest, servers: read } : rest;
+    access = { mcp: Object.keys(now).length ? now : undefined };
+  }
+  return withRequest(member, { task: { instructions: SHARED_SESSION_PREAMBLE, prompt: `${SHARED_ROLE_HEADING}${t.instructions || ''}\n\n${t.prompt || ''}` },
+    session: { resume: hostSessionId || undefined }, ...(access ? { access } : {}) });
 }
 
-/** runClaude options for one host turn, built from the member's own runOpts (Task 31). */
-export function hostSpawnOpts(memberOpts, { hostSessionId, hostModel, hostEffort, definitions, maxBudgetUsd, hostToolsMode = HOST_TOOLS_MODE,
+/** The request of one host turn, built from the member's own request (Task 31): the run-level fields (its folder and git
+ *  state, MCP config, model env, env and identity, rules, skills, the try guard), the host's contract and dispatch
+ *  message, its model and effort, its tool lists, the member as a sub-agent definition, and its turn and spend caps.
+ *  The member's other fields (its prompt, tools, limits, billing, where it runs) stay out. The transport runs it with
+ *  the definitions in a file and the raw events (runStep's `turn`). */
+export function hostTurnRequest(member, { hostSessionId, hostModel, hostEffort, definitions, maxBudgetUsd, hostToolsMode = HOST_TOOLS_MODE,
   mainThreadGuard = null, dispatchText } = {}) {
-  const m = memberOpts || {};
-  const out = {};
-  for (const k of RUN_LEVEL_FIELDS) if (m[k] !== undefined) out[k] = m[k];
-  if (m.pluginsOff === true || m.tryGuard) for (const k of TRY_HOST_FIELDS) if (m[k] !== undefined) out[k] = m[k];
+  const r = member || {};
+  const w = r.workspace || {}; const i = r.isolation || {}; const mcp = r.access?.mcp || {}; const c = r.extras?.claude || {};
   const agentOnly = hostToolsMode === 'agent-only';
-  // v3 — agent-only: the host's --allowedTools is exactly Agent,Task. buildClaudeArgs unions mcpServerGrants into that
-  // list (claude.mjs:372-378), so the grants go; the MCP config stays (the children reach their servers through the host).
-  if (agentOnly) delete out.mcpServerGrants;
-  return Object.assign(out, {
-    systemPrompt: HOST_CONTRACT,
-    prompt: dispatchText,
-    resumeSessionId: hostSessionId || undefined,
-    model: hostModel || undefined,
-    effort: hostEffort || undefined,
-    allowedTools: agentOnly ? [...HOST_DISPATCH_TOOLS] : uniq(HOST_DISPATCH_TOOLS, m.allowedTools || []),
-    ...(agentOnly ? { tools: [...HOST_DISPATCH_TOOLS] } : {}),
-    spawnEnv: { ...(m.spawnEnv || {}), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' },
-    agents: definitions,
-    agentsViaFile: true,
-    forwardSubagentText: true,
-    maxTurns: HOST_MAX_TURNS,
-    ...(typeof maxBudgetUsd === 'number' && Number.isFinite(maxBudgetUsd) && maxBudgetUsd > 0 ? { maxBudgetUsd } : {}),
-    ...(mainThreadGuard ? { mainThreadGuard } : {}),
+  // Workflow tests 3b, Task 5 (M5): a Pretend try's host stays one (no user settings, the try guard), and keeps only its own
+  // MCP config, its sources and Worca's extra settings. An ordinary host does not take them.
+  const pluginsOff = i.userConfig === 'signInOnly' ? true : c.pluginsOff;
+  const tryHost = pluginsOff === true || !!i.outwardGuard;
+  const allowed = agentOnly ? [...HOST_DISPATCH_TOOLS] : uniq(HOST_DISPATCH_TOOLS, c.toolLists?.allowed || []);
+  const offered = agentOnly ? [...HOST_DISPATCH_TOOLS] : undefined;
+  // v3 — agent-only: the host's --allowedTools is exactly Agent,Task. buildClaudeArgs unions the MCP grants into that list
+  // (claude.mjs), so the grants go; the MCP config stays (the children reach their servers through the host).
+  const grants = agentOnly ? undefined : grantTexts(r.access);
+  const budget = typeof maxBudgetUsd === 'number' && Number.isFinite(maxBudgetUsd) && maxBudgetUsd > 0 ? maxBudgetUsd : undefined;
+  return makeRequest({
+    harness: r.harness,
+    bin: r.bin,
+    task: { instructions: HOST_CONTRACT, prompt: dispatchText },
+    workspace: { cwd: w.cwd, git: w.git, dirs: w.dirs, writeDirs: w.writeDirs },
+    access: accessFromLegacy({ allowedTools: allowed, tools: offered, mcpConfigPath: mcp.configPath, mcpServerGrants: grants,
+      strictMcpConfig: tryHost ? mcp.only : undefined, mcpServers: mcpServersOf(mcp.configPath) }),
+    rules: r.rules,
+    model: { id: hostModel || undefined, effort: hostEffort || undefined, env: r.model?.env },
+    session: { resume: hostSessionId || undefined },
+    limits: { turns: HOST_MAX_TURNS, spendUsd: budget },
+    delegation: { agents: definitions, sharedInstructions: r.delegation?.sharedInstructions },
+    context: { skills: r.context?.skills, memoryLoads: r.context?.memoryLoads },
+    isolation: { cleanEnv: i.cleanEnv, envAllow: i.envAllow, env: { ...(i.env || {}), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' }, runAs: i.runAs,
+      outwardGuard: i.outwardGuard, userConfig: pluginsOff === true ? 'signInOnly' : undefined, runLoadsUserSettings: i.runLoadsUserSettings },
+    observe: { redact: r.observe?.redact, subagentText: true },
+    extras: { claude: defined({
+      permissionMode: c.permissionMode,
+      toolLists: defined({ allowed, offered: offered && [...offered], withheld: c.toolLists?.withheld }),
+      mcpjsonProjectDir: c.mcpjsonProjectDir, permissionRules: c.permissionRules,
+      pluginsOff: pluginsOff !== undefined && pluginsOff !== true ? pluginsOff : undefined,
+      ...(tryHost ? { settingSources: c.settingSources, extraSettings: c.extraSettings } : {}),
+      ...(mainThreadGuard ? { mainThreadGuard } : {}),
+    }) },
+    test: { mock: r.test?.mock, mockWriteTargets: r.test?.mockWriteTargets },
   });
 }

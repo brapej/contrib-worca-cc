@@ -6,6 +6,7 @@ import { createSessionHosts, HOST_ROTATE_DISPATCHES, HOST_ROTATE_CONTEXT_TOKENS,
   HOST_GUARD_CONTEXT_FIELD, HOST_DEGRADE_AFTER } from '../src/core/session-host.mjs';
 import { runMockSession, _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { SID, spec, decisions, fakePort, member, mockMember, okFrames, framesTransport } from './helpers/session-host-fakes.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 import { HOST_MAX_TURNS } from '../src/core/engines/session-dispatch.mjs';
 import { RECOVERY_MAX_AUTO_ATTEMPTS } from '../src/core/failure-policy.mjs';
 import { sessionHostGuardSettings } from '../src/core/session-host-guard.mjs';
@@ -13,7 +14,7 @@ import { isTerminal } from '../src/core/failure-policy.mjs';
 
 beforeEach(() => { mockT.resetSessions(); mockT.behave = null; mockT.costFor = () => 0.25; });
 const seen = [];
-const spy = (o) => { seen.push(o); return runMockSession(o); };
+const spy = asLegacyRunner((o) => { seen.push(o); return runMockSession(o); });
 const build = (portOver = {}, limits = {}, extra = {}) => {
   const port = fakePort(portOver);
   const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: spy, limits, ...extra });
@@ -93,7 +94,7 @@ test('M-2 — a turn cut by --max-budget-usd exits 1 after its result: booked, t
 test('REVIEW FOCUS 2 / C30 — degrade after repeated watchdog failures: the next attempt runs as a plain spawn', async () => {
   const plain = [];
   const saved = [];
-  const { port, hosts, host } = build({ saveSnapshot: (sid, snap) => saved.push(snap) }, { degradeAfter: 3 }, { plainRun: async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; } });
+  const { port, hosts, host } = build({ saveSnapshot: (sid, snap) => saved.push(snap) }, { degradeAfter: 3 }, { plainRun: asLegacyRunner(async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; }) });
   mockT.behave = () => 'no-dispatch';
   for (let i = 1; i <= 3; i += 1) {
     await assert.rejects(host.run(mockMember('x:n_a:1'), member('n_a')), (e) => e.code === 'SESSION_HOST_NO_DISPATCH');
@@ -101,8 +102,8 @@ test('REVIEW FOCUS 2 / C30 — degrade after repeated watchdog failures: the nex
   }
   const deg = port.records.find((r) => r.kind === 'degrade');
   assert.deepEqual([deg.from, deg.to, deg.reason], ['subagents', 'separate', 'the main agent did not dispatch']);
-  assert.ok(port.audits.some((l) => /runs as separate sessions: the main agent did not dispatch/.test(l)));
-  const out = await host.run({ ...mockMember('x:n_a:1'), resumeSessionId: 'mock-host-1' }, member('n_a'));
+  assert.ok(port.audits.some((l) => /runs as separate sessions — the main agent did not dispatch/.test(l)));
+  const out = await host.run(mockMember('x:n_a:1', [], { resumeSessionId: 'mock-host-1' }), member('n_a'));
   assert.equal(out.text, 'PLAIN');
   assert.equal(plain[0].resumeSessionId, undefined, 'never --resume the host transcript as a plain spawn');
   assert.equal(hosts.snapshot()[SID].mode, 'separate');
@@ -253,7 +254,7 @@ test('v2 — a budget stop is not the main agent\'s fault (no degrade); a max-tu
 
 test('v2 — degrade: the default threshold, a waiter queued behind the failing turn runs plain, hostFor still answers, the reason sticks', async () => {
   const plain = [];
-  const { port, hosts, host } = build({}, {}, { plainRun: async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; } });
+  const { port, hosts, host } = build({}, {}, { plainRun: asLegacyRunner(async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; }) });
   mockT.behave = () => 'no-dispatch';
   for (let i = 0; i < HOST_DEGRADE_AFTER - 1; i += 1) await assert.rejects(host.run(mockMember('x:n_a:1'), member('n_a')));
   assert.equal(port.records.some((r) => r.kind === 'degrade'), false, 'one short of the threshold');
@@ -439,7 +440,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 test('v5 — after a degrade, the waiters queued behind the failing turn start plain side by side, not one behind the other', async () => {
   const started = [];
   const release = [];
-  const plainRun = (o) => new Promise((resolve) => { started.push(o); release.push(() => resolve({ text: 'PLAIN', exitCode: 0 })); });
+  const plainRun = asLegacyRunner((o) => new Promise((resolve) => { started.push(o); release.push(() => resolve({ text: 'PLAIN', exitCode: 0 })); }));
   let gates = 0;
   const { port, host } = build({ checkCostLimits: () => { gates += 1; } }, { degradeAfter: 1 }, { plainRun });
   mockT.behave = () => 'no-dispatch';
@@ -458,7 +459,7 @@ test('v5 — after a degrade, the waiters queued behind the failing turn start p
 
 test('v5 — a drained waiter still hears its own abort or a close that lands as it leaves the queue: it never starts', async () => {
   const plain = [];
-  const plainRun = async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; };
+  const plainRun = asLegacyRunner(async (o) => { plain.push(o); return { text: 'PLAIN', exitCode: 0 }; });
   const ac = new AbortController();
   const a = build({ onQueue: (x, q) => { if (!q && x === 'x:n_b:1') ac.abort(); } }, { degradeAfter: 1 }, { plainRun });
   mockT.behave = () => 'no-dispatch';
@@ -479,17 +480,17 @@ test('v5 — a drained waiter still hears its own abort or a close that lands as
 
 test('v5 — a degraded member\'s follow-up round resumes ITS OWN plain session; a host id is still never resumed as a plain spawn (C30, C42)', async () => {
   const plain = [];
-  const plainRun = async (o) => { plain.push(o); o.onEvent?.({ type: 'session', sessionId: `plain-${plain.length}` }); return { text: 'PLAIN', exitCode: 0 }; };
+  const plainRun = asLegacyRunner(async (o) => { plain.push(o); o.onEvent?.({ type: 'session', sessionId: `plain-${plain.length}` }); return { text: 'PLAIN', exitCode: 0 }; });
   const { host } = build({}, { degradeAfter: 1 }, { plainRun });
   mockT.behave = () => 'no-dispatch';
   await assert.rejects(host.run(mockMember('x:n_a:1'), member('n_a')));
   const ev = [];
-  await host.run({ ...mockMember('x:n_a:1', ev), resumeSessionId: 'mock-host-1' }, member('n_a'));
+  await host.run(mockMember('x:n_a:1', ev, { resumeSessionId: 'mock-host-1' }), member('n_a'));
   assert.equal(plain[0].resumeSessionId, undefined, 'the host transcript: never');
   assert.ok(ev.some((e) => e.type === 'session' && e.sessionId === 'plain-1'), 'the executor still hears the plain run\'s own events');
-  await host.run({ ...mockMember('x:n_a:1'), resumeSessionId: 'plain-1' }, member('n_a'));
+  await host.run(mockMember('x:n_a:1', [], { resumeSessionId: 'plain-1' }), member('n_a'));
   assert.equal(plain[1].resumeSessionId, 'plain-1', 'a follow-up round (questions, form answers) resumes the session the plain run started, as ungrouped');
-  await host.run({ ...mockMember('x:n_a:1'), resumeSessionId: 'someone-else' }, member('n_a'));
+  await host.run(mockMember('x:n_a:1', [], { resumeSessionId: 'someone-else' }), member('n_a'));
   assert.equal(plain[2].resumeSessionId, undefined, 'an id no plain run started here: dropped');
 });
 

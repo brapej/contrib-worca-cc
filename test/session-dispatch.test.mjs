@@ -1,9 +1,17 @@
-// test/session-dispatch.test.mjs — the host turn is built from the member's own runOpts; the brief rides only the agents file.
+// test/session-dispatch.test.mjs — the host turn is built from the member's own request; the brief rides only the agents file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentTypeFor, dispatchIdFor, turnIdFor, dispatchMessage, memberDefinition, hostSpawnOpts, hostFlagsFor,
+import { agentTypeFor, dispatchIdFor, turnIdFor, dispatchMessage, memberDefinition as memberDefinitionOf, hostTurnRequest, hostFlagsFor,
   HOST_CONTRACT, BRIEF_DIVIDER, HOST_MAX_TURNS, MEMBER_BASE_TOOLS } from '../src/core/engines/session-dispatch.mjs';
-import { planClaudeInvocation } from '../src/core/engines/claude.mjs';
+import { planClaudeInvocation, claudeInput } from '../src/core/engines/claude.mjs';
+import { legacyRequest, legacyOptionsOf } from './helpers/legacy-runner.mjs';
+
+// The builders take and give step requests. These tests write the member as the older options and read the host turn
+// back the same way; the argv is planned from the Claude adapter's input with the agents file on, as runStep's turn adds it.
+const memberDefinition = (opts, ids, o) => memberDefinitionOf(legacyRequest(opts), ids, o);
+const hostRequest = (member, x) => hostTurnRequest(legacyRequest(member), x);
+const hostSpawnOpts = (member, x) => legacyOptionsOf(hostRequest(member, x));
+const hostPlan = (request, dir) => planClaudeInvocation({ ...claudeInput(request), agentsViaFile: true }, { dir });
 
 test('ids: unique per attempt, sanitized, spec-shaped', () => {
   assert.equal(agentTypeFor('x:n_review:2', 1), 'worca-x-n_review-2-a1');
@@ -54,8 +62,9 @@ const MEMBER = { cwd: '/w', systemPrompt: 'SYS', prompt: 'TASK', allowedTools: [
   model: 'claude-opus-5-5', effort: 'high', agents: { a: {} }, resumeSessionId: 'old-host' };
 const DEFS = { 'worca-x-n_a-1-a1': { prompt: `SYS${BRIEF_DIVIDER}TASK` } };
 
-test('hostSpawnOpts: contract, dispatch, resume, hard limits, env; run-level fields kept; the brief never on the host argv', () => {
-  const h = hostSpawnOpts(MEMBER, { hostSessionId: 'H1', hostModel: 'claude-haiku-4-5', hostEffort: 'low', definitions: DEFS, maxBudgetUsd: 3.5, hostToolsMode: 'union', dispatchText: 'D' });
+test('hostTurnRequest: contract, dispatch, resume, hard limits, env; run-level fields kept; the brief never on the host argv', () => {
+  const req = hostRequest(MEMBER, { hostSessionId: 'H1', hostModel: 'claude-haiku-4-5', hostEffort: 'low', definitions: DEFS, maxBudgetUsd: 3.5, hostToolsMode: 'union', dispatchText: 'D' });
+  const h = legacyOptionsOf(req);
   assert.equal(h.systemPrompt, HOST_CONTRACT);
   assert.equal(h.prompt, 'D');
   assert.equal(h.resumeSessionId, 'H1');
@@ -64,7 +73,7 @@ test('hostSpawnOpts: contract, dispatch, resume, hard limits, env; run-level fie
   assert.equal(h.maxTurns, HOST_MAX_TURNS);
   assert.equal(h.maxBudgetUsd, 3.5);
   assert.equal(h.forwardSubagentText, true);
-  assert.equal(h.agentsViaFile, true);
+  assert.equal('agentsViaFile' in h, false, 'the agents file is the transport\'s turn switch, never a request field');
   assert.deepEqual(h.agents, DEFS, 'the member\'s own investigator map is replaced by the definitions');
   assert.deepEqual(h.allowedTools, ['Agent', 'Task', 'Read', 'Write']);
   assert.equal(h.tools, undefined);
@@ -74,13 +83,14 @@ test('hostSpawnOpts: contract, dispatch, resume, hard limits, env; run-level fie
   for (const k of ['cwd', 'mcpConfigPath', 'mcpServerGrants', 'permissionMode', 'addDirs', 'writableDirs', 'modelEnv', 'appendSubagentSystemPrompt', 'pluginDirs', 'permissionRules', 'envScrub', 'asAgent', 'engine', 'mock']) {
     assert.deepEqual(h[k], MEMBER[k], k);
   }
-  const plan = planClaudeInvocation(h, { dir: '/tmp/stage' });
+  const plan = hostPlan(req, '/tmp/stage');
   assert.ok(!plan.args.join('\u0000').includes('TASK') && !plan.args.join(' ').includes('SYS'), 'the brief rides the agents file only');   // v3: a substring check
 });
 
-test('hostSpawnOpts: first turn, bare member, no cap, agent-only tools, main-thread guard', () => {
+test('hostTurnRequest: first turn, bare member, no cap, agent-only tools, main-thread guard', () => {
   const guard = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'node guard.mjs' }] }] } };
-  const a = hostSpawnOpts(MEMBER, { hostSessionId: null, hostModel: undefined, hostEffort: undefined, definitions: DEFS, maxBudgetUsd: null, hostToolsMode: 'agent-only', mainThreadGuard: guard, dispatchText: 'D' });
+  const reqA = hostRequest(MEMBER, { hostSessionId: null, hostModel: undefined, hostEffort: undefined, definitions: DEFS, maxBudgetUsd: null, hostToolsMode: 'agent-only', mainThreadGuard: guard, dispatchText: 'D' });
+  const a = legacyOptionsOf(reqA);
   assert.equal(a.resumeSessionId, undefined);
   assert.equal(a.model, undefined);
   assert.equal(a.effort, undefined, 'C26: no --effort, so a bare member gets the CLI default');
@@ -88,7 +98,7 @@ test('hostSpawnOpts: first turn, bare member, no cap, agent-only tools, main-thr
   assert.deepEqual(a.tools, ['Agent', 'Task']);
   assert.equal(a.mcpServerGrants, undefined, 'v3: buildClaudeArgs would union the grants into --allowedTools');
   assert.equal(a.mcpConfigPath, MEMBER.mcpConfigPath, 'the MCP config stays');
-  const argv = planClaudeInvocation(a, { dir: '/tmp/stage6' }).args;
+  const argv = hostPlan(reqA, '/tmp/stage6').args;
   assert.equal(argv[argv.indexOf('--allowedTools') + 1], 'Agent,Task');
   assert.equal(argv[argv.indexOf('--tools') + 1], 'Agent,Task');
   assert.equal(a.maxBudgetUsd, undefined);

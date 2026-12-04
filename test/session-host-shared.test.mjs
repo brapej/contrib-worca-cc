@@ -15,7 +15,9 @@ import { SEED_TEMPLATES } from '../src/core/graph/seed-templates.mjs';
 import { tracePath, readTrace } from '../src/core/session-trace.mjs';
 import { _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { createSessionHosts, defaultTransport } from '../src/core/session-host.mjs';
-import { sharedTurnOpts, SHARED_SESSION_PREAMBLE, SHARED_ROLE_HEADING } from '../src/core/engines/session-dispatch.mjs';
+import { sharedTurnRequest, SHARED_SESSION_PREAMBLE, SHARED_ROLE_HEADING } from '../src/core/engines/session-dispatch.mjs';
+import { makeRequest } from '../src/core/harness/request.mjs';
+import { asLegacyRunner, legacyRequest, legacyOptionsOf } from './helpers/legacy-runner.mjs';
 import { createClaudeNormalizer } from '../src/core/engines/claude-events.mjs';
 import { createCodexNormalizer } from '../src/core/engines/codex.mjs';
 import { priceUsage } from '../src/core/session-cost.mjs';
@@ -198,25 +200,26 @@ function sharedTransport(play, { fail = () => null, hang = () => false } = {}) {
   };
   return { transport, calls };
 }
+// The fake transports read each turn's request as the older options (asLegacyRunner); members are written the same way.
 const sharedHost = (port, transport, limits = {}) => createSessionHosts({ specs: [spec(['n_a', 'n_b'], { mode: 'shared' })],
-  decisions: decisions('shared', { requested: 'shared', reason: 'chosen in the session settings' }), port, transport, limits }).hosts.get(SID);
-const memberOpts = (events = [], over = {}) => ({ cwd: tmpdir(), systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read'], model: M,
+  decisions: decisions('shared', { requested: 'shared', reason: 'chosen in the session settings' }), port, transport: asLegacyRunner(transport), limits }).hosts.get(SID);
+const memberOpts = (events = [], over = {}) => legacyRequest({ cwd: tmpdir(), systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read'], model: M,
   signal: new AbortController().signal, onEvent: (e) => events.push(e), engine: 'claude', ...over });
 const kinds = (port) => port.records.map((r) => r.kind);
 const ROLE = `${SHARED_ROLE_HEADING}SYS\n\nTASK`;
 
-test('sharedTurnOpts: the member\'s own options, the preamble as the system prompt, the role and the task in the user turn', () => {
+test('sharedTurnRequest: the member\'s own request, the preamble as the system prompt, the role and the task in the user turn', () => {
   const signal = new AbortController().signal;
   const onEvent = () => {};
   const m = { cwd: '/w', systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read'], model: M, effort: 'high', modelEnv: { ANTHROPIC_MODEL: 'x' },
     resumeSessionId: 'own', mcpServerGrants: ['mcp__s'], agents: { 'worca-investigator': { prompt: 'p' } }, signal, onEvent, mock: true, engine: 'codex' };
-  const before = { ...m };
-  assert.deepEqual(sharedTurnOpts(m, { hostSessionId: 'C1' }), { ...m, systemPrompt: SHARED_SESSION_PREAMBLE, prompt: ROLE, resumeSessionId: 'C1', shared: true });
-  assert.deepEqual(m, before, 'the member\'s runOpts are not changed');
-  assert.equal(sharedTurnOpts(m, { hostSessionId: null }).resumeSessionId, undefined, 'the conversation\'s first turn starts it');
-  assert.equal(Object.hasOwn(sharedTurnOpts(m), 'resumeSessionId'), true);
-  assert.equal(sharedTurnOpts(m).resumeSessionId, undefined, 'never the member\'s own session');
-  assert.deepEqual(sharedTurnOpts(null), { systemPrompt: SHARED_SESSION_PREAMBLE, prompt: `${SHARED_ROLE_HEADING}\n\n`, resumeSessionId: undefined, shared: true });
+  const req = legacyRequest(m);
+  assert.deepEqual(legacyOptionsOf(sharedTurnRequest(req, { hostSessionId: 'C1' })),
+    legacyOptionsOf(legacyRequest({ ...m, systemPrompt: SHARED_SESSION_PREAMBLE, prompt: ROLE, resumeSessionId: 'C1' })));
+  assert.deepEqual(legacyOptionsOf(req), legacyOptionsOf(legacyRequest(m)), 'the member\'s request is not changed');
+  assert.equal(sharedTurnRequest(req, { hostSessionId: null }).session?.resume, undefined, 'the conversation\'s first turn starts it');
+  assert.equal(sharedTurnRequest(req).session?.resume, undefined, 'never the member\'s own session');
+  assert.deepEqual(sharedTurnRequest(makeRequest({})).task, { instructions: SHARED_SESSION_PREAMBLE, prompt: `${SHARED_ROLE_HEADING}\n\n` });
   assert.equal(SHARED_SESSION_PREAMBLE, 'You are working through a worca pipeline in one conversation. Each user message gives you your role for that step and its task. Follow the latest role only.');
   assert.equal(SHARED_ROLE_HEADING, '## Your role for this step\n\n');
 });
@@ -436,15 +439,15 @@ test('the real transport: a shared turn is the member\'s own spawn, its events n
       const port = fakePort({ mock: false });
       const host = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { mode: 'shared' })], decisions: decisions('shared', { requested: 'shared' }), port }).hosts.get(SID);
       const ev = [];
-      const out = await host.run({ bin, cwd: dir, systemPrompt: 'SYS', prompt: 'TASK', permissionMode: 'acceptEdits', signal: new AbortController().signal,
-        onEvent: (e) => ev.push(e) }, member('n_a'));
+      const out = await host.run(legacyRequest({ bin, cwd: dir, systemPrompt: 'SYS', prompt: 'TASK', permissionMode: 'acceptEdits', signal: new AbortController().signal,
+        onEvent: (e) => ev.push(e) }), member('n_a'));
       assert.equal(out.text, 'DONE');
       assert.ok(ev.every((e) => !['system', 'assistant', 'user'].includes(e.type)), JSON.stringify(ev.map((e) => e.type)));
       assert.deepEqual(pick(ev.at(-1), ['type', 'text', 'costUsd', 'cumulativeCost', 'sessionBooked']), { type: 'result', text: 'DONE', costUsd: undefined, cumulativeCost: undefined, sessionBooked: true });
       assert.deepEqual(pick(port.booked[0], ['hostSessionId', 'cumulativeUsd', 'shared']), { hostSessionId: 'S1', cumulativeUsd: 0.25, shared: true });
       // A sub-agent host turn on the same transport still gets the raw frames its demux reads.
       const raw = [];
-      await defaultTransport({ bin, cwd: dir, systemPrompt: 'S', prompt: 'P', permissionMode: 'acceptEdits', onEvent: (e) => raw.push(e) });
+      await defaultTransport(legacyRequest({ bin, cwd: dir, systemPrompt: 'S', prompt: 'P', permissionMode: 'acceptEdits', onEvent: (e) => raw.push(e) }));
       assert.ok(raw.some((e) => e.type === 'system' && e.raw?.subtype === 'init'), JSON.stringify(raw.map((e) => e.type)));
     } finally {
       for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }

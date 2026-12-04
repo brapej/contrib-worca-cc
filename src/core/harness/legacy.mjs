@@ -43,7 +43,7 @@ export function checkOptionKeys(o) {
 }
 
 /** The keys the adapter's `run` gets, in the order runClaude handed them (every key, set or not). */
-export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch'].includes(k)));
+export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch', 'rawEvents', 'agentsViaFile'].includes(k)));
 
 export { mcpServersOf };
 
@@ -95,8 +95,8 @@ export function requestFromLegacy(o = {}, { readMcp = true } = {}) {
     extras: some({
       claude: some({
         permissionMode: o.permissionMode, toolLists, extraSettings: o.extraSettings, disableSlashCommands: o.disableSlashCommands,
-        mainThreadGuard: o.mainThreadGuard, mcpjsonProjectDir: o.mcpjsonProjectDir, settingSources: o.settingSources, rawEvents: o.rawEvents,
-        agentsViaFile: o.agentsViaFile, permissionRules: r.claude,
+        mainThreadGuard: o.mainThreadGuard, mcpjsonProjectDir: o.mcpjsonProjectDir, settingSources: o.settingSources,
+        permissionRules: r.claude,
         writeGuard: o.writeGuard !== undefined && !simpleWriteGuard ? o.writeGuard : undefined,
         pluginsOff: o.pluginsOff !== undefined && o.pluginsOff !== true ? o.pluginsOff : undefined,
       }),
@@ -134,8 +134,8 @@ export function legacyFromRequest(request = {}) {
     signal: request.control?.signal,
     billTo: b.payer, spawnKind: b.kind, runId: b.runId, threadId: b.threadId,
     permissionMode: c.permissionMode, extraSettings: c.extraSettings, disableSlashCommands: c.disableSlashCommands,
-    mainThreadGuard: c.mainThreadGuard, mcpjsonProjectDir: c.mcpjsonProjectDir, settingSources: c.settingSources, rawEvents: c.rawEvents,
-    agentsViaFile: c.agentsViaFile, serverAliasSeed: request.extras?.opencode?.serverAliasSeed,
+    mainThreadGuard: c.mainThreadGuard, mcpjsonProjectDir: c.mcpjsonProjectDir, settingSources: c.settingSources,
+    serverAliasSeed: request.extras?.opencode?.serverAliasSeed,
     mock: ts.mock, workspaceWriteTargets: ts.mockWriteTargets, argvInlineLimit: ts.argvInlineLimit,
   };
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];

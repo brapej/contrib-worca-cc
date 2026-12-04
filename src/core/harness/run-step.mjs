@@ -40,8 +40,10 @@ export function mockRequested(request) {
  * a harness a remote environment cannot run is refused (before the mock, so a mock run is refused with the same
  * words), the mock runs offline, the harness prepares (Claude Code: the `.mcp.json` approvals), its adapter runs.
  * @param {Readonly<object>} request  harness/request.mjs
+ * @param {{rawEvents?: boolean, agentsViaFile?: boolean}} [turn]  how a session host's turn runs on Claude Code (no request
+ *   field): its raw stream-json envelopes, its sub-agent definitions in a file. Only a real adapter's run gets it.
  */
-export async function runStep(request) {
+export async function runStep(request, turn = {}) {
   if (_spawnTap.fn) _spawnTap.fn('request', request);
   const engineName = request.harness;
   const harness = engineName || 'claude';
@@ -136,7 +138,7 @@ export async function runStep(request) {
     else if (connected !== undefined) opts.connected = connected;
   }
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
-  try { return await engine.run(opts); } finally { done(); }
+  try { return await engine.run(opts, turn); } finally { done(); }
 }
 
 const noop = () => {};

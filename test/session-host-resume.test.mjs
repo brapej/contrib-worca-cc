@@ -10,7 +10,7 @@ import { SEED_TEMPLATES } from '../src/core/graph/seed-templates.mjs';
 import { tracePath, readTrace } from '../src/core/session-trace.mjs';
 import { COLD_REDISPATCH_HEADER, COLD_FOLLOWUP_HEADER } from '../src/core/phases.mjs';
 import { createSessionHosts } from '../src/core/session-host.mjs';
-import { runMockSession, _testing as mockT } from '../src/core/engines/mock-session.mjs';
+import { runMockSession, runMockSessionStep, _testing as mockT } from '../src/core/engines/mock-session.mjs';
 import { _testing as execT } from '../src/core/graph/executor.mjs';
 import { runClaude } from '../src/core/claude-runner.mjs';
 import { pauseMidTurn, crashMidTurn, spec, decisions, fakePort, member, mockMember } from './helpers/session-host-fakes.mjs';
@@ -146,7 +146,7 @@ test('M-1 — a capped run resumed mid-session: the first resumed turn\'s budget
   const port = fakePort({ remainingBudgetUsd: () => 2 });
   const restore = { [SID]: { sid: SID, mode: 'subagents', engine: 'claude', hostEpoch: 1, hostSessionId: 'mock-host-9', turns: 2, dispatches: 2, rotations: 0, restarts: 0, attempts: {}, lastCumulativeUsd: 0.5, epochOpeningUsd: 0, status: 'paused' } };
   const seen = [];
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: (o) => { seen.push(o); return runMockSession(o); }, restore });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: asLegacyRunner((o) => { seen.push(o); return runMockSession(o); }), restore });
   assert.deepEqual(port.seeded, [['mock-host-9', 0.5]]);
   await hosts.hostFor('n_a').run(mockMember('x:n_a:1'), member('n_a')).catch(() => {});
   assert.ok(Math.abs(seen[0].maxBudgetUsd - 2.5) < 1e-9);
@@ -155,7 +155,7 @@ test('M-1 — a capped run resumed mid-session: the first resumed turn\'s budget
 test('C30 — a degraded session stays degraded across resume', async () => {
   const plain = [];
   const restore = { [SID]: { sid: SID, mode: 'separate', degradeReason: 'the main agent did not dispatch', engine: 'claude', hostEpoch: 1, hostSessionId: 'mock-host-9', turns: 3, dispatches: 3, rotations: 0, restarts: 0, attempts: { 'x:n_a:1': 3 }, consecutiveWatchdog: 3, lastCumulativeUsd: 0, status: 'paused' } };
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port: fakePort(), transport: runMockSession, plainRun: async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; }, restore });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port: fakePort(), transport: runMockSessionStep, plainRun: asLegacyRunner(async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; }), restore });
   assert.equal((await hosts.hostFor('n_a').run(mockMember('x:n_a:1'), member('n_a'))).text, 'P');
   assert.equal(plain.length, 1);
 });
@@ -163,7 +163,7 @@ test('C30 — a degraded session stays degraded across resume', async () => {
 // ── v2: the merge rules one by one (C28), on a trace a first host really wrote ──
 async function firstRun({ turns = 2, pauseLast = false } = {}) {
   const port = fakePort();
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSession });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSessionStep });
   for (let i = 1; i <= turns; i += 1) {
     const last = i === turns && pauseLast;
     const ac = new AbortController();
@@ -178,7 +178,7 @@ async function firstRun({ turns = 2, pauseLast = false } = {}) {
 const SID_V2 = 's_aaaaaaaa';
 const second = (port, restore, over = {}) => {
   const p2 = fakePort({ pipelineDir: port.pipelineDir, ...over });
-  const hosts = createSessionHosts({ specs: [spec()], decisions: over.decisions || decisions(), port: p2, transport: runMockSession, restore: { [SID_V2]: restore } });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: over.decisions || decisions(), port: p2, transport: runMockSessionStep, restore: { [SID_V2]: restore } });
   return { p2, hosts, host: hosts.hosts.get(SID_V2) };
 };
 
@@ -300,7 +300,7 @@ test('v2 — C19: a resumed run resolves its sessions again (the gate\'s line is
 // ── v3: a snapshot older than the trace after a crash (it is taken when an execution completes) ──
 async function liveRun(turns, behave = null) {
   const port = fakePort();
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSession });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSessionStep });
   const host = hosts.hosts.get(SID_V2);
   const snaps = [];
   for (let i = 1; i <= turns; i += 1) {
@@ -348,7 +348,7 @@ test('v3 — C30: a runtime degrade only the trace holds survives the crash (the
   assert.equal(recs.filter((r) => r.kind === 'degrade').length, 1);
   const plain = [];
   const p2 = fakePort({ pipelineDir: port.pipelineDir });
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port: p2, transport: runMockSession, plainRun: async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; },
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port: p2, transport: runMockSessionStep, plainRun: asLegacyRunner(async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; }),
     restore: { [SID_V2]: { ...snaps[0], status: 'running' } } });
   assert.equal(snaps[0].mode, 'subagents');
   const h = hosts.hosts.get(SID_V2);
@@ -516,7 +516,7 @@ function loseTraceFrom(path, cut) {
 test('v4 — the crash seam (C9): the snapshot rides with every booking, so a cut the rows already carried is never held again after a crash', async () => {
   const saved = [];
   const port = fakePort({ saveSnapshot: (sid, snap) => saved.push({ sid, snap, booked: port.booked.length }) });
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSession });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSessionStep });
   const host = hosts.hosts.get(SID_V2);
   mockT.behave = ({ turn }) => (turn === 1 ? 'host-error-after-member' : null);   // C12: accepted, its spend held as a cut
   await host.run(mockMember('x:n_a:1'), member('n_a', 1));
@@ -539,7 +539,7 @@ test('v4 — the crash seam (C9): a cut booked as an estimate (a rotate) is neve
   const saved = [];
   const port = fakePort({ saveSnapshot: (sid, snap) => saved.push({ snap, booked: port.booked.length }) });
   const limits = { rotateDispatches: 1 };
-  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSession, limits });
+  const hosts = createSessionHosts({ specs: [spec()], decisions: decisions(), port, transport: runMockSessionStep, limits });
   const host = hosts.hosts.get(SID_V2);
   mockT.behave = ({ turn }) => (turn === 1 ? 'host-error-after-member' : null);
   await host.run(mockMember('x:n_a:1'), member('n_a', 1));
@@ -552,7 +552,7 @@ test('v4 — the crash seam (C9): a cut booked as an estimate (a rotate) is neve
   assert.deepEqual([at.snap.openCut, at.snap.hostEpoch], [null, 1]);
   loseTraceFrom(tracePath(port.pipelineDir, SID_V2), (r) => r.kind === 'cost' && r.cut);   // the estimate's cost and the rotate lost
   const p2 = fakePort({ pipelineDir: port.pipelineDir });
-  const h2 = createSessionHosts({ specs: [spec()], decisions: decisions(), port: p2, transport: runMockSession, limits, restore: { [SID_V2]: { ...at.snap, status: 'running' } } }).hosts.get(SID_V2);
+  const h2 = createSessionHosts({ specs: [spec()], decisions: decisions(), port: p2, transport: runMockSessionStep, limits, restore: { [SID_V2]: { ...at.snap, status: 'running' } } }).hosts.get(SID_V2);
   assert.equal(h2.openCut, null);
   await h2.run(mockMember('x:n_b:1'), member('n_b', 1));
   assert.equal(p2.booked.filter((b) => Number.isFinite(b.cutEstimateUsd)).length, 0, 'the estimate is booked once');
@@ -563,7 +563,7 @@ test('C30 + C9 — a runtime degrade hands over a snapshot that already says sep
   const port = fakePort({ saveSnapshot: (sid, snap) => saved.push({ snap, booked: port.booked.length }) });
   const limits = { degradeAfter: 1 };
   const priced = spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' });                // a priced main agent: the cut is a real figure
-  const host = createSessionHosts({ specs: [priced], decisions: decisions(), port, transport: runMockSession, limits }).hosts.get(SID_V2);
+  const host = createSessionHosts({ specs: [priced], decisions: decisions(), port, transport: runMockSessionStep, limits }).hosts.get(SID_V2);
   await host.run(mockMember('x:n_a:1'), member('n_a', 1));
   mockT.behave = ({ turn }) => (turn === 2 ? 'two-dispatch' : null);                    // killed by the watchdog: its spend is held as a cut
   await host.run(mockMember('x:n_b:1'), member('n_b', 1)).catch(() => {});
@@ -580,8 +580,8 @@ test('C30 + C9 — a runtime degrade hands over a snapshot that already says sep
   loseTraceFrom(tracePath(port.pipelineDir, SID_V2), (r) => r.kind === 'cost' && r.cut);   // the crash: the estimate's cost and the degrade lost
   const plain = [];
   const p2 = fakePort({ pipelineDir: port.pipelineDir });
-  const h2 = createSessionHosts({ specs: [priced], decisions: decisions(), port: p2, transport: runMockSession, limits,
-    plainRun: async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; }, restore: { [SID_V2]: { ...at.snap, status: 'running' } } }).hosts.get(SID_V2);
+  const h2 = createSessionHosts({ specs: [priced], decisions: decisions(), port: p2, transport: runMockSessionStep, limits,
+    plainRun: asLegacyRunner(async (o) => { plain.push(o); return { text: 'P', exitCode: 0 }; }), restore: { [SID_V2]: { ...at.snap, status: 'running' } } }).hosts.get(SID_V2);
   assert.deepEqual([h2.mode, h2.degradeReason, h2.openCut], ['separate', 'the main agent did not dispatch', null], 'restored degraded, the cut not held again');
   assert.equal((await h2.run(mockMember('x:n_b:1'), member('n_b', 1))).text, 'P');
   assert.equal(plain.length, 1, 'the retry runs plain, never on the host whose cumulative holds the cut');

@@ -1,7 +1,7 @@
 // test/harness-snapshot-session.test.mjs — what the harness CLI receives for a session group's turn: a host turn
 // (`subagents`: the main agent dispatches the member as a sub-agent, Claude Code only) and a shared turn (`shared`: the
 // member's own spawn in one conversation, on the run's harness), through createSessionHosts with the production
-// transport (defaultTransport -> runClaude -> the adapter) against fake CLIs. The fake answers no dispatch, so a host
+// transport (defaultTransport -> runStep -> the adapter) against fake CLIs. The fake answers no dispatch, so a host
 // turn ends in a session-host error after the spawn: only what was spawned is pinned.
 //
 // Regenerating (after a DELIBERATE change, review the diff):
@@ -15,6 +15,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { createSessionHosts } from '../src/core/session-host.mjs';
 import { spec, decisions, fakePort, member, SID } from './helpers/session-host-fakes.mjs';
 import { tapRunner } from './helpers/spawn-snapshot.mjs';
+import { legacyRequest } from './helpers/legacy-runner.mjs';
 import { fakeClaude } from './helpers/fake-claude.mjs';
 import { HARNESS_FAKES, snapshotEnv, caseDir, caseScrubber, assertCase } from './helpers/harness-fakes.mjs';
 
@@ -51,7 +52,7 @@ for (const [label, c] of Object.entries(CASES)) {
     const host = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { mode: c.mode })], decisions: decisions(c.mode, { requested: c.mode, reason }), port }).hosts.get(SID);
     const opts = { cwd: workDir, systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read', 'Edit'], model: c.h.model, effort: 'high',
       signal: new AbortController().signal, onEvent: () => {}, engine: c.harness, bin: fake.bin, mock: false, permissionMode: 'acceptEdits' };
-    const tap = await tapRunner(() => host.run(opts, member('n_a')));
+    const tap = await tapRunner(() => host.run(legacyRequest(opts), member('n_a')));
     const rec = c.h.read(fake);
     assert.ok(rec, `${label}: the fake CLI was spawned (${tap.error?.message || 'no error'})`);
     assertCase({ harness: c.harness, name, rec, tap, scrub: caseScrubber([[workDir, '<WORK_DIR>'], [dir, '<FAKE_DIR>'], [port.pipelineDir, '<PIPELINE_DIR>']]), leaks: scratch });

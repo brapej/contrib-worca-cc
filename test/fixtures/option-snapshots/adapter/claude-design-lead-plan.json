@@ -7,7 +7,6 @@
         "<PROJECT_DIR>"
       ],
       "agents": "<undefined>",
-      "agentsViaFile": "<undefined>",
       "allowedTools": [
         "Read",
         "Write",
@@ -57,7 +56,6 @@
       "pluginDirs": "<undefined>",
       "pluginsOff": "<undefined>",
       "prompt": "Design the landing page.",
-      "rawEvents": "<undefined>",
       "readGuard": "<undefined>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",

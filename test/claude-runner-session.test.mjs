@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { buildClaudeArgs, runClaude } from '../src/core/claude-runner.mjs';
 import { checkRows } from './helpers/rows.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { legacyRequest } from './helpers/legacy-runner.mjs';
 
 const POSIX_SHIM = { skip: process.platform === 'win32' ? 'fake claude shim is a POSIX shell script (no .exe stand-in on Windows)' : false };
 
@@ -114,6 +115,6 @@ test('rawEvents: the raw envelopes reach onEvent unchanged; without it, only the
   assert.ok(norm.some((e) => e.type === 'tool' || e.type === 'subagent'));
   const { defaultTransport } = await import('../src/core/session-host.mjs');
   const viaHost = [];
-  await defaultTransport({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => viaHost.push(e) });
+  await defaultTransport(legacyRequest({ bin, prompt: 'hi', cwd: dir, onEvent: (e) => viaHost.push(e) }));
   assert.deepEqual(viaHost.map((e) => e.type), ['session', 'system', 'assistant', 'result'], 'a real host turn asks for the raw envelopes');
 });

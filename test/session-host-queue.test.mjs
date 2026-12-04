@@ -5,6 +5,7 @@ import { createSessionHosts, defaultTransport, SESSION_TRANSPORT } from '../src/
 import { isTerminal } from '../src/core/failure-policy.mjs';
 import { SID, spec, decisions, fakePort, memberOpts, member, gatedTransport } from './helpers/session-host-fakes.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { legacyRequest } from './helpers/legacy-runner.mjs';
 
 const make = (over = {}) => {
   const g = gatedTransport(); const port = fakePort();
@@ -79,7 +80,7 @@ test('v2 — an already-aborted signal rejects at once: nothing queued, nothing 
   const ac = new AbortController(); ac.abort();
   await assert.rejects(host.run(memberOpts({ signal: ac.signal }), member('n_a')), (e) => e.name === 'AbortError');
   assert.deepEqual([port.records.length, port.queued.length, g.calls.length], [2, 0, 0]);
-  const p = host.run({ ...memberOpts(), signal: undefined }, member('n_a')); await tick();
+  const p = host.run(memberOpts({ signal: undefined }), member('n_a')); await tick();
   assert.match(g.calls[0].hostOpts.prompt, /worca-x-n_a-1-a1/);
   assert.equal(g.calls[0].hostOpts.signal.aborted, false, 'the turn has its own signal even when the member has none');
   g.ok(0); assert.equal((await p).exitCode, 0);
@@ -109,7 +110,7 @@ test('v2 — the turn and dispatch records: ids, attempt, agentType, cold, the h
   const { g, port, host } = make();
   const p = host.run(memberOpts(), member('n_a')); await tick();
   g.ok(0); await p;
-  const p2 = host.run({ ...memberOpts(), resumeSessionId: 'old' }, member('n_a')); await tick();
+  const p2 = host.run(memberOpts({ resumeSessionId: 'old' }), member('n_a')); await tick();
   g.ok(1); await p2;
   const ts = port.records.filter((r) => r.kind === 'turn_start');
   assert.deepEqual(ts.map((r) => [r.turnId, r.maxTurns, r.hostModel, r.hostEffort]), [[`t:${SID}:1`, 4, null, null], [`t:${SID}:2`, 4, null, null]]);
@@ -188,8 +189,8 @@ test('v2 — a spec the gate decided nothing for runs separate', () => {
 
 test('v2 — defaultTransport plays a mock host turn offline, with the raw frames the demux routes', async () => {
   const frames = [];
-  const out = await defaultTransport({ mock: true, cwd: tmpDir('sess-dt-'), prompt: 'Dispatch with subagent_type "worca-x-n_a-1-a1".',
-    agents: { 'worca-x-n_a-1-a1': { prompt: 'SYS' } }, onEvent: (e) => frames.push(e) });
+  const out = await defaultTransport(legacyRequest({ mock: true, cwd: tmpDir('sess-dt-'), prompt: 'Dispatch with subagent_type "worca-x-n_a-1-a1".',
+    agents: { 'worca-x-n_a-1-a1': { prompt: 'SYS' } }, onEvent: (e) => frames.push(e) }));
   assert.equal(frames.find((f) => f.raw?.type === 'system')?.raw.subtype, 'init', 'a raw system/init envelope, not a normalized event');
   assert.equal(out.exitCode, 0);
 });
@@ -198,7 +199,7 @@ test('v2 — cold: any earlier attempt, a resumed row or a cold re-dispatch; the
   const { g, port, host } = make();
   const runs = [[{ resumeSessionId: 'S' }, member('n_a')], [{ coldRedispatch: true }, member('n_b')], [{}, { nodeId: 'n_a', executionId: 'x:n_a:2' }],
     [{}, { executionId: 'x:n_c:1' }]];
-  for (const [i, [over, m]] of runs.entries()) { const p = host.run({ ...memberOpts(), ...over }, m); await tick(); g.ok(i); await p; }
+  for (const [i, [over, m]] of runs.entries()) { const p = host.run(memberOpts(over), m); await tick(); g.ok(i); await p; }
   assert.deepEqual(port.records.filter((r) => r.kind === 'dispatch').map((r) => r.cold), [true, true, false, false]);
   assert.match(g.calls[2].hostOpts.prompt, /\(n_a\) now/);
   assert.match(g.calls[3].hostOpts.prompt, /\(x:n_c:1\) now/);
@@ -347,8 +348,8 @@ test('v5 — defaultTransport takes the mock from WORCA_MOCK alone (no opts.mock
   delete process.env.ORCH_MOCK;
   try {
     const frames = [];
-    const out = await defaultTransport({ cwd: tmpDir('sess-dt-'), prompt: 'Dispatch with subagent_type "worca-x-n_a-1-a1".',
-      agents: { 'worca-x-n_a-1-a1': { prompt: 'SYS' } }, onEvent: (e) => frames.push(e) });
+    const out = await defaultTransport(legacyRequest({ cwd: tmpDir('sess-dt-'), prompt: 'Dispatch with subagent_type "worca-x-n_a-1-a1".',
+      agents: { 'worca-x-n_a-1-a1': { prompt: 'SYS' } }, onEvent: (e) => frames.push(e) }));
     assert.equal(frames.find((f) => f.raw?.type === 'system')?.raw.subtype, 'init', 'the offline host, never runClaude\'s normalized mock (no Agent call there)');
     assert.equal(out.exitCode, 0);
   } finally {

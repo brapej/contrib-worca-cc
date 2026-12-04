@@ -36,8 +36,8 @@ import { factoryFallbackLines } from './factory-models.mjs';
 import { scriptNodeCtx, pythonMissingSentence } from '../shared/graph/script-meta.mjs';
 import { probePython } from './graph/python-probe.mjs';
 import { mediaToolProblems } from './graph/media-preflight.mjs';
-import { mockEnabled, runClaude } from './claude-runner.mjs';
-import { requestFromLegacy } from './harness/legacy.mjs';
+import { mockEnabled } from './claude-runner.mjs';
+import { runStep } from './harness/run-step.mjs';
 import { createSessionHosts } from './session-host.mjs';
 import { registryPortsFn } from './graph/registry-ports.mjs';
 import { applyAgreement, pendingAgreement, validateAgreement } from './requirements/attached-gate.mjs';
@@ -1171,7 +1171,7 @@ export class GraphOrchestrator extends RunHarness {
     // Session groups (Task 45): one SessionHost per session the gate resolved; the kill switch builds nothing (C36).
     this._sessions = !this._sessionsDisabled && this._sessionSpecs?.length
       ? createSessionHosts({ specs: this._sessionSpecs, decisions: this._sessionDecisions, port: this._sessionPort(),
-        plainRun: (o) => (executorTesting.runStep ? executorTesting.runStep(requestFromLegacy(o)) : runClaude(o)), restore: this._sessionRestore ?? null })
+        plainRun: (request) => (executorTesting.runStep || runStep)(request), restore: this._sessionRestore ?? null })
       : null;
 
     if (this._smallRunsMarked == null) this._smallRunsMarked = this._smallRunsMarkedNow();

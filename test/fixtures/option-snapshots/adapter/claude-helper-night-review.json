@@ -4,7 +4,6 @@
     "opts": {
       "addDirs": "<undefined>",
       "agents": "<undefined>",
-      "agentsViaFile": "<undefined>",
       "allowedTools": [
         "Read",
         "Grep",
@@ -75,7 +74,6 @@
       "pluginDirs": "<undefined>",
       "pluginsOff": "<undefined>",
       "prompt": "## Task\n\nT\n\n## Worca memory (the developer's stated preferences)\n\n(none recorded)\n\n## Criteria and weights\n\n## Questions\n\n- id: q1\n  question: undefined\n  options:\n    - \"a\"\n    - \"b\"",
-      "rawEvents": "<undefined>",
       "readGuard": "<undefined>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",

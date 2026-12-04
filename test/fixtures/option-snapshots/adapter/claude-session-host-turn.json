@@ -16,7 +16,6 @@
           ]
         }
       },
-      "agentsViaFile": true,
       "allowedTools": [
         "Agent",
         "Task",
@@ -53,7 +52,6 @@
       "pluginDirs": "<undefined>",
       "pluginsOff": "<undefined>",
       "prompt": "Dispatch sub-agent worca-x-n_a-1-a1 (n_a · cycle 1) now: call the Agent tool once, in the foreground, with subagent_type \"worca-x-n_a-1-a1\", a short description, the prompt \"Begin your step.\" and no other parameter. Dispatch again even if an earlier attempt exists. Then reply DONE.",
-      "rawEvents": true,
       "readGuard": "<undefined>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",

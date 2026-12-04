@@ -1,5 +1,6 @@
 // test/helpers/session-host-fakes.mjs — what every SessionHost test shares (session groups, Tasks 39–41): one session,
-// its run-start decision, a recording harness port, member runOpts and memberInfo, and a transport the test releases.
+// its run-start decision, a recording harness port, member step requests and memberInfo, and a transport the test releases.
+// The transports read each turn's request as the older options (asLegacyRunner), so the tests read what they always read.
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { splitCarried } from '../../src/core/session-cost.mjs';
@@ -10,6 +11,7 @@ import { getDb } from '../../src/core/db.mjs';
 import { _testing as mockT } from '../../src/core/engines/mock-session.mjs';
 import { gitDir } from './git-dir.mjs';
 import { tmpDir } from './tmp.mjs';
+import { asLegacyRunner, legacyRequest } from './legacy-runner.mjs';
 
 export const SID = 's_aaaaaaaa';
 
@@ -74,18 +76,21 @@ export function fakePort(over = {}) {
   return port;
 }
 
-/** A member's runOpts, as the executor builds them (`runOpts`), on the mock. */
-export function memberOpts({ signal = new AbortController().signal, events = [] } = {}) {
-  return { cwd: tmpdir(), systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read'], signal, onEvent: (e) => events.push(e), mock: true, engine: 'claude' };
+/** A member's step request, as the executor builds it, on the mock (written as the older options). `over` holds older
+ *  options that replace the defaults (`signal: undefined` runs without one); `executionId` only names the call. */
+export function memberOpts({ events = [], executionId, ...over } = {}) {
+  void executionId;
+  return legacyRequest({ cwd: tmpdir(), systemPrompt: 'SYS', prompt: 'TASK', allowedTools: ['Read'], signal: new AbortController().signal,
+    onEvent: (e) => events.push(e), mock: true, engine: 'claude', ...over });
 }
 
-/** A member's runOpts for the offline host (mock-session.mjs): a generic producer that writes `out.md` in its own dir, pinned to
+/** A member's step request for the offline host (mock-session.mjs), written as the older options: a generic producer that writes `out.md` in its own dir, pinned to
  *  Opus at high effort. `executionId` only names the call; the host reads the execution from `member()`. */
 export function mockMember(executionId, events = [], over = {}) {
   void executionId;
   const dir = tmpDir('turn-');
-  return { cwd: dir, systemPrompt: 'SYS\nMOCK_ROLE: generic-producer', prompt: `TASK\nMOCK_OUT: ${join(dir, 'out.md')}`, allowedTools: ['Read'],
-    signal: new AbortController().signal, onEvent: (e) => events.push(e), mock: true, engine: 'claude', model: 'claude-opus-5-5', effort: 'high', ...over };
+  return legacyRequest({ cwd: dir, systemPrompt: 'SYS\nMOCK_ROLE: generic-producer', prompt: `TASK\nMOCK_OUT: ${join(dir, 'out.md')}`, allowedTools: ['Read'],
+    signal: new AbortController().signal, onEvent: (e) => events.push(e), mock: true, engine: 'claude', model: 'claude-opus-5-5', effort: 'high', ...over });
 }
 
 /** memberInfo(full) (Task 45): a member that pins no model or effort of its own. */
@@ -110,7 +115,7 @@ export function okFrames({ agentType, hostSessionId = 'H1', callId = 'T1', model
  *  frame and resolves regardless). Otherwise it rejects with `fail(i)` when that gives an error, else resolves. Every call's hostOpts is kept in `calls`. */
 export function framesTransport(frames, { fail = () => null, race = false } = {}) {
   const calls = [];
-  const transport = async (hostOpts) => {
+  const transport = asLegacyRunner(async (hostOpts) => {
     const i = calls.length;
     calls.push(hostOpts);
     for (const raw of frames(hostOpts, i)) {
@@ -121,7 +126,7 @@ export function framesTransport(frames, { fail = () => null, race = false } = {}
     const err = fail(i);
     if (err) throw err;
     return { text: 'DONE', exitCode: 0 };
-  };
+  });
   return { transport, calls };
 }
 
@@ -130,7 +135,7 @@ export function framesTransport(frames, { fail = () => null, race = false } = {}
 export function gatedTransport() {
   const calls = [];
   let hosts = 0;
-  const transport = (hostOpts) => new Promise((resolve, reject) => { calls.push({ hostOpts, resolve, reject }); });
+  const transport = asLegacyRunner((hostOpts) => new Promise((resolve, reject) => { calls.push({ hostOpts, resolve, reject }); }));
   function ok(i, over = {}) {
     const { hostOpts, resolve } = calls[i];
     const agentType = /subagent_type "([^"]+)"/.exec(String(hostOpts.prompt))?.[1] ?? null;

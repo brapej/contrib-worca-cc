@@ -2,13 +2,14 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionHosts, HOST_CUT_COST_RESTORED, HOST_BUDGET_SUBTYPE, VANISHED_RE } from '../src/core/session-host.mjs';
-import { runMockSession, _testing as mockT, MOCK_HOST_USAGE, MOCK_MEMBER_USAGE } from '../src/core/engines/mock-session.mjs';
+import { runMockSessionStep, _testing as mockT, MOCK_HOST_USAGE, MOCK_MEMBER_USAGE } from '../src/core/engines/mock-session.mjs';
 import { priceUsage, usageTokens } from '../src/core/session-cost.mjs';
 import { SID, spec, decisions, fakePort, member, mockMember as mkMember, okFrames, framesTransport } from './helpers/session-host-fakes.mjs';
+import { asLegacyRunner } from './helpers/legacy-runner.mjs';
 
 beforeEach(() => { mockT.resetSessions(); mockT.behave = null; mockT.costFor = () => 0.25; mockT.resolvedModel = null; mockT.onMemberStart = null; });
 const build = (port = fakePort()) => {
-  const hosts = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' })], decisions: decisions(), port, transport: runMockSession });
+  const hosts = createSessionHosts({ specs: [spec(['n_a', 'n_b'], { hostModel: 'claude-haiku-4-5' })], decisions: decisions(), port, transport: runMockSessionStep });
   return { port, hosts, host: hosts.hostFor('n_a') };
 };
 
@@ -374,7 +375,7 @@ test('v2 — close("done") books the summary: totals, per-node member spend, tok
   near(c.epochChecks[0].harnessTotalUsd, 0.5022);
   assert.equal(HOST_BUDGET_SUBTYPE, 'error_max_budget_usd');
   const broken = fakePort({ bookTurn: () => { throw new Error('db down'); } });
-  const h2 = createSessionHosts({ specs: [spec()], decisions: decisions(), port: broken, transport: runMockSession }).hostFor('n_a');
+  const h2 = createSessionHosts({ specs: [spec()], decisions: decisions(), port: broken, transport: runMockSessionStep }).hostFor('n_a');
   assert.equal((await h2.run(mkMember('x:n_a:1', []), member('n_a'))).exitCode, 0);
   assert.ok(broken.logs.some((l) => l.level === 'warn' && /booking .* failed: db down/.test(l.text)));
   assert.equal(broken.records.some((r) => r.kind === 'cost'), false);
@@ -398,24 +399,24 @@ const hostWith = (transport, { port = fakePort(), settings = {}, limits = {}, de
 };
 
 test('sweep — a fresh host\'s snapshot is complete and null-filled; a junk spec is skipped; a bare decision and bare settings write nulls', () => {
-  const { hosts } = hostWith(runMockSession);
+  const { hosts } = hostWith(runMockSessionStep);
   assert.deepEqual(hosts.snapshot()[SID], { sid: SID, mode: 'subagents', degradeReason: null, engine: 'claude', hostEpoch: 1, hostSessionId: null,
     hostResolvedModel: null, turns: 0, dispatches: 0, epochDispatches: 0, rotations: 0, restarts: 0, attempts: {}, consecutiveWatchdog: 0,
     lastContextTokens: 0, lastCumulativeUsd: 0, epochOpeningUsd: 0, openCut: null, status: 'cold', pendingRotate: null });
   const port = fakePort(); delete port.engine;
   const bare = { sid: SID, members: ['n_a'], settings: { label: 'Bare' } };
-  const h = createSessionHosts({ specs: [null, { sid: 7 }, bare], decisions: new Map([[SID, { mode: 'separate' }]]), port, transport: runMockSession });
+  const h = createSessionHosts({ specs: [null, { sid: 7 }, bare], decisions: new Map([[SID, { mode: 'separate' }]]), port, transport: runMockSessionStep });
   assert.deepEqual([...h.hosts.keys()], [SID]);
   const [open, mode, deg] = port.records;
   assert.deepEqual([open.engine, open.hostModel, open.hostEffort, open.label, mode.requested, mode.reason, mode.engine, deg.from, deg.reason],
     [null, null, null, 'Bare', null, null, null, 'subagents', null]);
   assert.deepEqual([h.snapshot()[SID].degradeReason, h.snapshot()[SID].engine], [null, null]);
-  const set = hostWith(runMockSession, { settings: { hostModel: 'claude-haiku-4-5', hostEffort: 'medium' } });
+  const set = hostWith(runMockSessionStep, { settings: { hostModel: 'claude-haiku-4-5', hostEffort: 'medium' } });
   assert.deepEqual([set.port.records[0].hostModel, set.port.records[0].hostEffort], ['claude-haiku-4-5', 'medium']);
 });
 
 test('sweep — a record the trace could not write reaches nobody', async () => {
-  const { port, hosts, host } = hostWith(runMockSession);
+  const { port, hosts, host } = hostWith(runMockSessionStep);
   hosts.hosts.get(SID).trace.append = () => null;
   await host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.deepEqual(port.records.map((r) => r.kind), ['open', 'mode']);
@@ -437,7 +438,7 @@ test('sweep — the member\'s own usage events price a cut before its tool_resul
 });
 
 test('sweep — events: a member error is an `error` sub-agent event; a model mismatch re-announces the resolved model as an init', async () => {
-  const { host } = hostWith(runMockSession); const ev = [];
+  const { host } = hostWith(runMockSessionStep); const ev = [];
   mockT.behave = () => 'member-error';
   await assert.rejects(host.run(mkMember('x:n_a:1', ev), member('n_a')), /boom/);
   assert.equal(ev.find((e) => e.type === 'subagent' && e.event !== 'spawn').event, 'error');
@@ -466,13 +467,13 @@ test('sweep — a $0 turn keeps its zeros; the result\'s own counts and duration
   const te = rec(port, 'turn_end');
   assert.deepEqual([te.cumulativeUsd, te.deltaUsd, te.numTurns, te.durationMs, te.subtype], [0, 0, 0, 0, 'success']);
   mockT.behave = () => 'host-error-after-member';
-  const cut = hostWith(runMockSession);
+  const cut = hostWith(runMockSessionStep);
   await cut.host.run(mkMember('x:n_a:1', []), member('n_a'));
   const ce = rec(cut.port, 'turn_end');
   assert.deepEqual([ce.cumulativeUsd, ce.deltaUsd, ce.numTurns, ce.subtype], [null, null, null, null]);
   const ref = cut.port.stamped.at(-1).ref;
   assert.deepEqual([ref.costSource, typeof ref.memberTranscriptId], [null, 'string'], 'a cut turn\'s row: no booking yet');
-  const nd = hostWith(runMockSession);
+  const nd = hostWith(runMockSessionStep);
   mockT.behave = () => 'no-dispatch';
   await assert.rejects(nd.host.run(mkMember('x:n_a:1', []), member('n_a')), (e) => e.message === 'the main agent did not dispatch the step');
   assert.deepEqual([nd.port.booked[0].memberUsage, nd.port.stamped.at(-1).ref.memberTranscriptId, nd.port.stamped.at(-1).ref.memberAgentId], [null, null, null]);
@@ -480,7 +481,7 @@ test('sweep — a $0 turn keeps its zeros; the result\'s own counts and duration
 
 test('sweep — an engine without cost: a pending cut is never carried, no member spend is invented, close books its estimate as none', async () => {
   const port = fakePort({ engineCost: false });
-  const { hosts, host } = hostWith(runMockSession, { port });
+  const { hosts, host } = hostWith(runMockSessionStep, { port });
   mockT.behave = ({ turn }) => (turn === 1 ? 'host-error-after-member' : null);
   await host.run(mkMember('x:n_a:1', []), member('n_a'));
   await host.run(mkMember('x:n_b:1', []), member('n_b'));
@@ -491,7 +492,7 @@ test('sweep — an engine without cost: a pending cut is never carried, no membe
 });
 
 test('sweep — close: per-node spend includes carried and cut-estimate dollars; reconciled reads the turn checks; the trace is flushed', async () => {
-  const { port, hosts, host } = hostWith(runMockSession);
+  const { port, hosts, host } = hostWith(runMockSessionStep);
   mockT.behave = ({ turn }) => (turn === 1 ? 'host-error-after-member' : turn === 3 ? 'host-error-after-member' : null);
   await host.run(mkMember('x:n_a:1', []), member('n_a'));            // cut on n_a
   await host.run(mkMember('x:n_b:1', []), member('n_b'));            // carries it
@@ -506,21 +507,21 @@ test('sweep — close: per-node spend includes carried and cut-estimate dollars;
   assert.equal(readTraceSync(tracePath(port.pipelineDir, SID)).records.at(-1).kind, 'close', 'close() resolves after the trace is written');
   const bad = fakePort({ bookTurn: (b) => ({ deltaUsd: 0.25, memberUsd: 0.25, hostOverheadUsd: 0, costSource: 'harness', hostPriced: true, overridden: false, carried: null,
     reconcile: { ok: false, checks: [{ method: 'estimate', harnessUsd: 0.25, otherUsd: 1, tolerance: 0.15, ok: false }] } }) });
-  const b2 = hostWith(runMockSession, { port: bad });
+  const b2 = hostWith(runMockSessionStep, { port: bad });
   mockT.behave = null;
   await b2.host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.deepEqual([rec(bad, 'reconcile').ok, rec(bad, 'reconcile').checks.length], [false, 1]);
   await b2.hosts.close('done');
   assert.equal(rec(bad, 'close').reconciled, false);
   const plain = fakePort({ bookTurn: () => ({ deltaUsd: 0.25, memberUsd: 0.25, hostOverheadUsd: 0, costSource: 'harness', hostPriced: true, overridden: false, carried: null }) });
-  await hostWith(runMockSession, { port: plain }).host.run(mkMember('x:n_a:1', []), member('n_a'));
+  await hostWith(runMockSessionStep, { port: plain }).host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.deepEqual([rec(plain, 'reconcile').ok, rec(plain, 'reconcile').checks], [true, []], 'a booking without checks reconciles');
 });
 
 test('sweep — the epoch check: harness parts as booked; an overridden or bridge booking counts its Δ', async () => {
   const run = async (b) => {
     const port = fakePort({ bookTurn: () => ({ hostPriced: true, carried: null, reconcile: { ok: true, checks: [] }, ...b }) });
-    const { hosts, host } = hostWith(runMockSession, { port });
+    const { hosts, host } = hostWith(runMockSessionStep, { port });
     await host.run(mkMember('x:n_a:1', []), member('n_a'));
     await hosts.close('done');
     return rec(port, 'close').epochChecks[0];
@@ -534,13 +535,13 @@ test('sweep — the epoch check: harness parts as booked; an overridden or bridg
 test('sweep — a cut estimate the port could not book keeps its record (estimate, nulls); a member error resets the watchdog count', async () => {
   let n = 0;
   const port = fakePort({ bookTurn: (b) => { n += 1; if (Number.isFinite(b.cutEstimateUsd)) throw new Error('down'); return { deltaUsd: 0, memberUsd: 0, hostOverheadUsd: 0, costSource: 'harness' }; } });
-  const { hosts, host } = hostWith(runMockSession, { port });
+  const { hosts, host } = hostWith(runMockSessionStep, { port });
   mockT.behave = () => 'host-error-after-member';
   await host.run(mkMember('x:n_a:1', []), member('n_a'));
   await hosts.close('stopped');
   const cut = port.records.find((r) => r.kind === 'cost' && r.cut);
   assert.deepEqual([cut.costSource, cut.memberUsd, cut.hostOverheadUsd, n], ['estimate', null, null, 1]);
-  const w = hostWith(runMockSession);
+  const w = hostWith(runMockSessionStep);
   mockT.behave = ({ turn }) => (turn === 2 ? 'member-error' : 'no-dispatch');
   mockT.resetSessions();
   await assert.rejects(w.host.run(mkMember('x:n_a:1', []), member('n_a')));
@@ -550,7 +551,7 @@ test('sweep — a cut estimate the port could not book keeps its record (estimat
 });
 
 test('sweep — limits.cutCostRestored false: a cut is booked at once as an estimate, right after its turn_end; close has nothing left', async () => {
-  const { port, hosts, host } = hostWith(runMockSession, { limits: { cutCostRestored: false }, settings: { hostModel: 'claude-haiku-4-5' } });
+  const { port, hosts, host } = hostWith(runMockSessionStep, { limits: { cutCostRestored: false }, settings: { hostModel: 'claude-haiku-4-5' } });
   mockT.behave = () => 'host-error-after-member';
   await host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.deepEqual(port.records.slice(-2).map((r) => [r.kind, r.cut ?? null]), [['turn_end', null], ['cost', true]]);
@@ -562,7 +563,7 @@ test('sweep — limits.cutCostRestored false: a cut is booked at once as an esti
 });
 
 test('sweep — activeMs sums the turns\' wall time', async () => {
-  const { port, hosts, host } = hostWith(runMockSession);
+  const { port, hosts, host } = hostWith(runMockSessionStep);
   const ac = new AbortController();
   mockT.behave = () => 'hang';
   const p = host.run(mkMember('x:n_a:1', [], { signal: ac.signal }), member('n_a'));
@@ -577,13 +578,13 @@ test('sweep — activeMs sums the turns\' wall time', async () => {
 
 test('v3 — Stop ends the run before the killed host exits: close waits for the turn, books its cut, then writes close', async () => {
   const ac = new AbortController();
-  const slowKill = async (o) => {
+  const slowKill = asLegacyRunner(async (o) => {
     const [init, call, work] = okFrames({ agentType: typeOf(o) });
     for (const raw of [init, call, work]) o.onEvent({ type: raw.type, raw });
     await new Promise((resolve) => o.signal.addEventListener('abort', resolve, { once: true }));
     await new Promise((r) => setTimeout(r, 30));                          // a real CLI takes a moment to die after the kill
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-  };
+  });
   const { port, hosts, host } = hostWith(slowKill);
   const stopped = assert.rejects(host.run(mkMember('x:n_a:1', [], { signal: ac.signal }), member('n_a')), (e) => e.name === 'AbortError');
   await new Promise((r) => setImmediate(r));
@@ -714,14 +715,14 @@ test('v5 — a result with no cost on an engine that reports cost is held like a
   const costs = port.records.filter((r) => r.kind === 'cost');
   assert.deepEqual(costs.map((c) => [c.executionId, c.carriedBy ?? null]), [['x:n_a:1', `t:${SID}:2`], ['x:n_b:1', null]]);
   near(costs[0].memberUsd + costs[1].memberUsd + costs[1].hostOverheadUsd, port.records.filter((r) => r.kind === 'turn_end').at(-1).cumulativeUsd, 'Σ booked = the CLI\'s total, once');
-  const nr = hostWith(runMockSession, { limits: { cutCostRestored: false } });
+  const nr = hostWith(runMockSessionStep, { limits: { cutCostRestored: false } });
   mockT.resetSessions();
   mockT.behave = ({ turn }) => (turn === 1 ? 'no-cost' : null);
   await nr.host.run(mkMember('x:n_a:1', []), member('n_a'));
   await nr.host.run(mkMember('x:n_b:1', []), member('n_b'));
   assert.deepEqual(nr.port.records.filter((r) => r.kind === 'cost').map((c) => [c.carriedBy ?? null, c.cut ?? null]), [[`t:${SID}:2`, null], [null, null]],
     'a FINISHED turn\'s spend is in the next cumulative even when a killed one\'s is not: carried, never an estimate');
-  const last = hostWith(runMockSession);
+  const last = hostWith(runMockSessionStep);
   mockT.resetSessions();
   mockT.behave = () => 'no-cost';
   await last.host.run(mkMember('x:n_a:1', []), member('n_a'));
@@ -732,23 +733,23 @@ test('v5 — a result with no cost on an engine that reports cost is held like a
   near(fr.hosts.snapshot()[SID].openCut.cutUsd, priceUsage('claude-opus-5-5', { input_tokens: 5000, output_tokens: 700 }) + priceUsage('claude-haiku-4-5', { input_tokens: 1850 }),
     'its main agent priced from the result\'s own usage, as a booked turn is');
   assert.deepEqual(fr.hosts.snapshot()[SID].openCut.cutTokens, { in: 5000 + 1850, out: 700, cr: 0, cw: 0 }, 'and counted from it');
-  const copilot = hostWith(runMockSession, { port: fakePort({ engineCost: false, engine: 'copilot' }) });
+  const copilot = hostWith(runMockSessionStep, { port: fakePort({ engineCost: false, engine: 'copilot' }) });
   mockT.resetSessions();
   await copilot.host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.deepEqual([copilot.port.booked.length, copilot.hosts.snapshot()[SID].openCut], [1, null], 'an engine without cost: booked at once as none (blank)');
 });
 
 test('a session takes its harness from the run-start decision, else the run\'s', () => {
-  assert.equal(createSessionHosts({ specs: [spec()], decisions: decisions('separate', { engine: 'codex' }), port: fakePort(), transport: runMockSession }).hosts.get(SID).engine, 'codex');
-  assert.equal(createSessionHosts({ specs: [spec()], decisions: decisions('separate'), port: fakePort(), transport: runMockSession }).hosts.get(SID).engine, 'claude');
+  assert.equal(createSessionHosts({ specs: [spec()], decisions: decisions('separate', { engine: 'codex' }), port: fakePort(), transport: runMockSessionStep }).hosts.get(SID).engine, 'codex');
+  assert.equal(createSessionHosts({ specs: [spec()], decisions: decisions('separate'), port: fakePort(), transport: runMockSessionStep }).hosts.get(SID).engine, 'claude');
 });
 test('a session off the run\'s harness books its turns naming its own harness; a session on the run\'s books them as today', async () => {
-  const off = hostWith(runMockSession, { dec: decisions('subagents', { engine: 'codex' }) });
+  const off = hostWith(runMockSessionStep, { dec: decisions('subagents', { engine: 'codex' }) });
   await off.host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.ok(off.port.booked.length > 0);
   assert.ok(off.port.booked.every((b) => b.engine === 'codex'), JSON.stringify(off.port.booked.map((b) => b.engine)));
   mockT.resetSessions();
-  const on = hostWith(runMockSession);
+  const on = hostWith(runMockSessionStep);
   await on.host.run(mkMember('x:n_a:1', []), member('n_a'));
   assert.ok(on.port.booked.length > 0 && on.port.booked.every((b) => !('engine' in b)));
 });

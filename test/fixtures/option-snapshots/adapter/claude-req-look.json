@@ -4,7 +4,6 @@
     "opts": {
       "addDirs": "<undefined>",
       "agents": "<undefined>",
-      "agentsViaFile": "<undefined>",
       "allowedTools": [
         "Read",
         "Grep",
@@ -40,7 +39,6 @@
       "pluginDirs": "<undefined>",
       "pluginsOff": "<undefined>",
       "prompt": "What does this repo do?",
-      "rawEvents": "<undefined>",
       "readGuard": "<undefined>",
       "redactValues": "<undefined>",
       "resumeSessionId": "<undefined>",
