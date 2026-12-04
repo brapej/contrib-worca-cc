@@ -363,7 +363,7 @@ export function qwenConfigFiles(env = process.env) {
 /** The chat self-test on this qwen (engines/chat-selftest.mjs): OpenAI chat completions from a local endpoint. */
 export function qwenChatSelfTest({ bin = qwenDefaultBin(), ...o } = {}) {
   return chatSelfTest({
-    engine: 'qwen', label: 'Qwen Code', bin, run: runQwenProcess, protocol: 'openai',
+    engine: 'qwen', label: 'Qwen Code', bin, input: qwenInput, run: runQwenProcess, protocol: 'openai',
     probeEnv: (url) => ({ OPENAI_API_KEY: 'worca-self-test', OPENAI_BASE_URL: `${url}/v1`, OPENAI_MODEL: SELF_TEST_MODEL }),
     wireName: (server, tool) => `mcp__${server}__${tool}`, configFiles: qwenConfigFiles(), ...o,
   });

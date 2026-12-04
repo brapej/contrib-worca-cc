@@ -1,13 +1,10 @@
 // src/core/harness/run-step.mjs — run one step request on its harness (the harness contract, C1). Takes over the body of
 // runClaude: the harness checks a request must pass before anything starts, the offline mock, the harness's own
-// preparation, then its adapter. Until each adapter reads the request itself, it gets the older options
-// (harness/legacy.mjs adapterOptions), exactly as before.
+// preparation, then its adapter, which reads the request into its own input (its registry entry's `input`).
 import { envFlag } from '../model-env.mjs';
-import { DEFAULT_BIN } from '../engines/claude.mjs';
 import { getEngine } from '../engines/index.mjs';
 import { recordMockSpawn } from '../engines/mock.mjs';
 import { remoteEngineRefusal } from '../../shared/exec-env.mjs';
-import { adapterOptions } from './legacy.mjs';
 import { withRequest } from './request.mjs';
 import { sandboxOf } from './access.mjs';
 import { checkPlan } from './plan.mjs';
@@ -108,11 +105,10 @@ export async function runStep(request, turn = {}) {
     const refusal = connectionRefusal(connection, request.harness || defaultHarness());
     if (refusal) throw Object.assign(new Error(refusal), { errorClass: 'config' });
     const tag = connection.tag ?? request.billing?.runId;
-    const got = (await engine.connect(connection, { tag })) || {};
-    // Claude Code reads what it connected as its model env (engines/claude.mjs claudeInput); its broker route is its own.
-    if (!engine.reads) connected = got;
-    else if (engine.reads.includes('connected')) {
-      connected = got;
+    connected = (await engine.connect(connection, { tag })) || {};
+    // Claude Code reads what it connected as its model env (engines/claude.mjs claudeInput) and routes a gateway itself
+    // (its registry entry's `ownsGatewayRoute`); every other adapter's route and meter are set here.
+    if (!engine.ownsGatewayRoute) {
       const gateway = connection.kind === 'endpoint' && connection.via === 'gateway' && Object.keys(connected).length > 0;
       // With the credential broker on, the gateway's key becomes a token minted for this spawn (harness/broker-route.mjs);
       // Claude Code's adapter mints its own (engines/claude.mjs runViaBroker).
@@ -126,17 +122,9 @@ export async function runStep(request, turn = {}) {
       }
     }
   }
-  // The adapter's own input. An adapter that reads the request builds it (its registry entry's `input`; `hooks` carries
-  // what is no request field). The rest still get the older options: only the fields they read (their entry's `reads`;
-  // Claude Code reads them all).
-  let opts;
-  if (typeof engine.input === 'function') opts = engine.input(step, { ...(connected !== undefined ? { connected } : {}), extraSettings });
-  else {
-    opts = adapterOptions(step, { adapterName: engine.name, defaultBin: DEFAULT_BIN, extraSettings, ...(engine.reads ? { reads: engine.reads } : {}) });
-    if (!engine.reads) { if (connected?.env) opts.modelEnv = connected.env; }
-    // `connected` is no field of the request: set once the adapter connected the model.
-    else if (connected !== undefined) opts.connected = connected;
-  }
+  // The adapter's own input, from the request (its registry entry's `input`); `hooks` carries what is no request field:
+  // the endpoint it connected, the settings its preparation left.
+  const opts = engine.input(step, { ...(connected !== undefined ? { connected } : {}), extraSettings });
   if (_spawnTap.fn) _spawnTap.fn('adapter', engine.name, opts);
   try { return await engine.run(opts, turn); } finally { done(); }
 }

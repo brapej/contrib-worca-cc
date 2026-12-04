@@ -1,9 +1,8 @@
 // src/core/harness/legacy.mjs — SCAFFOLDING for the harness contract (removed in its last step): the 62 options
-// `runClaude` takes today, mapped onto a step request (harness/request.mjs) and back. Every caller still speaks the
-// old options until it builds requests itself, and every adapter still reads them until it reads the request: the
-// runner converts in (`requestFromLegacy`) and out (`adapterOptions`), so what each adapter gets stays exactly what it
-// got before (test/fixtures/option-snapshots/adapter). `legacyFromRequest` is the exact inverse of the way in, for
-// test runners injected in place of the runner.
+// `runClaude` takes today, mapped onto a step request (harness/request.mjs) and back. A caller that still speaks the
+// old options goes in through `requestFromLegacy`; every adapter reads the request itself (its registry entry's
+// `input`). `legacyFromRequest` is the exact inverse of the way in, for test runners injected in place of the runner
+// and for the views that still read a request as the old options.
 import { makeRequest } from './request.mjs';
 import { accessFromLegacy, legacyFromAccess, mcpServersOf } from './access.mjs';
 import { rulesFromClaude, claudeRulesFrom } from './rules.mjs';
@@ -41,9 +40,6 @@ export function checkOptionKeys(o) {
     console.warn(`[worca] runClaude: unknown option ${JSON.stringify(k)} is ignored`);
   }
 }
-
-/** The keys the adapter's `run` gets, in the order runClaude handed them (every key, set or not). */
-export const ADAPTER_OPTION_KEYS = Object.freeze(LEGACY_OPTION_KEYS.filter((k) => !['engine', 'mock', 'workspaceWriteTargets', 'mcpjsonProjectDir', 'coldRedispatch', 'rawEvents', 'agentsViaFile'].includes(k)));
 
 export { mcpServersOf };
 
@@ -142,40 +138,5 @@ export function legacyFromRequest(request = {}) {
   return out;
 }
 
-const noop = () => {};
-
 /** Whether an access says no built-in tool of any kind (every switch off): Claude Code's `--tools ""`. */
 const noBuiltins = (a) => !!a && ['shell', 'search', 'web', 'subagents', 'skills'].every((k) => a[k] === false);
-
-/**
- * What the adapter's `run` gets for a request: the keys it reads (`reads`, its registry entry's; every key of
- * ADAPTER_OPTION_KEYS for Claude Code), undefined ones included, runClaude's defaults applied, the Claude default
- * binary only for Claude Code or a caller's own `bin`, and `extraSettings` as the run's preparation left it.
- * @param {object} request
- * @param {{adapterName:string, defaultBin:string, extraSettings?:object}} o  `extraSettings`: the prepared settings
- *   (the Claude adapter's `.mcp.json` approvals); absent: the request's own
- */
-export function adapterOptions(request, { adapterName, defaultBin, extraSettings, reads = ADAPTER_OPTION_KEYS } = {}) {
-  const L = legacyFromRequest(request);
-  const withDefaults = {
-    ...L,
-    cwd: L.cwd ?? process.cwd(), systemPrompt: L.systemPrompt ?? '', prompt: L.prompt ?? '', permissionMode: L.permissionMode ?? 'acceptEdits',
-    onEvent: L.onEvent ?? noop, noGit: L.noGit ?? false,
-    // A non-Claude harness has its own default binary: only a caller's explicit `bin` reaches it (the Claude default must not).
-    bin: adapterName === 'claude' || L.bin ? (L.bin ?? defaultBin) : undefined,
-    extraSettings: extraSettings !== undefined ? extraSettings : L.extraSettings,
-    // worca's own deny rules (harness/rules.mjs), for the adapters that read them instead of Claude Code's list.
-    rules: request.rules,
-    // What the agent may do (harness/access.mjs), for the adapters that read it instead of `sandbox` + `askLockdown`.
-    access: request.access,
-  };
-  // `connected` is no field of the request: runStep sets it once the adapter connected the model (harness/connection.mjs).
-  return Object.fromEntries(reads.filter((k) => k !== 'connected').map((k) => [k, withDefaults[k]]));
-}
-
-/** What the offline mock engine's `run` gets: the eight fields it reads, runClaude's defaults applied. */
-export function mockOptions(request) {
-  const L = legacyFromRequest(request);
-  return { cwd: L.cwd ?? process.cwd(), systemPrompt: L.systemPrompt ?? '', prompt: L.prompt ?? '', onEvent: L.onEvent ?? noop,
-    signal: L.signal, resumeSessionId: L.resumeSessionId, workspaceWriteTargets: L.workspaceWriteTargets, permissionMode: L.permissionMode ?? 'acceptEdits' };
-}

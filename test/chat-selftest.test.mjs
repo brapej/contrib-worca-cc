@@ -9,6 +9,8 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { judgeSelfTest, startStubEndpoint, chatSelfTest, resetChatSelfTests, configFingerprint, SELF_TEST_MODEL, PROBE_COPY } from '../src/core/engines/chat-selftest.mjs';
 import { PROBE_TOOLS, PROBE_ANSWER } from '../src/core/engines/chat-probe-mcp.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+import { qwenInput } from '../src/core/engines/qwen.mjs';
+import { lockdownOf } from '../src/core/harness/access.mjs';
 
 useTempHome(after);
 const dirs = [];
@@ -89,7 +91,7 @@ const fakeEngine = ({ offer = BOTH, obeys = [] } = {}) => {
   const runs = [];
   const run = async (o) => {
     runs.push(o);
-    assert.equal(o.askLockdown, true);
+    assert.equal(lockdownOf(o.access), true, 'a chat\'s locked-down request');
     assert.equal(o.model, SELF_TEST_MODEL);
     const cfg = JSON.parse(readFileSync(o.mcpConfigPath, 'utf8'));
     const base = o.probe.env.OPENAI_BASE_URL;
@@ -110,7 +112,7 @@ const fakeEngine = ({ offer = BOTH, obeys = [] } = {}) => {
   };
   return { run, runs };
 };
-const opts = (o) => ({ engine: 'qwen', label: 'Qwen Code', bin: '/x/qwen', protocol: 'openai', wireName: wire, version: async () => '0.26.1',
+const opts = (o) => ({ engine: 'qwen', label: 'Qwen Code', bin: '/x/qwen', input: qwenInput, protocol: 'openai', wireName: wire, version: async () => '0.26.1',
   probeEnv: (url) => ({ OPENAI_BASE_URL: `${url}/v1` }), ...o });
 
 test('a locked-down engine passes, and the pass is kept per binary, version and user config', async () => {

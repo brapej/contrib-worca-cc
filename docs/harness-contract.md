@@ -23,7 +23,7 @@ and under which limits, in Worca's own words, not in any harness's flags:
 | `billing` | who pays, and the run or chat it belongs to |
 
 `runStep` (`src/core/harness/run-step.mjs`) takes a request, checks it against the harness's **plan**, connects the
-model, and hands each adapter only the fields it reads.
+model, and lets each adapter read the request into its own input.
 
 ## Plans: how far a harness holds a request
 
@@ -121,12 +121,14 @@ A ninth harness needs these pieces. Worca stops at load if the facts and the reg
 1. **Facts.** Copy one file in `src/shared/harness/facts/` and fill it in: label, the command-line tool and the lowest
    version you checked, the flags Worca sends, efforts, sign-in, sandbox, `endpoint` (leave `gateway` empty) and
    `drivers`. Add it to `src/shared/harness/index.mjs`. The field meanings are listed at the top of that file.
-2. **Adapter.** `src/core/engines/<harness>.mjs`: `run(opts)` that spawns the tool through `superviseSpawn` and emits
-   Worca's events (`src/core/engines/events.mjs`); a `preflight` that runs the version and flag check
-   (`cli-support.mjs`); `classifyError`. Read `rules` and `access` from the request, not Claude Code's options.
+2. **Adapter.** `src/core/engines/<harness>.mjs`: `input(request, hooks)` that reads the request into the tool's own
+   input (start from `commonInput` in `src/core/harness/adapter-input.mjs`; `hooks` brings the connected endpoint);
+   `run(input)` that spawns the tool through `superviseSpawn` and emits Worca's events (`src/core/engines/events.mjs`);
+   a `preflight` that runs the version and flag check (`cli-support.mjs`); `classifyError`. Read `rules` and `access`
+   from the request, not Claude Code's options.
 3. **Plan.** `src/core/engines/<harness>-plan.mjs`: for every request field, held, partly, worca, dropped or refused.
    Refuse what the tool cannot do safely rather than drop it.
-4. **Registry.** Add the adapter, its plan, the fields it reads (`reads`) and, if it can reach the gateway, `connect`
+4. **Registry.** Add the adapter, its plan, its `input` and, if it can reach the gateway, `connect`
    (`src/core/engines/gateway-connect.mjs`) to `src/core/engines/index.mjs`.
 5. **Tests.** A fake of the tool in `test/helpers/` that answers `--version` and `--help` and records what it was
    handed; snapshot cases in `test/helpers/harness-fakes.mjs` and the `test/harness-snapshot-*` files; then
