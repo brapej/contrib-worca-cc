@@ -553,6 +553,18 @@ function abortIfNeeded(signal) {
 /**
  * Offline mock: emits a few log lines and performs role-appropriate writes.
  */
+/**
+ * The mock's input from a step request (harness/request.mjs): the eight fields it reads, the runner's defaults applied.
+ * The instructions' mode and the file limits are not among them: there is no system prompt to replace and no tool
+ * call to guard. `test.mockWriteTargets`: the files a mock writer role writes.
+ * @param {Readonly<object>} request
+ */
+export function mockInput(request) {
+  return { cwd: request.workspace?.cwd ?? process.cwd(), systemPrompt: request.task?.instructions ?? '', prompt: request.task?.prompt ?? '',
+    onEvent: request.observe?.onEvent ?? (() => {}), signal: request.control?.signal, resumeSessionId: request.session?.resume,
+    workspaceWriteTargets: request.test?.mockWriteTargets, permissionMode: request.extras?.claude?.permissionMode ?? 'acceptEdits' };
+}
+
 export async function runMock({ cwd, systemPrompt, prompt, onEvent, signal, resumeSessionId, workspaceWriteTargets, permissionMode }) {
   abortIfNeeded(signal);
   // Ask Worca mock role (ask-worca-design.md §6.7): detected from the SYSTEM PROMPT

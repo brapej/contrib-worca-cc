@@ -16,8 +16,8 @@ import { geminiPlan } from './gemini-plan.mjs';
 import { goosePlan } from './goose-plan.mjs';
 import { opencodePlan } from './opencode-plan.mjs';
 import { qwenPlan } from './qwen-plan.mjs';
-import { runClaudeAdapter, claudeCapabilities, claudePrepare } from './claude.mjs';
-import { runMock } from './mock.mjs';
+import { runClaudeAdapter, claudeInput, claudeCapabilities, claudePrepare } from './claude.mjs';
+import { runMock, mockInput } from './mock.mjs';
 import { normalizingOnEvent } from './claude-events.mjs';
 import { classifyError } from '../recoverable-error.mjs';
 import { runCodexProcess, codexInput, codexCapabilities, classifyCodexError, codexPreflight, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH, codexChat } from './codex.mjs';
@@ -82,7 +82,7 @@ const QWEN_READS = Object.freeze(['cwd', 'systemPrompt', 'prompt', 'model', 'onE
 // `prepare(request)`: the harness's own step before a real spawn (harness/run-step.mjs); resolves the spawn's extraSettings.
 // `plan(request, ctx)`: how far it holds each field of a step request (harness/plan.mjs; engines/<name>-plan.mjs).
 // `connect(connection, {tag})`: what points its CLI at a model's connection (harness/connection.mjs).
-const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, capabilities: claudeCapabilities, run: runClaudeEngine, classifyError, prepare: claudePrepare, connect: claudeConnect });
+const claudeAdapter = Object.freeze({ name: 'claude', plan: claudePlan, input: claudeInput, capabilities: claudeCapabilities, run: runClaudeEngine, classifyError, prepare: claudePrepare, connect: claudeConnect });
 // codex emits the normalized vocabulary itself (engines/codex.mjs). `preflight` is the
 // optional run-start check (the binary runs and is signed in); the Claude adapter has
 // its own (preflight.mjs).
@@ -122,7 +122,7 @@ const qwenAdapter = Object.freeze({ name: 'qwen', connect: gatewayConnectFor('qw
   classifyError: qwen.classifyQwenError, preflight: qwen.qwenPreflight, unenforcedRules: qwen.unenforcedRules,
   partialRules: qwen.partialRules, ruleReach: qwen.QWEN_RULE_TERMS.reach, ruleKind: qwen.QWEN_RULE_TERMS.kind, chat: qwen.qwenChat });
 // The mock stands in for Claude in tests and smokes, so it declares Claude's map.
-const mockAdapter = Object.freeze({ name: 'mock', capabilities: claudeCapabilities, run: normalized(runMock), classifyError });
+const mockAdapter = Object.freeze({ name: 'mock', input: mockInput, capabilities: claudeCapabilities, run: normalized(runMock), classifyError });
 
 const ENGINES = new Map([
   ['claude', claudeAdapter],

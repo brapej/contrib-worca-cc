@@ -21,10 +21,8 @@
       "appendSubagentSystemPrompt": "<undefined>",
       "argvInlineLimit": "<undefined>",
       "asAgent": true,
-      "askLockdown": "<undefined>",
       "billTo": "<undefined>",
       "bin": "<FAKE_DIR>/claude",
-      "cliDefault": "<undefined>",
       "cwd": "<WORCA_HOME>/design/d_0123456789ab/work",
       "disableSlashCommands": true,
       "disallowedTools": "<undefined>",
@@ -39,7 +37,6 @@
         ]
       },
       "forwardSubagentText": "<undefined>",
-      "images": "<undefined>",
       "includePartialMessages": true,
       "mainThreadGuard": "<undefined>",
       "maxBudgetUsd": null,
@@ -49,7 +46,6 @@
       "memoryLoadLog": "<undefined>",
       "model": "sonnet",
       "modelEnv": "<undefined>",
-      "noGit": false,
       "noSessionPersistence": "<undefined>",
       "onEvent": "<function>",
       "permissionMode": "acceptEdits",
@@ -67,8 +63,6 @@
       "resumeSessionId": "<undefined>",
       "runId": "build-1",
       "runLoadsUserSettings": "<undefined>",
-      "sandbox": "<undefined>",
-      "serverAliasSeed": "<undefined>",
       "settingSources": [
         "project"
       ],
@@ -90,7 +84,6 @@
         "WebFetch"
       ],
       "tryGuard": "<undefined>",
-      "writableDirs": "<undefined>",
       "writeGuard": {
         "allowedDirs": [
           "<WORCA_HOME>/design/d_0123456789ab/work"

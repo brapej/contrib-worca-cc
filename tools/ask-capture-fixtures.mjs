@@ -266,12 +266,12 @@ export function assertLiveClaudeAllowed(env = process.env) {
 
 /**
  * One capture turn: spawn through the Claude adapter's RAW entry point, the
- * credential broker included when it is on (runClaude emits the normalized
+ * credential broker included when it is on (runStep emits the normalized
  * vocabulary; the fixtures are raw stream-json)
  * and record every frame and stderr line, and per frame the ms since the spawn
  * (`arrivals[i]` belongs to `frames[i]`). Rejections propagate. With no `bin` it
- * spawns what runClaude would: WORCA_CLAUDE_BIN / ORCH_CLAUDE_BIN, else `claude`.
- * @param {object} options  runClaude-shaped options (buildAskSpawnOptions)
+ * spawns what runStep would: WORCA_CLAUDE_BIN / ORCH_CLAUDE_BIN, else `claude`.
+ * @param {object} options  the Claude adapter's own input (engines/claude.mjs claudeInput)
  * @returns {Promise<{frames:object[], stderr:string[], arrivals:number[], result:{text:string, exitCode:number}}>}
  */
 export async function runCaptureTurn(options, { frames = [], stderr = [], arrivals = [] } = {}) {
@@ -301,7 +301,9 @@ async function main() {
   const { createThread } = await import('../src/core/ask/store.mjs');
   const { buildCatalog } = await import('../src/core/ask/catalog.mjs');
   const { buildSystemPrompt } = await import('../src/core/ask/prompt.mjs');
-  const { buildAskSpawnOptions, buildMcpConfig, ASK_MCP_SERVER_PATH } = await import('../src/core/ask/spawn.mjs');
+  const { askRequestParts, buildMcpConfig, ASK_MCP_SERVER_PATH } = await import('../src/core/ask/spawn.mjs');
+  const { makeRequest } = await import('../src/core/harness/request.mjs');
+  const { claudeInput } = await import('../src/core/engines/claude.mjs');
 
   // seed: one project with one finished run carrying a 3-file diff (one protected file)
   const projectDir = mkdtempSync(join(tmpdir(), 'worca-ask-capture-proj-'));
@@ -350,12 +352,12 @@ async function main() {
         systemPrompt: DESIGN_SYSTEM_PROMPT, signal: ac.signal,
       };
     } else {
-      options = buildAskSpawnOptions({
+      options = claudeInput(makeRequest(askRequestParts({
         thread: { id: thread.id, sessionId: sc.resume ?? null },
         turn: { prompt, systemPrompt, model: args.model, effort: 'medium', modelEnv: resolveModelEnv(args.model), signal: ac.signal },
         limits: { maxTurns: meta.flags.maxTurns, maxBudgetUsd: meta.flags.maxBudgetUsd },
         mcpConfigPath, scratchDir,
-      });
+      })));
     }
     try {
       const { result: r } = await runCaptureTurn(options, { frames, stderr, arrivals });

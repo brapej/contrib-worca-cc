@@ -26,6 +26,7 @@ import { modelSlot } from '../broker-routing.mjs';
 import { pluginModelRoute, syncPluginSlots } from '../plugin-broker-slots.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit } from './spawn.mjs';
 import { CAPABILITY_KEYS } from './capabilities.mjs';
+import { claudeRulesFrom } from '../harness/rules.mjs';
 import { openTryLog } from './try-log-redaction.mjs';
 import { pretendTryCarry, carryRedactValues, carryLines, carryStageOpts, carryEnv } from '../workflow-tests/try-carry.mjs';
 import { tryPayloadParts, addTryHooks, carriesFileSettings, settingsFilePlan, settingsCanary, stagingPrefixFor } from '../workflow-tests/try-spawn.mjs';
@@ -1013,6 +1014,46 @@ export async function claudePrepare(request) {
   if (!off.length) return extraSettings;
   const prev = Array.isArray(extraSettings?.disabledMcpjsonServers) ? extraSettings.disabledMcpjsonServers : [];
   return { ...(extraSettings || {}), disabledMcpjsonServers: [...new Set([...prev, ...off])] };
+}
+
+const noop = () => {};
+/** Whether an access says no built-in tool of any kind (every switch off): Claude Code's `--tools ""`. */
+const noBuiltins = (a) => !!a && ['shell', 'search', 'web', 'subagents', 'skills'].every((k) => a[k] === false);
+
+/**
+ * Claude Code's input from a step request (harness/request.mjs), in the names runClaudeProcess reads: the request's
+ * fields mapped to Claude Code's own flags, worca's rules as its deny list, Claude Code's own tool lists and settings
+ * (`extras.claude`), and the runner's defaults (this process's cwd, empty instructions and prompt, `acceptEdits`, a
+ * no-op listener, the Claude binary). `hooks.extraSettings`: the settings the run's preparation left (claudePrepare);
+ * `hooks.connected`: what the run connected for the model (its env becomes the model env). Every key is present, an
+ * unset one undefined.
+ * @param {Readonly<object>} request
+ * @param {{connected?: object, extraSettings?: object}} [hooks]
+ */
+export function claudeInput(request, { connected, extraSettings } = {}) {
+  const t = request.task || {}; const w = request.workspace || {}; const fl = w.fileLimits || {}; const m = request.model || {};
+  const s = request.session || {}; const l = request.limits || {}; const d = request.delegation || {}; const cx = request.context || {};
+  const i = request.isolation || {}; const ob = request.observe || {}; const b = request.billing || {}; const ts = request.test || {};
+  const c = request.extras?.claude || {}; const tl = c.toolLists || {}; const mcp = request.access?.mcp || {};
+  return {
+    cwd: w.cwd ?? process.cwd(), systemPrompt: t.instructions ?? '', systemPromptMode: t.instructionsMode, prompt: t.prompt ?? '',
+    allowedTools: tl.allowed, permissionMode: c.permissionMode ?? 'acceptEdits', model: m.id, effort: m.effort, onEvent: ob.onEvent ?? noop,
+    signal: request.control?.signal, mcpConfigPath: mcp.configPath,
+    mcpServerGrants: Array.isArray(mcp.grants) ? mcp.grants.map((g) => g.text) : mcp.grants,
+    permissionRules: claudeRulesFrom(request.rules, c.permissionRules), envScrub: i.cleanEnv, envAllowlist: i.envAllow,
+    modelEnv: connected?.env || m.env, spawnEnv: i.env, redactValues: ob.redact, disallowedTools: tl.withheld, resumeSessionId: s.resume,
+    tools: tl.offered ?? (noBuiltins(request.access) ? [] : undefined), strictMcpConfig: mcp.only, tryGuard: i.outwardGuard,
+    pluginsOff: i.userConfig === 'signInOnly' ? true : c.pluginsOff, runLoadsUserSettings: i.runLoadsUserSettings,
+    settingSources: c.settingSources, disableSlashCommands: c.disableSlashCommands, includePartialMessages: ob.partialText,
+    maxTurns: l.turns, maxBudgetUsd: l.spendUsd, appendSubagentSystemPrompt: d.sharedInstructions, addDirs: w.dirs, agents: d.agents,
+    forwardSubagentText: ob.subagentText, agentsViaFile: c.agentsViaFile, mainThreadGuard: c.mainThreadGuard, rawEvents: c.rawEvents,
+    pluginDirs: cx.skills, extraSettings: extraSettings !== undefined ? extraSettings : c.extraSettings,
+    readGuard: Array.isArray(fl.readOnly) && fl.readOnly.length === 1 && typeof fl.readOnly[0] === 'string' ? fl.readOnly[0] : fl.readOnly,
+    writeGuard: c.writeGuard !== undefined ? c.writeGuard : fl.writeOnly !== undefined ? { allowedDirs: fl.writeOnly } : undefined,
+    noSessionPersistence: s.persist === undefined ? undefined : !s.persist, memoryLoadLog: cx.memoryLoads, argvInlineLimit: ts.argvInlineLimit,
+    asAgent: i.runAs === 'agent' ? true : i.runAs, execEnv: i.where, billTo: b.payer, spawnKind: b.kind, runId: b.runId, threadId: b.threadId,
+    bin: request.bin ?? DEFAULT_BIN,
+  };
 }
 
 /** The adapter's run(): every spawn, local or remote, goes through the credential broker
