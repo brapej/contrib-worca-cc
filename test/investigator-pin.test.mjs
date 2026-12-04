@@ -136,7 +136,7 @@ test('the executor prompt dispatches worca-investigator for a pinned node', asyn
 });
 
 test('investigator definition: a pinned model is used as it is', async () => {
-  const withParent = (model, extra = {}, engine = 'claude') => ({ ...pinned(extra), claudeOpts: { engine, model } });
+  const withParent = (model, extra = {}, engine = 'claude') => ({ ...pinned(extra), harnessOpts: { engine, model } });
   await checkRows([
     { name: 'the definition\'s pinned model is the pin under a lighter step', run: () => {
       assert.equal(investigatorAgents(withParent('claude-sonnet-5-5'))[INVESTIGATOR_AGENT].model, 'opus');

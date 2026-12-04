@@ -336,11 +336,11 @@ test('modelTier / ctxParentModel / subagentModelCap: the tier rule', async () =>
       }
     } },
     { name: 'ctxParentModel: the claude step\'s model, empty for other engines or none', run: () => {
-      assert.equal(ctxParentModel({ claudeOpts: { model: 'claude-sonnet-5-5' } }), 'claude-sonnet-5-5');
-      assert.equal(ctxParentModel({ claudeOpts: { engine: 'claude', model: 'sonnet' } }), 'sonnet');
-      assert.equal(ctxParentModel({ claudeOpts: { engine: 'codex', model: 'gpt-5' } }), '');
-      assert.equal(ctxParentModel({ node: { engine: 'codex' }, claudeOpts: { model: 'sonnet' } }), '');
-      assert.equal(ctxParentModel({ claudeOpts: {} }), '');
+      assert.equal(ctxParentModel({ harnessOpts: { model: 'claude-sonnet-5-5' } }), 'claude-sonnet-5-5');
+      assert.equal(ctxParentModel({ harnessOpts: { engine: 'claude', model: 'sonnet' } }), 'sonnet');
+      assert.equal(ctxParentModel({ harnessOpts: { engine: 'codex', model: 'gpt-5' } }), '');
+      assert.equal(ctxParentModel({ node: { engine: 'codex' }, harnessOpts: { model: 'sonnet' } }), '');
+      assert.equal(ctxParentModel({ harnessOpts: {} }), '');
       assert.equal(ctxParentModel(null), '');
     } },
     { name: 'subagentModelCap: only auto under a haiku or sonnet step is capped; every pin, inherit and unknown give nothing', run: () => {
