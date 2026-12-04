@@ -13,6 +13,8 @@
 // SPAWN_ENV_BASE in engines/spawn.mjs.
 
 import { ENGINES, ENGINE_NAMES, MODEL_ENGINE_NAMES, SIGN_IN_ENGINE_NAMES, CHAT_ENGINE_NAMES, HARNESS_FACTS } from '../shared/engine-switch.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
+import { readsOwnFiles } from '../shared/harness/index.mjs';
 
 /** Reasoning-effort vocabulary. Canonical home is HERE (not config.mjs, which
  *  re-exports it) so settings.mjs can validate a catalog entry's `efforts`
@@ -93,7 +95,7 @@ export function modelIdProblem(engine, id) {
 export const ASK_ENGINES = [...CHAT_ENGINE_NAMES];
 /** A chat engine that runs locked down: every Ask engine but Claude. Its chat reads through worca's read_file / grep /
  *  glob and starts no registry MCP server. */
-export const lockedChatEngine = (engine) => engine !== 'claude' && ASK_ENGINES.includes(engine);
+export const lockedChatEngine = (engine) => !readsOwnFiles(engine) && ASK_ENGINES.includes(engine);
 const EFFORTS_OF = Object.freeze({ claude: EFFORTS, codex: CODEX_EFFORTS, copilot: COPILOT_EFFORTS, cursor: CURSOR_EFFORTS, gemini: GEMINI_EFFORTS,
   goose: GOOSE_EFFORTS, opencode: OPENCODE_EFFORTS, qwen: QWEN_EFFORTS });
 /** The efforts `engine` takes (its facts'); an unknown engine takes Claude Code's. */
@@ -667,12 +669,12 @@ export function assertModelUpstream(upstream) {
   if (!model) throw new Error('upstream.model must be a non-empty string (the id the endpoint expects)');
   const out = { provider, api, model };
   if (upstream.baseUrl !== undefined && upstream.baseUrl !== null && upstream.baseUrl !== '') {
-    if (provider === 'copilot') throw new Error('upstream.baseUrl cannot be set for the copilot provider (the host follows the account type)');
+    if (provider === COPILOT_PROVIDER) throw new Error('upstream.baseUrl cannot be set for the copilot provider (the host follows the account type)');
     if (!isUpstreamBaseUrl(upstream.baseUrl)) throw new Error('upstream.baseUrl must be an http(s) URL with no query or fragment');
     out.baseUrl = upstream.baseUrl.trim().replace(/\/+$/, '');
   }
   if (upstream.apiKey !== undefined && upstream.apiKey !== null && upstream.apiKey !== '') {
-    if (provider === 'copilot') throw new Error('upstream.apiKey cannot be set for the copilot provider (sign in instead)');
+    if (provider === COPILOT_PROVIDER) throw new Error('upstream.apiKey cannot be set for the copilot provider (sign in instead)');
     if (typeof upstream.apiKey !== 'string' || !upstream.apiKey.trim()) throw new Error('upstream.apiKey must be a non-empty string or ${VAR}');
     out.apiKey = upstream.apiKey.trim();
   }

@@ -11,6 +11,7 @@
 //                                  the merged graph): create or update, never throw
 
 import { copyFile, lstat, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { isDefaultHarness, keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { join } from 'node:path';
 
 import {
@@ -65,7 +66,7 @@ export function scanRunPrompt({ name, projectNames = [], rescan = false, partial
 /** `scan agent claude-sonnet-5 · medium, project agents Sonnet (everyday tasks) · medium`; off Claude: `scan agent gpt-5.5 · high
  *  on OpenAI Codex, project agents on the scan model`. */
 export function describeScanModels(m) {
-  const on = m.engine && m.engine !== 'claude' ? ` on ${engineLabel(m.engine)}` : '';
+  const on = m.engine && !isDefaultHarness(m.engine) ? ` on ${engineLabel(m.engine)}` : '';
   const agents = m.agentModel ? `${subagentAliasLabel(m.agentModel)} · ${m.agentEffort}` : 'on the scan model';
   return `scan agent ${m.scanModel || 'the CLI default'}${m.scanEffort ? ` · ${m.scanEffort}` : ''}${on}, project agents ${agents}`;
 }
@@ -124,18 +125,18 @@ export function resolveScanModels({ engine = 'claude', explicit, stored = null, 
   // A pick that names no engine is checked for this scan's engine; one that names another engine is the caller's 400.
   const named = explicit && typeof explicit === 'object' && typeof explicit.engine === 'string' ? explicit.engine.trim() : '';
   if (named && named !== engine) throw new Error(`workspaceScan.engine "${named}" does not match this scan's engine "${engine}"`);
-  const picked = assertWorkspaceScanInput(engine !== 'claude' && explicit && typeof explicit === 'object' ? { ...explicit, engine } : explicit, models);
-  if (picked) return { ...picked, ...(engine !== 'claude' ? { engine } : {}), source: 'explicit', warning: null };
+  const picked = assertWorkspaceScanInput(!isDefaultHarness(engine) && explicit && typeof explicit === 'object' ? { ...explicit, engine } : explicit, models);
+  if (picked) return { ...picked, ...(!isDefaultHarness(engine) ? { engine } : {}), source: 'explicit', warning: null };
 
   let degraded = null;
   let skippedPick = null;   // the stored pick of another engine this scan passed over
   const done = (answer) => (skippedPick ? { ...answer, replacesPick: true, skippedPick } : answer);
   const tryPick = (source, label, pick) => {
     try {
-      return { ...assertWorkspaceScanInput(engine !== 'claude' ? { ...pick, engine } : pick, models, { allowNullScan: source === 'role' }), source, warning: null };
+      return { ...assertWorkspaceScanInput(!isDefaultHarness(engine) ? { ...pick, engine } : pick, models, { allowNullScan: source === 'role' }), source, warning: null };
     } catch (err) {
       // A stored pick that no longer fits this catalog degrades (never refuses)…
-      degraded = `${source === 'workspace' ? 'The workspace\'s scan pick' : 'Workspace scan models'} (${label}) no longer fit: ${err.message}. ${engine === 'claude' ? `This scan uses ${describeScanModels(WORKSPACE_SCAN_DEFAULT_MODELS)}` : 'This scan uses the next available model, or asks for one'}.`;
+      degraded = `${source === 'workspace' ? 'The workspace\'s scan pick' : 'Workspace scan models'} (${label}) no longer fit: ${err.message} — ${keepsOwnJobKeys(engine) ? `this scan uses ${describeScanModels(WORKSPACE_SCAN_DEFAULT_MODELS)}` : 'this scan uses the next available model, or asks for one'}`;
       return null;   // …and falls through to the next source; the last resort blocks when the default is absent.
     }
   };
@@ -149,7 +150,7 @@ export function resolveScanModels({ engine = 'claude', explicit, stored = null, 
     const hit = tryPick(source, label, pick);
     if (hit) return done(hit);
   }
-  if (engine === 'claude') return done(defaultScanModelsOrThrow(models, degraded));
+  if (keepsOwnJobKeys(engine)) return done(defaultScanModelsOrThrow(models, degraded));
   for (const [source, pick] of fallbacks) {
     const hit = tryPick(source, source === 'engine-setting' ? `${engineLabel(engine)}'s Workspace scan setting` : source === 'role' ? 'your Everyday tasks role' : `${engineLabel(engine)}'s default`, pick);
     if (hit) return done(hit);

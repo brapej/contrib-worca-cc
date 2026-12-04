@@ -54,6 +54,7 @@
 // so a saved root takes effect for new runs/listing without a server restart.
 
 import { isAnswererLead, answererLeadKeys } from '../shared/answerer.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { CHAT_SOURCE_BRANCH_MODES, SOURCE_BRANCH_TEXT, isFixedBranchName } from '../shared/chat-source-branch.mjs';
 import { mkdir, writeFile, rename } from 'node:fs/promises';
 import { suggestModelHandle, runsOn, effortsOn } from '../shared/connections.mjs';
@@ -69,7 +70,7 @@ import {
   assertModelUpstream, upstreamEnvConflict, modelEnvRef, codexUpstreamProblem,
   UPSTREAM_PROVIDERS, COPILOT_ACCOUNT_TYPES, DEFAULT_PROVIDER_CONCURRENCY, MAX_PROVIDER_CONCURRENCY,
   isUpstreamBaseUrl, REASONING_EFFORT_LEVELS, OPENROUTER_SORTS, isReadableModelEnvKey, maskModelEnvValue, HELPER_HARNESSES } from './model-env.mjs';
-import { defaultHarness } from '../shared/harness/index.mjs';
+import { defaultHarness, isDefaultHarness, keepsOwnJobKeys, takesModelEfforts } from '../shared/harness/index.mjs';
 import { isVaultRef } from './secrets/refs.mjs';
 import { refsDropped, resolveSettingsSecretSync, settingsSecretField, settingsSecretRefs, settingsSecretSlots } from './secrets/settings-resolver.mjs';
 import { MODEL_ROLES } from '../shared/model-roles.mjs';
@@ -670,15 +671,15 @@ export function assertWorkspaceScanInput(input, models = null, { allowNullScan =
     const hit = models.find((m) => m && typeof m.id === 'string' && m.id.toLowerCase() === scanModel.toLowerCase());
     if (!hit) throw new Error(`unknown model "${scanModel}"; add it to the catalog first`);
     scanModel = hit.id;
-    if (!runsOn(hit, E)) throw new Error(`${scanModel} does not run on ${engineLabel(E)}; pick a model that engine runs`);
-    const offered = E === 'claude' ? hit.efforts : effortsOn(hit, E);
+    if (!runsOn(hit, E)) throw new Error(`${scanModel} does not run on ${engineLabel(E)} — pick a model that engine runs`);
+    const offered = takesModelEfforts(E) ? hit.efforts : effortsOn(hit, E);
     if (scanEffort && !(Array.isArray(offered) && offered.includes(scanEffort))) {
       throw new Error(`${scanModel} does not offer effort "${scanEffort}" on ${engineLabel(E)}`);
     }
   }
   const c = input.allowUnguardedEngine;
   if (c !== undefined && c !== null && typeof c !== 'boolean') throw new Error('workspaceScan.allowUnguardedEngine must be true or absent');
-  const consent = c === true && E !== 'claude';
+  const consent = c === true && !isDefaultHarness(E);
   return { scanModel, scanEffort, agentModel: outAgentModel, agentEffort: outAgentEffort, ...(engine ? { engine } : {}), ...(consent ? { allowUnguardedEngine: true } : {}) };
 }
 
@@ -1774,8 +1775,8 @@ export function assertUtilityModelsInput(input) {
   if (!isObj(input)) throw new Error('utilityModels must be { <engine>: { <job>: { model, effort } | null } }');
   const out = {};
   for (const [engine, jobs] of Object.entries(input)) {
-    if (engine === 'claude') throw new Error("utilityModels.claude: Claude's helper models are the titleModel, autoWorkflowModel, prDescriptionModel and memoryDefrag settings");
-    if (MODEL_ENGINES.includes(engine) && !HELPER_ENGINES.includes(engine)) throw new Error(`utilityModels.${engine}: ${engineLabel(engine)} runs no helper jobs; on a ${engineLabel(engine)} run they run on Claude (titleModel, autoWorkflowModel, prDescriptionModel)`);
+    if (keepsOwnJobKeys(engine)) throw new Error("utilityModels.claude: Claude's helper models are the titleModel, autoWorkflowModel, prDescriptionModel and memoryDefrag settings");
+    if (MODEL_ENGINES.includes(engine) && !HELPER_ENGINES.includes(engine)) throw new Error(`utilityModels.${engine}: ${engineLabel(engine)} runs no helper jobs — on a ${engineLabel(engine)} run they run on Claude (titleModel, autoWorkflowModel, prDescriptionModel)`);
     if (!MODEL_ENGINES.includes(engine)) throw new Error(`utilityModels: unknown engine "${engine}"`);
     if (!isObj(jobs)) throw new Error(`utilityModels.${engine} must be an object of job → { model, effort } | null`);
     out[engine] = {};
@@ -2627,7 +2628,7 @@ function sanitizeGlobalModel(raw) {
     id,
     label,
     efforts: zen ? [] : (effortsForEngine(engine).length ? (efforts.length ? efforts : [...effortsForEngine(engine)]) : []),
-    ...(engine !== 'claude' ? { engine } : {}),
+    ...(!isDefaultHarness(engine) ? { engine } : {}),
     ...(Object.keys(env).length ? { env } : {}),
     ...(cost ? { cost } : {}),
     ...(upstream ? { upstream } : {}),
@@ -2717,7 +2718,7 @@ function assertEfforts(input, engine = 'claude') {
 }
 
 function assertModelEngine(input) {
-  if (isClearInput(input) || input === 'claude') return 'claude';
+  if (isClearInput(input) || isDefaultHarness(input)) return defaultHarness();
   if (MODEL_ENGINES.includes(input)) return input;
   throw new Error(`engine must be one of ${MODEL_ENGINES.join(' | ')}`);
 }
@@ -2790,7 +2791,7 @@ function storedModelShape(id, label, efforts, env, cost, upstream, engine = 'cla
   return {
     id,
     ...(label && label !== id ? { label } : {}),
-    ...(engine !== 'claude' ? { engine } : {}),
+    ...(!isDefaultHarness(engine) ? { engine } : {}),
     ...(efforts.length && efforts.length !== effortsForEngine(engine).length ? { efforts } : {}),
     ...(Object.keys(env).length ? { env } : {}),
     ...(cost ? { cost } : {}),
@@ -2988,7 +2989,7 @@ function sanitizeProvider(name, raw) {
     if (typeof r[k] === 'string' && r[k].trim()) out[k] = r[k].trim();
     else warn(k, 'not a non-empty string');
   }
-  if (name === 'copilot') {
+  if (name === COPILOT_PROVIDER) {
     if (r.accountType !== undefined) {
       if (COPILOT_ACCOUNT_TYPES.includes(r.accountType)) out.accountType = r.accountType;
       else warn('accountType', `must be one of ${COPILOT_ACCOUNT_TYPES.join(' | ')}`);
@@ -3032,7 +3033,7 @@ export function providerConfig(name) {
 
 function providerDefaults(name) {
   const d = { maxConcurrent: DEFAULT_PROVIDER_CONCURRENCY[name] };
-  if (name === 'copilot') d.accountType = 'individual';
+  if (name === COPILOT_PROVIDER) d.accountType = 'individual';
   else d.baseUrl = PROVIDER_DEFAULT_BASE_URL[name];
   return d;
 }
@@ -3263,7 +3264,7 @@ export function assertProviderPatch(name, patch) {
   if (!UPSTREAM_PROVIDERS.includes(name)) throw new Error(`unknown provider ${JSON.stringify(name)}`);
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('provider patch must be an object');
   const allowed = new Set([...PROVIDER_SECRET_KEYS[name], 'maxConcurrent',
-    ...(name === 'copilot' ? ['accountType', 'enterpriseHost', 'login'] : ['baseUrl'])]);
+    ...(name === COPILOT_PROVIDER ? ['accountType', 'enterpriseHost', 'login'] : ['baseUrl'])]);
   for (const [k, v] of Object.entries(patch)) {
     if (!allowed.has(k)) throw new Error(`unknown provider field ${JSON.stringify(k)} for ${name}`);
     if (isClearInput(v)) continue;
@@ -3293,7 +3294,7 @@ function mergeProviderBlock(currentProviders, name, patch) {
     else if (k === 'enterpriseHost') cur[k] = normalizeGheHost(v);
     else cur[k] = typeof v === 'string' ? v.trim() : v;
   }
-  if (name === 'copilot') reconcileCopilotBlock(before, cur, patch);
+  if (name === COPILOT_PROVIDER) reconcileCopilotBlock(before, cur, patch);
   return cur;
 }
 

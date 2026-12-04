@@ -14,6 +14,7 @@
 // worca registers the whole set with the broker (PUT /internal/plugin-slots) at boot,
 // before a spawn when it changed, and after a plugin changes.
 import { createHash } from 'node:crypto';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { upstreamIssue, PLUGIN_SLOT_PREFIX } from '../broker/slots.mjs';
 import { brokerEnabled, brokerInfo, putPluginSlots } from './broker-client.mjs';
 import { isLocalBaseUrl } from './model-env.mjs';
@@ -79,7 +80,7 @@ export function derivePluginSlots(models, { takenOrigins = [], secretLabel = () 
     if (!m || typeof m.id !== 'string' || !m.plugin) continue;
     if (m.upstream) {
       const up = m.upstream;
-      if (up.provider === 'copilot') continue;
+      if (up.provider === COPILOT_PROVIDER) continue;
       const base = up.baseUrl || DEFAULT_BASE[up.provider];
       // A local or plain-http endpoint is keyless and reached directly (as the boot guard sees it).
       if (!base || isLocalBaseUrl(base) || /^http:/i.test(base)) continue;
@@ -122,7 +123,7 @@ export function derivePluginSlots(models, { takenOrigins = [], secretLabel = () 
 
 /** Origins the broker's own (built-in and operator) slots pin, from its info. */
 function takenOrigins(info) {
-  return (info?.slots || []).filter((s) => !s.plugin && s.auth !== 'copilot' && s.auth !== 'github-user').map((s) => s.upstream);
+  return (info?.slots || []).filter((s) => !s.plugin && s.auth !== COPILOT_PROVIDER && s.auth !== 'github-user').map((s) => s.upstream);
 }
 
 function secretLabel(plugin, key) {

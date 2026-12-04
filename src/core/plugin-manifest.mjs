@@ -4,6 +4,7 @@
 // writes, no DB, no worcaHome — callers pass absolute dirs.
 
 import { readFileSync, readdirSync, readlinkSync, existsSync, statSync } from 'node:fs';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { join, resolve, dirname, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORCA_PLUGIN_API, WORCA_PLUGIN_APIS, WORCA_AGENT_DATA_API, WORCA_ASK_FORMS_API, WORCA_MCP_API } from './plugin-api.mjs';
@@ -603,7 +604,7 @@ export function normalizeManifest(raw, { dir = '' } = {}) {
       }
       models.push({
         id, label: str(m.label) || id,
-        ...(engine !== 'claude' ? { engine } : {}),
+        ...(!isDefaultHarness(engine) ? { engine } : {}),
         efforts: efforts.length ? efforts : [...allowedEfforts],
         ...(Object.keys(env).length ? { env } : {}),
         ...(cost ? { cost } : {}),

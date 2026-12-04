@@ -2,6 +2,7 @@
 // instead of the tool's own default (which may be a premium model nobody chose). Pure: no settings, no catalog I/O,
 // no spawn code — the Codex defaults derive from the CODEX_PRICES built-ins by price tier (model-tiers.mjs).
 import { CODEX_PRICES, CODEX_DEFAULT_MODEL } from './list-prices.mjs';
+import { probesSignIn } from '../shared/harness/index.mjs';
 import { modelFacts } from './model-tiers.mjs';
 import { MODEL_ROLES, ROLE_LABELS } from '../shared/model-roles.mjs';
 import { engineLabel, HARNESS_FACTS } from '../shared/engine-switch.mjs';
@@ -50,7 +51,7 @@ const defaultsOf = (engine) => (engine === 'claude' ? CLAUDE_ROLE_DEFAULTS : eng
  *  Code signed out (a Claude id cannot run there; the tool-decides warning shows instead). */
 export function roleDefaultFor(engine, role, { claudeAuth = 'unknown' } = {}) {
   if (!ROLE_DEFAULT_HARNESSES.includes(engine) || !MODEL_ROLES.includes(role)) return null;
-  if (engine === 'claude' && claudeAuth === 'signed-out') return null;
+  if (probesSignIn(engine) && claudeAuth === 'signed-out') return null;
   const hit = defaultsOf(engine)?.[role];
   return hit ? { model: hit.model, effort: undefined, role, source: 'worca-default' } : null;
 }
@@ -80,7 +81,7 @@ const roleLabel = (nc, roleOfNode) => {
 export function noModelLines(engine, nodes, { claudeAuth = 'unknown', labelOf = (id) => id, roleOf: roleOfNode } = {}) {
   const agents = Object.values(nodes || {}).filter((nc) => nc && nc.kind === 'agent');
   const out = [];
-  const toolDecides = !ROLE_DEFAULT_HARNESSES.includes(engine) || (engine === 'claude' && claudeAuth === 'signed-out');
+  const toolDecides = !ROLE_DEFAULT_HARNESSES.includes(engine) || (probesSignIn(engine) && claudeAuth === 'signed-out');
   if (toolDecides) {
     const empty = agents.filter((nc) => !nc.model);
     if (empty.length) {

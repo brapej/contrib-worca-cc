@@ -13,6 +13,8 @@
 // projectKey(projectDir) (store.mjs), so every worktree of a repo maps to one row.
 
 import { getDb, prepare, tx } from './db.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
+import { keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { projectKey } from './store.mjs';
 import { AUTO_WORKFLOW_ID, shaperPickIds } from './graph/builtin-workflows.mjs';
 import { loadAgentRegistry, registryToSteps } from './agent-registry.mjs';
@@ -303,7 +305,7 @@ function composeCatalog(projectCustom = [], { projectDir = null } = {}) {
     const key = `${p}\n${m.upstream.apiKey || ''}\n${m.upstream.baseUrl || ''}\n${settingsVaultState().generation}`;
     if (!readiness.has(key)) readiness.set(key, providerReadiness(m.upstream));
     const r = readiness.get(key);
-    const host = p === 'copilot' ? copilotTenant() : null;
+    const host = p === COPILOT_PROVIDER ? copilotTenant() : null;
     return {
       connection: connectionOf(host ? { ...m, bridgedHost: host } : m),
       bridged: p, upstreamApi: m.upstream.api, upstreamModel: m.upstream.model, ...(host ? { bridgedHost: host } : {}),
@@ -933,7 +935,7 @@ export function stepSlotDefaults(engine = 'claude', { projectDir = null, workspa
   for (const { key } of agentSteps()) {
     const layers = stepSlotLayers(eng, key, projectDir ? { projectDir, workspace } : { workspace });
     if (!layers) continue;
-    const pick = eng === 'claude' ? (layers.user !== undefined ? ['user', layers.user] : layers.team !== undefined ? ['team', layers.team] : null)
+    const pick = keepsOwnJobKeys(eng) ? (layers.user !== undefined ? ['user', layers.user] : layers.team !== undefined ? ['team', layers.team] : null)
       : (!workspace && layers.project !== undefined ? ['project', layers.project] : layers.user !== undefined ? ['user', layers.user] : null);
     if (pick) out[key] = { ...pick[1], source: pick[0] };
   }

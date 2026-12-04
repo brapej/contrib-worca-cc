@@ -6,6 +6,8 @@
 // (config.mjs modelCostConfig) are handed in; list prices come from the zero-import list-prices.mjs. Nothing here
 // books a cost — resolveModelCost stays the one that does.
 import { listPriceFor, CODEX_PRICES, LONG_PROMPT_PRICING } from './list-prices.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
+import { vendorOf as harnessVendor } from '../shared/harness/index.mjs';
 import { harnessesOf } from '../shared/connections.mjs';
 
 /** Who makes a model, in picking order: Anthropic first, then OpenAI, then everyone else. */
@@ -45,14 +47,14 @@ function vendorOf(row) {
   if (up) return 'other';
   // No family word: a harness's own sign-in names its maker (a raw id the claude CLI runs on its login is Claude's).
   const c = row.connection && typeof row.connection === 'object' ? row.connection : null;
-  if (c && c.kind === 'signin') return c.engine === 'claude' ? 'anthropic' : c.engine === 'codex' ? 'openai' : 'other';
+  if (c && c.kind === 'signin') return harnessVendor(c.engine) || 'other';
   return 'other';
 }
 
 // A GitHub Copilot entry bills premium requests, not tokens: an import pins it Free only so recorded spend reads $0
 // (docs/models.md "Cost and quota"). It is neither a free model nor an economy one — it has no per-token price.
-const COPILOT_BILLED = (row) => row.bridged === 'copilot'
-  || !!(row.connection && typeof row.connection === 'object' && row.connection.kind === 'provider' && row.connection.provider === 'copilot');
+const COPILOT_BILLED = (row) => row.bridged === COPILOT_PROVIDER
+  || !!(row.connection && typeof row.connection === 'object' && row.connection.kind === 'provider' && row.connection.provider === COPILOT_PROVIDER);
 
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const baseId = (id) => id.toLowerCase().replace(/\[1m\]$/, '').replace(/-\d{8}$/, '');
@@ -164,7 +166,7 @@ export function factsBrief(f) {
   if (!f || typeof f !== 'object') return '';
   const parts = [f.vendor];
   if (f.price) parts.push(f.tier ? `${f.tier} tier` : 'unranked', priceText(f.price));
-  else parts.push(f.billing === 'copilot' ? 'billed as Copilot premium requests (no token price)' : 'no list price');
+  else parts.push(f.billing === COPILOT_PROVIDER ? 'billed as Copilot premium requests (no token price)' : 'no list price');
   if (f.free) parts.push('free');
   return parts.join(' · ');
 }

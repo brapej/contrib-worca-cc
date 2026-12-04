@@ -9,6 +9,7 @@
 // which is the authoritative store (no more pipeline.md / state.json on disk).
 
 import { mkdir, writeFile, readFile, copyFile, readdir, access, open as openFile } from 'node:fs/promises';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { NON_BROWSABLE_KIND_LIST } from '../shared/artifact-kinds.mjs';
 import { join, basename, resolve, isAbsolute } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -2142,7 +2143,7 @@ function toPipelineRow(o) {
     review_stats: (() => { const r = runReviewStats(o.roleReviews); return r ? s(r) : null; })(),
     // §5.9 outcome: the derived run-level v2 facts, so a rehydrated state matches
     // a live one. NULL for a v1 run (nothing to say), so v1 rows are unchanged.
-    outcome: (o.engine === 2 || o.endReached !== undefined || (typeof o.runEngine === 'string' && o.runEngine !== 'claude') || Array.isArray(o.runEngines))
+    outcome: (o.engine === 2 || o.endReached !== undefined || (typeof o.runEngine === 'string' && !isDefaultHarness(o.runEngine)) || Array.isArray(o.runEngines))
       ? s({
           endReached: !!o.endReached,
           result: o.result ?? null,
@@ -2153,7 +2154,7 @@ function toPipelineRow(o) {
           ...(Array.isArray(o.scopeNotices) && o.scopeNotices.length ? { scopeNotices: o.scopeNotices } : {}),
           wireDeliveries: o.wireDeliveries ?? {},
           tokens: o.tokens ?? {},
-          ...(typeof o.runEngine === 'string' && o.runEngine && o.runEngine !== 'claude' ? { runEngine: o.runEngine } : {}),
+          ...(typeof o.runEngine === 'string' && o.runEngine && !isDefaultHarness(o.runEngine) ? { runEngine: o.runEngine } : {}),
           // Every harness a run's steps used: only a run that used more than one (its state holds it then).
           ...(validEngines(o.runEngines) ? { runEngines: validEngines(o.runEngines) } : {}),
           // Session groups (C6): each session's summary — only on a run that has one, so other rows are unchanged.

@@ -10,6 +10,7 @@
 // Reads never throw: a missing/corrupt store yields []/null.
 
 import { readFile } from 'node:fs/promises';
+import { probesSignIn, keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { join } from 'node:path';
 import { effortOn } from '../shared/connections.mjs';
 
@@ -768,7 +769,7 @@ export async function resolveGraph(projectDir, workflowId, registry, agentsDir =
   const roleFor = async (authored, meta, { floor = true } = {}) => {
     if (runModel) return NO_PICK;
     const role = roleOf(`steps.${authored}`, { name: meta?.displayName || '' });
-    const floorAuth = async () => (engine === 'claude' ? authState() : 'unknown');
+    const floorAuth = async () => (probesSignIn(engine) ? authState() : 'unknown');
     const step = { key: authored, name: meta?.displayName || '' };
     let hit = ignore ? null : stepRolePick(engine, step, { ...(projectRoleSet ? { roles: projectRoleSet } : {}), floor: false });
     if (hit?.kind === 'cli-decides') return { ...NO_PICK, kind: 'cli-decides' };
@@ -810,7 +811,7 @@ export async function resolveGraph(projectDir, workflowId, registry, agentsDir =
   const signInNeeds = new Map();
   const ownAuth = (m) => { try { return !!claudeAuthFromEnv(resolveModelEnv(m) || {}); } catch { return false; } };
   const needsSignIn = (id, harness = engine) => {
-    if (harness !== 'claude') return false;
+    if (!probesSignIn(harness)) return false;
     if (!signInNeeds.has(id)) {
       signInNeeds.set(id, needsClaudeSignIn(id, {
         connection: (m) => modelConnection(m, { projectDir: projectDir || null }), routed: (m) => modelHasBaseUrlRouting(m) || ownAuth(m),
@@ -896,7 +897,7 @@ export async function resolveGraph(projectDir, workflowId, registry, agentsDir =
     // The factory default at the template's position, when the authored config names neither model nor effort.
     const rr = roleReviewOf(cfg);
     const fac = factoryNodePick(authored, rr);
-    const setModel = !!(selP.model || legacyP.model || team.model) || named(sel.model) || (engine === 'claude' && named(legacy.model))
+    const setModel = !!(selP.model || legacyP.model || team.model) || named(sel.model) || (keepsOwnJobKeys(engine) && named(legacy.model))
       || (!teamSkipped && named(slotDefaults[authored]?.model)) || cfgPinned;
     let fillP = null;
     let fillDropped = null;
@@ -1120,7 +1121,7 @@ export async function resolveGraph(projectDir, workflowId, registry, agentsDir =
   // person's roles, so it keeps the sign-in wording; "Let Claude Code decide" and run-model nodes are never listed.
   const roleUnset = [];
   if (!ignore) {
-    const empty = Object.values(nodes).filter((nc) => nc.kind === 'agent' && (nc.engine || engine) === 'claude' && !nc.model && nc.modelSource === null);
+    const empty = Object.values(nodes).filter((nc) => nc.kind === 'agent' && probesSignIn(nc.engine || engine) && !nc.model && nc.modelSource === null);
     if (empty.length && (await authState()) === 'signed-out') {
       for (const nc of empty) {
         roleUnset.push({ nodeId: nc.nodeId, node: nc.meta?.displayName || nc.key, role: roleOf(`steps.${nc.authoredKey || nc.key}`, { name: nc.meta?.displayName || '' }) });

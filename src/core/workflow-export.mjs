@@ -13,6 +13,7 @@
 //          use='draft' (D17: 'draft' or a version number — what is exported) }
 
 import { createHash, randomBytes } from 'node:crypto';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir, cp, readdir, rename } from 'node:fs/promises';
 import { join, resolve, dirname, sep, basename } from 'node:path';
@@ -414,7 +415,7 @@ async function buildExportSet({ workflowId, destination, projectDir, slug, inclu
   const manifest = buildGraphManifest(graph.template, graph.agentsByKey,
     { overlays: { nodes: graph.nodes, wires: graph.wires } });
   const tnodeById = new Map((graph.template.nodes || []).map((n) => [n.id, n]));
-  const offClaude = (rn) => typeof rn.engine === 'string' && rn.engine !== 'claude';
+  const offClaude = (rn) => typeof rn.engine === 'string' && !isDefaultHarness(rn.engine);
   const enrich = (cell) => {
     const rn = graph.nodes[cell.id] || {};
     const io = deriveNodeIo(graph, tnodeById.get(cell.id), rn.key, { channelDefs });

@@ -25,6 +25,9 @@
 //                      mapped per model (model-env.mjs effortOn)
 //   ownModelNames      it takes model ids of its own naming the catalog does not hold (Copilot: gpt-5.4,
 //                      claude-sonnet-4.6, auto), so a model it runs is kept or handed over as named
+//   brokered           the credential broker signs its model calls (it bills and revokes per person); with the broker
+//                      on, a harness that signs in with its own credentials is refused
+//   vendor             the maker its own sign-in's models come from ('anthropic', 'openai'), or null
 //   chat               {images, pdfs, verified?}: Chat on it; verified:false = wired, not yet locked down
 //   sandbox            a remote execution sandbox (E2B) runs it
 //   design             Design builds on it
@@ -91,6 +94,15 @@ export const takesModelEfforts = (name) => own(name)?.modelEfforts === true;
 
 /** Whether `name` takes model ids of its own naming (its facts' ownModelNames). */
 export const namesOwnModels = (name) => own(name)?.ownModelNames === true;
+
+/** Whether the credential broker signs `name`'s model calls (its facts' brokered). */
+export const brokerSigns = (name) => own(name)?.brokered === true;
+
+/** The maker of the models `name`'s own sign-in serves (its facts' vendor), or null. */
+export const vendorOf = (name) => own(name)?.vendor ?? null;
+
+/** Whether `name` loads `.claude/rules` itself (its facts' instructionGlobs). A missing harness is the default one. */
+export const loadsClaudeRules = (name) => (factsOf(name || defaultHarness())?.instructionGlobs || []).includes('.claude/rules/*.md');
 
 /** Whether `name` reports each sub-agent's tool calls through hooks (its facts' hookTelemetry). */
 export const hasHookTelemetry = (name) => own(name)?.hookTelemetry === true;

@@ -19,6 +19,8 @@ export default Object.freeze({
   ownJobKeys: false,
   modelEfforts: false,
   ownModelNames: false,
+  brokered: false,
+  vendor: null,
   chat: Object.freeze({ images: false, pdfs: false, verified: false }),
   sandbox: true,
   design: true,

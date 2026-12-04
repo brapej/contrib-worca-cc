@@ -34,6 +34,7 @@
 // reporting success. Every reader takes an optional `onError` sink (see fsWarner).
 
 import { readFile, writeFile, readdir, stat, lstat, mkdir, rm, cp, symlink } from 'node:fs/promises';
+import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { realpathSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, resolve, dirname, basename, isAbsolute, sep } from 'node:path';
@@ -395,7 +396,7 @@ function rewriteSkillName(text, name) {
 }
 
 /** The skills folder an engine reads from its cwd: Claude Code's `.claude/skills`, codex's `.agents/skills`. */
-export const skillsRelFor = (engine) => (engine && engine !== 'claude' ? join('.agents', 'skills') : join('.claude', 'skills'));
+export const skillsRelFor = (engine) => (engine && !isDefaultHarness(engine) ? join('.agents', 'skills') : join('.claude', 'skills'));
 
 /** Top-level entry names tracked under the skills folder `rel` in a checkout (§5.6 guard). */
 function trackedSkillNames(worktreeDir, rel = join('.claude', 'skills'), env = null) {
@@ -1392,7 +1393,7 @@ export async function assembleRunContext({
   // and `~/.claude/skills` is never a writable root. Copies stay where a link would not serve: an engine without that
   // sandbox (Copilot's file tools would write through the link), agents under their own user (they cannot read the
   // server's home), and Windows (its links need a privilege, and its codex sandbox is not relied on).
-  const nonClaude = [...new Set([engine, ...(Array.isArray(engines) ? engines : [])])].filter((e) => e && e !== 'claude');
+  const nonClaude = [...new Set([engine, ...(Array.isArray(engines) ? engines : [])])].filter((e) => e && !isDefaultHarness(e));
   const linkUserSkills = !copyMount && nonClaude.length > 0 && nonClaude.every((e) => e === 'codex') && !agentIsolated && platform !== 'win32';
   /** One assembleSkills pass per mount: the records join one scope (each keyed by its mount's rel path, so the second
    *  pass over the same user skills neither prunes nor duplicates the first's); roster, renames and names are the
@@ -1460,7 +1461,7 @@ export async function assembleRunContext({
   for (const w of mcp.warnings) warnings.push(w);
   // P1 (S31): the real dirs of non-git members — their committed servers are judged without git.
   const noGitDirs = new Set(members.filter((m) => m?.workMode && m.workMode !== 'git' && m.projectDir).map((m) => resolve(m.projectDir)));
-  if (mcp.committed.length) await attachCommittedMcp(mcp, { engine: engine || 'claude', homeDir, platform, onError, warnings, native: !engine || engine === 'claude', noGitDirs });
+  if (mcp.committed.length) await attachCommittedMcp(mcp, { engine: engine || 'claude', homeDir, platform, onError, warnings, native: !engine || isDefaultHarness(engine), noGitDirs });
   const merged = Object.keys(mcp.servers);
   // Secrets in these definitions reach the run's agents (mcp-secrets.mjs): with the
   // credential broker on they are left out by default, otherwise named.

@@ -3,6 +3,7 @@
 // cascade (its import closure reaches neither this module, config, title nor workflows) but never config.mjs
 // statically: config imports this module, so its readers are registered (setRole…Reader) or imported lazily.
 import { modelRolesSetting } from './settings.mjs';
+import { probesSignIn, keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { MODEL_ENGINES } from './model-env.mjs';
 import { effortOn } from '../shared/connections.mjs';
 import { MODEL_ROLES, ROLE_LABELS, SLOT_ROLES, roleOf, roleOfJob, jobSlot, isCliDecides } from '../shared/model-roles.mjs';
@@ -175,7 +176,7 @@ export function resolveJobModel(jobId, {
   const d = resolveRolePick(engine, role, { roles: {}, owners, claudeAuth, floor: true });
   if (d?.kind === 'worca-default') return out(d.model, ownEff ?? dflt, 'worca-default');
   if (ROLE_DEFAULT_HARNESSES.includes(engine)) {
-    const reason = engine === 'claude' && claudeAuth === 'signed-out' ? 'signed-out' : 'no-default-here';
+    const reason = probesSignIn(engine) && claudeAuth === 'signed-out' ? 'signed-out' : 'no-default-here';
     const message = roleUnsetMessage({ job: jobId, role, engine, reason });
     return out(null, ownEff ?? dflt, 'none', { code: ROLE_UNSET_CODE, job: jobId, role, engine, message });
   }
@@ -212,7 +213,7 @@ export async function modelForJob(jobId, ctx = {}) {
   const claudeAuth = auth ?? readAuth();
   const run = (a) => resolveJobModel(jobId, { ...rest, engine, scope, roles, claudeAuth: a });
   const pick = run(claudeAuth);
-  if (engine === 'claude' && claudeAuth === 'unknown' && (pick.source === 'worca-default' || pick.refusal)) {
+  if (probesSignIn(engine) && claudeAuth === 'unknown' && (pick.source === 'worca-default' || pick.refusal)) {
     let probed = 'unknown';
     try { probed = (await (probeAuth ?? lazyClaudeAuthForRoles)()) || 'unknown'; } catch { probed = 'unknown'; }
     if (probed !== 'unknown') return run(probed);
@@ -245,7 +246,7 @@ export function jobScanModels(stored, defaults, pick) {
  *  @param {{roles?:object, claudeAuth?:string, owners?:Function, inCatalog?:Function}} [deps] resolveJobModel's test seams
  *  @returns {Array<['engine-setting'|'role'|'engine-default', {engine:string, scanModel:(string|null), scanEffort:(string|null), agentModel:null, agentEffort:null}]>} */
 export function scanFallbackPicks(engine, deps = {}) {
-  if (!engine || engine === 'claude') return [];
+  if (!engine || keepsOwnJobKeys(engine)) return [];
   const seams = {};
   for (const k of ['roles', 'claudeAuth', 'owners', 'inCatalog']) if (deps[k] !== undefined) seams[k] = deps[k];
   const r = resolveJobModel('workspaceScan', { engine, scope: { workspace: true }, ...seams });
@@ -290,7 +291,7 @@ export function mapUpstreamModel(upstream, engine, { catalog = [], claudeAuth = 
       if (!r.needsSignIn && upstreamKey(r.upstreamModel) === want) { rank = SOURCE_RANK[r.bridged] ?? 3; source = r.bridged; }
     } else if (!r.custom && upstreamKey(r.id) === want) {
       // A harness built-in (config.mjs PREDEFINED_MODELS / CODEX_BUILTIN_MODELS): served by that harness's own sign-in.
-      const state = engine === 'claude' ? claudeAuth : 'signed-in';
+      const state = probesSignIn(engine) ? claudeAuth : 'signed-in';
       rank = state === 'signed-in' ? 0 : state === 'unknown' ? 4 : -1; source = 'signin';
     }
     if (rank >= 0 && (!best || rank < best.rank)) best = { id: r.id, source, rank };

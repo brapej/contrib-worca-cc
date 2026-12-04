@@ -12,6 +12,7 @@
 //   - anything else      -> the anthropic slot, or the slot its ANTHROPIC_BASE_URL names
 // Synchronous: reads the broker info cached at boot and on every spawn (broker-client.mjs).
 import { brokerEnabled, cachedBrokerInfo, slotOfBaseUrl } from './broker-client.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { isLocalBaseUrl } from './model-env.mjs';
 import { findBridgedEntry } from './bridge/registry.mjs';
 import { providerConfig, listGlobalModels } from './settings.mjs';
@@ -27,7 +28,7 @@ const DEFAULT_BASE = Object.freeze({ openai: 'https://api.openai.com/v1', anthro
 export function slotForBaseUrl(baseUrl, slots = [], protocol = null) {
   let u;
   try { u = new URL(String(baseUrl || '').trim()); } catch { return null; }
-  const same = slots.filter((x) => x.auth !== 'copilot' && x.auth !== 'github-user' && x.upstream === u.origin);
+  const same = slots.filter((x) => x.auth !== COPILOT_PROVIDER && x.auth !== 'github-user' && x.upstream === u.origin);
   const s = (protocol && same.find((x) => x.protocol === protocol)) || same[0];
   if (!s) return null;
   return { slot: s.id, prefix: u.pathname.replace(/\/+$/, '') };
@@ -40,8 +41,8 @@ export function slotForBaseUrl(baseUrl, slots = [], protocol = null) {
  */
 export function routeUpstream(upstream, { slots = [], providerBaseUrl = null } = {}) {
   if (!upstream) return { slot: 'anthropic', prefix: '' };
-  if (upstream.provider === 'copilot') {
-    const s = slots.find((x) => x.auth === 'copilot');
+  if (upstream.provider === COPILOT_PROVIDER) {
+    const s = slots.find((x) => x.auth === COPILOT_PROVIDER);
     return s ? { slot: s.id, prefix: '', copilot: true } : { error: 'the credential broker has no GitHub Copilot slot' };
   }
   const base = upstream.baseUrl || providerBaseUrl || DEFAULT_BASE[upstream.provider] || null;
@@ -66,7 +67,7 @@ export function brokerSlots() {
 /** routeUpstream against the live broker info, with the provider's own base URL as the fallback. */
 export function routeBridgedUpstream(upstream) {
   let providerBaseUrl = null;
-  try { providerBaseUrl = upstream && upstream.provider !== 'copilot' ? (providerConfig(upstream.provider).baseUrl || null) : null; } catch { /* none */ }
+  try { providerBaseUrl = upstream && upstream.provider !== COPILOT_PROVIDER ? (providerConfig(upstream.provider).baseUrl || null) : null; } catch { /* none */ }
   return routeUpstream(upstream, { slots: brokerSlots(), providerBaseUrl });
 }
 

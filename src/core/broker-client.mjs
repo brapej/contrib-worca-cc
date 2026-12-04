@@ -8,6 +8,7 @@
 //   WORCA_BROKER_SECRET(_FILE) the shared secret for the broker's /internal API
 //   WORCA_BROKER_SYSTEM_BILL_TO who pays for work no signed-in person caused
 import { readFileSync, statSync } from 'node:fs';
+import { brokerSigns } from '../shared/harness/index.mjs';
 import { randomUUID } from 'node:crypto';
 import { recordSecretFile } from './secret-files.mjs';
 import { gatewayOn } from './engines/gateway-connect.mjs';
@@ -26,7 +27,7 @@ export function brokerEnabled(env = process.env) {
  *  engine signs in with its own credentials (a ChatGPT or Cursor sign-in, an API key in its env), which the broker can
  *  neither bill per person nor keep from the agent. Runs, Ask chats and GET /api/engines all refuse with this. */
 export function brokerEngineRefusal(engine, env = process.env) {
-  if (!brokerEnabled(env) || !engine || engine === 'claude' || engine === 'mock') return null;
+  if (!brokerEnabled(env) || !engine || brokerSigns(engine) || engine === 'mock') return null;
   return `the credential broker is on, and ${engine} signs in with its own credentials, which the broker cannot bill or revoke`;
 }
 

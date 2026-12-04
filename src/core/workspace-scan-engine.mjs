@@ -1,6 +1,7 @@
 // Which engine a Workspace scan runs on, and the models it runs with there. Server-side logic kept out of
 // ui/server.mjs (its size cap): the server's scanModelsFor / workspacePickUsable delegate here.
 import { assertWorkspaceScanInput } from './settings.mjs';
+import { isDefaultHarness, keepsOwnJobKeys } from '../shared/harness/index.mjs';
 import { resolveScanModels, pickEngine } from './workspace-scan-run.mjs';
 import { scanFallbackPicks } from './model-roles.mjs';
 import { selectRunEngine } from './engines/index.mjs';
@@ -25,7 +26,7 @@ export function scanEngineFor(body, { workspace = null, settingsPick = null, run
 export function scanPickUsable(pick, models, engine, allowNullScan = false) {
   if (!pick || typeof pick !== 'object' || pickEngine(pick) !== engine) return false;
   if (!Array.isArray(models) || !models.length) return true;
-  try { assertWorkspaceScanInput(engine !== 'claude' ? { ...pick, engine } : pick, models, { allowNullScan }); return true; } catch { return false; }
+  try { assertWorkspaceScanInput(!isDefaultHarness(engine) ? { ...pick, engine } : pick, models, { allowNullScan }); return true; } catch { return false; }
 }
 
 /**
@@ -39,7 +40,7 @@ export async function scanModelsForScan({ body, projectPaths, workspace = null, 
   const models = await deps.listModels(deps.primaryMemberOf(projectPaths));
   const settingsPick = deps.workspaceScanModels();
   const wsPick = workspace && workspace.scanModels ? workspace.scanModels : null;
-  if (engine === 'claude') {
+  if (keepsOwnJobKeys(engine)) {
     // The scan job (`workspaceScan`): Settings › Runs › Workspaces, the Everyday role, Worca's default.
     const pick = await deps.modelForJob('workspaceScan', { engine: 'claude', scope: { workspace: true }, own: settingsPick ? { model: settingsPick.scanModel } : null });
     if (pick.refusal && !(body && body.models) && !scanPickUsable(wsPick, models, 'claude')) return { refusal: pick.refusal, models };
