@@ -5,6 +5,7 @@
 // Node picks (workflows.mjs ownedPair) and role picks go through the same pickOrDrop. Pure and browser-safe.
 import { effortOn as defaultEffortOn } from '../connections.mjs';
 import { MODEL_ENGINE_NAMES, engineLabel } from '../engine-switch.mjs';
+import { takesModelEfforts } from '../harness/index.mjs';
 
 const MODEL_MAX = 200;   // the parseOverlayNodes bounds (src/core/run-overlay.mjs)
 const EFFORT_MAX = 32;
@@ -65,7 +66,7 @@ function judge(sel, engine, { runs, efforts, effortOn }) {
   const model = typeof sel.model === 'string' && sel.model ? sel.model : undefined;
   if (model && !runs(model)) return { pick: {}, dropped: cleanPick(sel) };
   const own = typeof sel.effort === 'string' && sel.effort ? sel.effort : undefined;
-  const effort = own && (engine === 'claude' || efforts.includes(own)) ? own : (own && model ? (effortOn(own, engine) || undefined) : undefined);
+  const effort = own && (takesModelEfforts(engine) || efforts.includes(own)) ? own : (own && model ? (effortOn(own, engine) || undefined) : undefined);
   const pick = { ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
   return { pick, dropped: !model && own && !effort ? cleanPick(sel) : null };
 }
