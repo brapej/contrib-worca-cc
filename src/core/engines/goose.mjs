@@ -60,7 +60,6 @@ import { worcaHome } from '../projects.mjs';
 import { agentIdentityFor } from '../agent-pool.mjs';
 import { currentOwner } from '../billing.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit } from './spawn.mjs';
 import { createRedactor } from '../redact.mjs';
 import { strongestClass } from '../recoverable-error.mjs';
@@ -87,9 +86,6 @@ export function gooseSessionOf(sessionId) {
 }
 /** A fresh session name, unique per spawn. */
 const newSessionName = () => `worca-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-const GOOSE_FALSE = new Set(['allowedTools', 'subagents', 'hookTelemetry', 'skills', 'permissionRules', 'subagentSystemPrompt', 'turnBudget']);
-export const gooseCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !GOOSE_FALSE.has(k)])));
 
 /** GOOSE_THINKING_EFFORT values worca offers (model-env.mjs, the zero-import leaf settings validate against). */
 export { GOOSE_EFFORTS } from '../model-env.mjs';
@@ -122,7 +118,7 @@ export function splitGooseModel(id) {
 const MCP_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** The servers of an --mcp-config document that goose cannot attach, each with its reason (capabilities.mjs
+/** The servers of an --mcp-config document that goose cannot attach, each with its reason (mcp-attach.mjs
  *  describeUnattachableMcp): `remote` (worca attaches stdio servers only: goose's streamable-http flag takes no
  *  headers), `name` (outside MCP_NAME_RE: the wrapper's file name is the server's name) or `incomplete`. */
 export function gooseMcpProblems(servers) {

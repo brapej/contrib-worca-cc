@@ -4,12 +4,13 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { qwenCapabilities, unenforcedRules, partialRules, QWEN_RULE_TERMS } from './qwen.mjs';
+import { unenforcedRules, partialRules, QWEN_RULE_TERMS } from './qwen.mjs';
 
 /** Qwen Code's answers for every field `request` sets (harness/plan.mjs). */
 export function qwenPlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'qwen', capabilities: qwenCapabilities, reportsCost: HARNESS_FACTS.qwen.cost,
+    name: 'qwen', reportsCost: HARNESS_FACTS.qwen.cost,
+    notHeld: ['delegation.agents', 'access.subagents', 'context.skills', 'delegation.sharedInstructions', 'limits.turns'],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: QWEN_RULE_TERMS.reach });

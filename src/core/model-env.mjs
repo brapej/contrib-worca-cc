@@ -495,13 +495,13 @@ export const BRIDGE_ROUTING_KEYS = Object.freeze([
   'ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL',
 ]);
 /** Boolean capability flags an entry may pin (model-bridge-design.md §5.6). */
-export const CAPABILITY_FLAGS = Object.freeze(['toolCalls', 'vision', 'reasoning']);
+export const UPSTREAM_FLAG_KEYS = Object.freeze(['toolCalls', 'vision', 'reasoning']);
 /** Numeric capability limits an entry may pin. */
-export const CAPABILITY_LIMITS = Object.freeze(['maxPromptTokens', 'maxOutputTokens']);
+export const UPSTREAM_LIMIT_KEYS = Object.freeze(['maxPromptTokens', 'maxOutputTokens']);
 /** Reasoning-effort levels an upstream may list, lowest first (capabilities.reasoningEfforts). */
 export const REASONING_EFFORT_LEVELS = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 /** List-valued capabilities an entry may pin. */
-export const CAPABILITY_LISTS = Object.freeze(['reasoningEfforts']);
+export const UPSTREAM_LIST_KEYS = Object.freeze(['reasoningEfforts']);
 const FORBIDDEN_UPSTREAM_HEADERS = new Set(['authorization', 'host', 'content-length', 'content-type', 'transfer-encoding']);
 const HEADER_NAME_RE = /^[A-Za-z0-9-]{1,80}$/;
 
@@ -511,16 +511,16 @@ export function assertModelCapabilities(caps) {
   if (typeof caps !== 'object' || Array.isArray(caps)) throw new Error('upstream.capabilities must be an object');
   const out = {};
   for (const [k, v] of Object.entries(caps)) {
-    if (CAPABILITY_FLAGS.includes(k)) {
+    if (UPSTREAM_FLAG_KEYS.includes(k)) {
       if (v === null || v === undefined) continue;
       if (typeof v !== 'boolean') throw new Error(`upstream.capabilities.${k} must be true or false`);
       out[k] = v;
-    } else if (CAPABILITY_LIMITS.includes(k)) {
+    } else if (UPSTREAM_LIMIT_KEYS.includes(k)) {
       if (v === null || v === undefined || v === '') continue;
       const n = Number(v);
       if (!Number.isInteger(n) || n <= 0) throw new Error(`upstream.capabilities.${k} must be a positive integer`);
       out[k] = n;
-    } else if (CAPABILITY_LISTS.includes(k)) {
+    } else if (UPSTREAM_LIST_KEYS.includes(k)) {
       if (v === null || v === undefined) continue;
       if (!Array.isArray(v)) throw new Error(`upstream.capabilities.${k} must be an array of effort levels`);
       for (const e of v) {
@@ -529,7 +529,7 @@ export function assertModelCapabilities(caps) {
       const levels = REASONING_EFFORT_LEVELS.filter((e) => v.includes(e));
       if (levels.length) out[k] = levels;
     } else {
-      throw new Error(`unknown upstream.capabilities key ${JSON.stringify(k)}; allowed: ${[...CAPABILITY_FLAGS, ...CAPABILITY_LIMITS, ...CAPABILITY_LISTS].join(', ')}`);
+      throw new Error(`unknown upstream.capabilities key ${JSON.stringify(k)} — allowed: ${[...UPSTREAM_FLAG_KEYS, ...UPSTREAM_LIMIT_KEYS, ...UPSTREAM_LIST_KEYS].join(', ')}`);
     }
   }
   return Object.keys(out).length ? out : undefined;

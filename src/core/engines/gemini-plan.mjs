@@ -4,7 +4,7 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { geminiCapabilities, unenforcedRules, partialRules, GEMINI_RULE_TERMS } from './gemini.mjs';
+import { unenforcedRules, partialRules, GEMINI_RULE_TERMS } from './gemini.mjs';
 
 /** Gemini CLI's answers for every field `request` sets (harness/plan.mjs). `ctx.driver: 'acp'` (engines/acp/driver.mjs):
  *  worca answers each action Gemini asks about from the neutral rules (harness/permission.mjs), so the command, path,
@@ -13,7 +13,8 @@ import { geminiCapabilities, unenforcedRules, partialRules, GEMINI_RULE_TERMS } 
 export function geminiPlan(request, ctx = {}) {
   if (ctx.driver === 'acp') {
     return adapterPlan(request, {
-      name: 'gemini', capabilities: geminiCapabilities, reportsCost: HARNESS_FACTS.gemini.cost,
+      name: 'gemini', reportsCost: HARNESS_FACTS.gemini.cost,
+      notHeld: ['task.instructions', 'delegation.agents', 'access.subagents', 'context.skills', 'delegation.sharedInstructions', 'limits.turns'],
       ruleAnswers: (rules) => rules.map((r) => (r.deny === 'other'
         ? { answer: 'dropped', how: `worca cannot read ${r.text}` }
         : { answer: 'worca', how: `worca answers when Gemini CLI asks (${r.text})` })),
@@ -24,7 +25,8 @@ export function geminiPlan(request, ctx = {}) {
     }, ctx);
   }
   return adapterPlan(request, {
-    name: 'gemini', capabilities: geminiCapabilities, reportsCost: HARNESS_FACTS.gemini.cost,
+    name: 'gemini', reportsCost: HARNESS_FACTS.gemini.cost,
+    notHeld: ['task.instructions', 'delegation.agents', 'access.subagents', 'context.skills', 'delegation.sharedInstructions', 'limits.turns'],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: GEMINI_RULE_TERMS.reach });

@@ -7,13 +7,17 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import {
   buildCursorArgs, createCursorNormalizer, classifyCursorError, cursorChatOf, CURSOR_SESSION_PREFIX,
-  cursorRulePlan, cursorCapabilities, cursorPreflight, runCursorProcess, CURSOR_ASK_LOCKDOWN, cursorMcpDocument,
+  cursorRulePlan, cursorPreflight, runCursorProcess, CURSOR_ASK_LOCKDOWN, cursorMcpDocument,
   cursorOwns, excludeLine, parseCursorStatus,
 } from '../src/core/engines/cursor.mjs';
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { fakeCursor } from './helpers/fake-cursor.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/cursor/', import.meta.url);
 const frames = (name) => readFileSync(new URL(name, FIX), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -77,9 +81,8 @@ test('error classes', () => {
   assert.equal(classifyCursorError('something odd'), null);
 });
 
-test('capabilities: declared honestly, cost is false', () => {
-  assert.deepEqual(Object.keys(cursorCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(CAPABILITY_KEYS.filter((k) => cursorCapabilities[k] === false),
+test('gaps: declared honestly, cost is one', () => {
+  assert.deepEqual(gapsOf('cursor'),
     ['systemPromptFlag', 'allowedTools', 'effort', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
   assert.equal(CURSOR_ASK_LOCKDOWN, null);
 });

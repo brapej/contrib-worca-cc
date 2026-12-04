@@ -4,13 +4,14 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { describeUnattachableMcp } from './capabilities.mjs';
-import { codexCapabilities, unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH } from './codex.mjs';
+import { describeUnattachableMcp } from './mcp-attach.mjs';
+import { unenforcedRules, partialRules, codexMcpProblems, CODEX_COMMAND_RULE_REACH } from './codex.mjs';
 
 /** Codex's answers for every field `request` sets (harness/plan.mjs). */
 export function codexPlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'codex', capabilities: codexCapabilities, reportsCost: HARNESS_FACTS.codex.cost,
+    name: 'codex', reportsCost: HARNESS_FACTS.codex.cost,
+    notHeld: ['limits.turns'],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: CODEX_COMMAND_RULE_REACH });

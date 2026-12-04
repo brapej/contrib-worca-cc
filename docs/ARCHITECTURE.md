@@ -42,7 +42,7 @@ Every harness sits behind one adapter in the registry `src/core/engines/index.mj
 the only way to get a runner: `getEngine(name)` (blank ⇒ `claude`; an unknown name is
 a hard error at run start, never a fallback; mock mode resolves every engine to the
 offline mock) and `selectRunEngine(name)` for a run's `--engine`. An adapter is
-`{name, capabilities, run, classifyError[, preflight, unenforcedRules, partialRules,
+`{name, plan, input, run, classifyError[, preflight, unenforcedRules, partialRules,
 ruleReach, ruleKind, unattachableMcp, chat]}`:
 
 - **Events.** Every `run()` emits the engine-neutral vocabulary of
@@ -50,9 +50,10 @@ ruleReach, ruleKind, unattachableMcp, chat]}`:
   which is all the orchestrator, the run log and the UI read. Claude's stream-json is
   normalized once in the registry (`claude-events.mjs`); every other adapter
   normalizes its own CLI's output.
-- **Capabilities** (`src/core/engines/capabilities.mjs`) are declared, never probed at
-  spawn: a missing key means capable, and a literal `false` swaps in the fallback that
-  `CAPABILITY_FALLBACKS` names and writes to the run log; no `resume` ⇒ interrupted
+- **Gaps** are declared, never probed at spawn: each harness's facts
+  (`src/shared/harness/facts/`) and its plan's answers (`src/core/engines/<name>-plan.mjs`)
+  say what it lacks next to Claude Code, and `src/core/harness/gaps.mjs` names what worca
+  does instead, which the run gate writes to the run log — no `resume` ⇒ interrupted
   nodes re-run fresh, no `systemPromptFlag` ⇒ the system prompt is folded into the user
   prompt, no `cost` ⇒ *cost unknown*, never $0.00.
 - **Guardrails.** `unenforcedRules`/`partialRules` say which deny rules the harness

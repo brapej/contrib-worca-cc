@@ -7,14 +7,18 @@ import { readFileSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildCodexArgs, tomlString, createCodexNormalizer, estimateCodexCostUsd, classifyCodexError,
-  parseLoginStatus, codexThreadOf, CODEX_SESSION_PREFIX, runCodexProcess, codexCapabilities, codexPreflight,
+  parseLoginStatus, codexThreadOf, CODEX_SESSION_PREFIX, runCodexProcess, codexPreflight,
 } from '../src/core/engines/codex.mjs';
 import { EVENT_TYPES } from '../src/core/engines/events.mjs';
 import { fakeCodex as fakeCodexBin } from './helpers/fake-codex.mjs';
 import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
 import { CODEX_CLI_FLAGS } from '../src/core/engines/codex.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/codex/', import.meta.url);
 const frames = (name) => readFileSync(new URL(name, FIX), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -211,10 +215,8 @@ test('parseLoginStatus: logged in / not / unknown', () => {
   assert.equal(parseLoginStatus({ code: 0, stdout: '', stderr: '' }), null);
 });
 
-test('capabilities: the design §10.3 map', () => {
-  assert.deepEqual(Object.keys(codexCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  const off = Object.entries(codexCapabilities).filter(([, v]) => v === false).map(([k]) => k).sort();
-  assert.deepEqual(off, ['allowedTools', 'hookTelemetry', 'turnBudget']);
+test('gaps: the design §10.3 map', () => {
+  assert.deepEqual(gapsOf('codex'), ['allowedTools', 'hookTelemetry', 'turnBudget']);
 });
 
 // ── spawn (fake codex) ────────────────────────────────────────────────────────

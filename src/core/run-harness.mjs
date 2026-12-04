@@ -81,8 +81,10 @@ import {
 } from './preflight.mjs';
 import { fanoutCap, mapWithCap } from './fanout.mjs';
 import { modelLabelOf, resolveStepModels, observeModelCost, resolveModelCost, modelCostConfig, readTeamMetricsPrefs, modelHasBaseUrlRouting, bridgedModelInfo, catalogHasModel, engineOfModel, enginesOfModel, modelRunsOn, modelConnection, foreignRunModel, modelForEngine, listModels, liveCostRates, listCostRates, estimateCost, resolveModelEnv } from './config.mjs';
-import { getEngine, selectRunEngine, CAPABILITY_FALLBACKS, describeUnattachableMcp } from './engines/index.mjs';
+import { getEngine, selectRunEngine, describeUnattachableMcp } from './engines/index.mjs';
 import { ruleGate } from './harness/plan.mjs';
+import { harnessGaps, lacks } from './harness/gaps.mjs';
+import { factsOf } from '../shared/harness/index.mjs';
 import { bridgeCallsFor, bridgeCostFor, forgetBridgeTag } from './bridge/telemetry.mjs';
 import { readGuardrailSet, defaultGuardrailSetId } from './guardrail-store.mjs';
 import { unionGuardrails, guardrailsToPermissionRules, mergePermissionRules, gateRules } from './guardrails.mjs';
@@ -3748,10 +3750,9 @@ export class RunHarness extends EventEmitter {
     const gRules = gateRules(this.guardrailPermissionRules);
     const why = this._engineRefusal({ rules: gRules, guardrailsId: this.guardrailsId, projectRules, nodes: on, name, allNodes: nodes });
     if (why) throw engineRefusal(name, why, steps);
-    const caps = getEngine(name).capabilities;
-    const lines = Object.entries(caps).filter(([, v]) => v === false)
-      .map(([k]) => `${P}: no ${k}: ${CAPABILITY_FALLBACKS[k] || 'not available'}`);
-    if (caps.cost === false) {
+    const facts = factsOf(name);
+    const lines = harnessGaps(name, { adapterOf: getEngine }).map((g) => `${P}: no ${g.key} — ${g.instead}`);
+    if (facts?.cost === false) {
       // The caps _checkCostLimits enforces, read the same way: neither can see this engine's spend.
       const teamFields = this.policyRun?.fields || {};
       const pipe = effectiveCap({ local: pipelineCostLimitUsd(this._settingsScope()), team: teamFields['cost.pipelineLimitUsd'] || null });
@@ -3759,13 +3760,13 @@ export class RunHarness extends EventEmitter {
       const tot = effectiveCap({ local: totalCostLimitUsd(), team: teamFields['cost.totalLimitUsd'] || null });
       if (tot.cap != null) lines.push(`${P}: the total cost limit cannot count ${name}'s spend (cost unknown)`);
     }
-    if (caps.permissionRules === false && hasPermissionRules(gRules)) {
+    if (facts?.rules === 'none' && hasPermissionRules(gRules)) {
       lines.push(`${P}: guardrail set "${this.guardrailsId}": permission rules NOT enforced on ${name} (--allow-unguarded-engine)`);
     }
-    if (caps.permissionRules === false && hasPermissionRules(projectRules)) {
+    if (facts?.rules === 'none' && hasPermissionRules(projectRules)) {
       lines.push(`${P}: the project's .claude/settings.json deny rules NOT enforced on ${name} (--allow-unguarded-engine): ${ruleList(projectRules)}`);
     }
-    if (caps.permissionRules !== false) {
+    if (facts?.rules !== 'none') {
       // An engine that holds part of the rules: say which it holds, which it holds only in part and which it does
       // not (those two passed the gate only with --allow-unguarded-engine).
       const both = (f) => [...new Set([...f(gRules), ...f(projectRules)])];
@@ -3864,7 +3865,7 @@ export class RunHarness extends EventEmitter {
       // A session's harness is its members' (_stepEngine), not the run's: its caps, the Claude probe and the lines read it.
       let claudeProbe;
       const harnessFacts = async (engine) => {
-        const caps = { ...getEngine(engine).capabilities };
+        const caps = { resume: !lacks(engine, 'resume', { adapterOf: getEngine }), subagents: factsOf(engine)?.subagents !== false };
         let cliVersion = null;
         if (engine === 'claude') {
           if (mock) cliVersion = CLAUDE_AGENTS_FILE_MIN;
@@ -3931,7 +3932,7 @@ export class RunHarness extends EventEmitter {
    */
   _engineRefusal({ rules: allRules, guardrailsId, projectRules = null, nodes, allowed = this._allowUnguardedEngine, name = this.claude.engine || 'claude', allNodes = nodes }) {
     const rules = gateRules(allRules);   // the secret-file floor never refuses a run (guardrails.mjs gateRules)
-    const caps = getEngine(name).capabilities;
+    const noRules = factsOf(name)?.rules === 'none';   // it holds no permission rule (its facts)
     // The credential broker's promise is that worca holds no model credential; this engine
     // signs in with its own, which the broker can neither bill nor revoke.
     const brokerRefusal = brokerEngineRefusal(name);
@@ -3939,31 +3940,31 @@ export class RunHarness extends EventEmitter {
     // The CLI's wording, like "pass --allow-unguarded-engine" (engineRefusalFor rewords both for the UI and chat). A resume
     // keeps the set its run pinned, so `worca resume` has no --guardrails to name.
     const permissive = this.resumeOpts ? 'run it with the Permissive set' : 'run it with --guardrails permissive';
-    if (caps.permissionRules === false && hasPermissionRules(rules) && !allowed) {
-      return `guardrail set "${guardrailsId}" has permission rules this engine cannot enforce: ${permissive}, or pass --allow-unguarded-engine to run it without them`;
+    if (noRules && hasPermissionRules(rules) && !allowed) {
+      return `guardrail set "${guardrailsId}" has permission rules this engine cannot enforce — ${permissive}, or pass --allow-unguarded-engine to run it without them`;
     }
-    if (caps.permissionRules === false && hasPermissionRules(projectRules) && !allowed) {
-      return `the project's .claude/settings.json denies ${ruleList(projectRules)}, which this engine cannot enforce; pass --allow-unguarded-engine to run it without them`;
+    if (noRules && hasPermissionRules(projectRules) && !allowed) {
+      return `the project's .claude/settings.json denies ${ruleList(projectRules)}, which this engine cannot enforce — pass --allow-unguarded-engine to run it without them`;
     }
-    const gSkip = caps.permissionRules === false ? [] : this._engineUnenforced(rules, name);
+    const gSkip = noRules ? [] : this._engineUnenforced(rules, name);
     if (gSkip.length && !allowed) {
       return `guardrail set "${guardrailsId}" has permission rules this engine cannot enforce (${ruleNames(gSkip)}): ${permissive}, or pass --allow-unguarded-engine to run it without them`;
     }
-    const pSkip = caps.permissionRules === false ? [] : this._engineUnenforced(projectRules, name);
+    const pSkip = noRules ? [] : this._engineUnenforced(projectRules, name);
     if (pSkip.length && !allowed) {
       return `the project's .claude/settings.json denies ${ruleNames(pSkip)}, which this engine cannot enforce; pass --allow-unguarded-engine to run it without them`;
     }
     // Some rules hold only in part (the adapter's ruleKind/ruleReach; codex: CODEX_COMMAND_RULE_REACH): running on them is
     // a choice, like running without a rule.
-    const gPart = caps.permissionRules === false ? [] : this._enginePartial(rules, name);
+    const gPart = noRules ? [] : this._enginePartial(rules, name);
     if (gPart.length && !allowed) {
       return `guardrail set "${guardrailsId}" has ${this._enginePartialKind(name)} this engine holds only in part (${ruleNames(gPart)}): ${this._engineRuleReach(name)}; ${permissive}, or pass --allow-unguarded-engine to run it with them as a partial guard`;
     }
-    const pPart = caps.permissionRules === false ? [] : this._enginePartial(projectRules, name);
+    const pPart = noRules ? [] : this._enginePartial(projectRules, name);
     if (pPart.length && !allowed) {
       return `the project's .claude/settings.json denies ${ruleNames(pPart)}, which this engine holds only in part: ${this._engineRuleReach(name)}; pass --allow-unguarded-engine to run it with them as a partial guard`;
     }
-    if (caps.mcpTools === false) {
+    if (lacks(name, 'mcpTools', { adapterOf: getEngine })) {
       const n = nodes.find((nc) => Array.isArray(nc?.tools) && nc.tools.some((t) => String(t).startsWith('mcp__')));
       if (n) return `node "${n.key || n.nodeId}" needs MCP tools, which this engine cannot attach`;
     }
@@ -4213,7 +4214,7 @@ export class RunHarness extends EventEmitter {
   _engineMcpRefusal(layer, name = this.claude.engine || 'claude') {
     const copies = layer?.copies;
     if (name === 'claude' || !copies?.length) return null;
-    if (getEngine(name).capabilities.mcpTools === false) {
+    if (lacks(name, 'mcpTools', { adapterOf: getEngine })) {
       return `this run attaches MCP servers (${copies.map((c) => c.name).join(', ')}), which this engine cannot attach`;
     }
     const unattachable = getEngine(name).unattachableMcp;
@@ -4547,7 +4548,7 @@ export class RunHarness extends EventEmitter {
    *  has a grantable sub-agent tool, and no fan-out when it has none. */
   _engineNodeOpts(nc, role = null) {
     const engine = this._stepEngine(nc, role);
-    const subagents = getEngine(engine).capabilities.subagents !== false;
+    const subagents = factsOf(engine)?.subagents !== false;
     return { engine, subagents, fanOut: !!nc?.fanOut && subagents };
   }
 
@@ -9196,7 +9197,7 @@ export class RunHarness extends EventEmitter {
     if (Number.isFinite(cost)) this._recordCost(cost, attr?.stepKey);
     // An engine that reports no cost (Copilot, Cursor) would warn on every step; the run start says it once (_engineGate).
     // A per-Mtok model still warns on any engine: the user priced it, and a result with no usage goes unaccounted.
-    else if (!this.claude.mock && (costCfg?.perMtok || getEngine(attr?.engine || this.claude.engine || 'claude').capabilities.cost !== false)) {
+    else if (!this.claude.mock && (costCfg?.perMtok || factsOf(attr?.engine || this.claude.engine || 'claude')?.cost !== false)) {
       // A {perMtok} model prices from tokens alone, so a result with no usage is
       // unpriceable (NaN) — say so plainly rather than blaming a missing cost field.
       this._log('orchestrator', 'warn', costCfg?.perMtok

@@ -2,15 +2,17 @@
 // src/core/harness/plan.mjs). Built on what the adapter already knows: its capabilities, the deny rules it holds in
 // full, in part or not at all, and the MCP servers it cannot attach.
 
-import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
+import { adapterPlan, mcpAnswersFrom, NO_RULE } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { describeUnattachableMcp } from './capabilities.mjs';
-import { gooseCapabilities, gooseMcpProblems } from './goose.mjs';
+import { describeUnattachableMcp } from './mcp-attach.mjs';
+import { gooseMcpProblems } from './goose.mjs';
 
 /** Goose's answers for every field `request` sets (harness/plan.mjs). */
 export function goosePlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'goose', capabilities: gooseCapabilities, reportsCost: HARNESS_FACTS.goose.cost,
+    name: 'goose', reportsCost: HARNESS_FACTS.goose.cost,
+    notHeld: ['delegation.agents', 'access.subagents', 'context.skills', 'delegation.sharedInstructions', 'limits.turns'],
+    ruleAnswers: (rules) => rules.map(() => NO_RULE),
     mcpAnswers: (servers, ctx) => {
       const problems = gooseMcpProblems(Object.fromEntries(servers.map((s) => [s.name, s.def])));
       return mcpAnswersFrom(servers, problems, (reason) => describeUnattachableMcp('goose', [{ name: '', reason }]).replace(/: $/, ''));

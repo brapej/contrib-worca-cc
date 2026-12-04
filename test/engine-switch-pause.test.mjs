@@ -14,6 +14,7 @@ import { SWITCH_ENGINES, ENGINE_NAMES, MODEL_ENGINE_NAMES, otherEngines, usageLi
 import { ENGINES } from '../src/shared/engine-switch.mjs';
 import { MODEL_ENGINES, RUN_ENGINES, HELPER_ENGINES, ASK_ENGINES, helperEngineFor, CURSOR_EFFORTS, effortsForEngine, OWN_SIGNIN_ENGINES } from '../src/core/model-env.mjs';
 import { listEngines } from '../src/core/engines/index.mjs';
+import { factsOf } from '../src/shared/harness/index.mjs';
 import { fmtRunCost } from '../src/core/chat/renderers.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
 
@@ -32,7 +33,7 @@ const okVerifier = async () => ({ status: 'ok', issues: [], review: { issues: []
 
 test('one engine table: the lists, model-env and the adapter registry derive from it', () => {
   assert.deepEqual(Object.keys(ENGINES), [...ENGINE_NAMES]);
-  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(ENGINES[e.name].cost, e.capabilities.cost !== false, `${e.name}: cost`);
+  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(ENGINES[e.name].cost, factsOf(e.name)?.cost !== false, `${e.name}: cost`);
   assert.deepEqual([...SWITCH_ENGINES], MODEL_ENGINES);
   assert.deepEqual([...MODEL_ENGINE_NAMES], MODEL_ENGINES);
   assert.deepEqual([...ENGINE_NAMES], listEngines().map((e) => e.name).filter((n) => n !== 'mock'));
@@ -69,7 +70,7 @@ test('labels, lists and cost reporting follow the registry', () => {
   assert.equal(engineList(['claude', 'codex', 'cursor'], (e) => e), 'claude, codex or cursor');
   assert.equal(engineSwitchNote('claude'), "Starts the paused step fresh; a model Claude Code cannot run falls back to its default.");
   assert.match(engineSwitchNote('cursor'), /a model Cursor cannot run falls back to its default/);
-  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(engineReportsCost(e.name), e.capabilities.cost !== false, e.name);
+  for (const e of listEngines().filter((x) => x.name !== 'mock')) assert.equal(engineReportsCost(e.name), factsOf(e.name)?.cost !== false, e.name);
 });
 
 test('runCostLabel: a priced engine formats its total; Cursor reads "cost unknown", never $0.00', () => {

@@ -10,6 +10,9 @@
 //   cost               its runs report a cost (else a cost shows as unknown, never $0.00); costKind: how
 //                      ('reported' by the CLI, 'priced' by worca from its tokens, 'none')
 //   subagents          its adapter can run native sub-agents
+//   allowedTools       it holds a role's tool list (else it runs its own tool set)
+//   hookTelemetry      it reports each sub-agent's tool calls through hooks
+//   streamEvents       it streams output as it works (else progress shows when the step ends)
 //   helpers            it runs a run's helper jobs itself (else Claude Code does); helperSlots: it has helper model
 //                      slots of its own; roleDefaults: its empty model roles resolve to a worca default
 //   signin             its models connect through its own sign-in only (no env, no endpoint)

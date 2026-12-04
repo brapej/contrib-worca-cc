@@ -47,7 +47,6 @@ export { CURSOR_CLI_FLAGS, CURSOR_MIN_VERSION, CURSOR_UPDATE } from './cli-specs
 import { join } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit } from './spawn.mjs';
 import { createRedactor } from '../redact.mjs';
 import { strongestClass } from '../recoverable-error.mjs';
@@ -67,9 +66,6 @@ export function cursorChatOf(sessionId) {
   return typeof sessionId === 'string' && sessionId.startsWith(CURSOR_SESSION_PREFIX) && sessionId.length > CURSOR_SESSION_PREFIX.length
     ? sessionId.slice(CURSOR_SESSION_PREFIX.length) : null;
 }
-
-const CURSOR_FALSE = new Set(['systemPromptFlag', 'allowedTools', 'effort', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
-export const cursorCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !CURSOR_FALSE.has(k)])));
 
 /** Ask Worca on Cursor: the flags that would leave Cursor no shell and no disk tools. null = no such flags are known,
  *  and Ask stays off Cursor (model-env.mjs ASK_ENGINES; ask/models.mjs, ask/turn.mjs). The chat descriptor below is

@@ -8,8 +8,9 @@ import { engineLabel } from '../shared/engine-switch.mjs';
 export const CLAUDE_AGENTS_FILE_MIN = '2.1.281';
 
 /** `modelEnvs` = JSON strings of each member's UNTAGGED resolved model env and the host's (C34; Task 44 builds them).
- *  `caps` = the engine's capabilities plus, for Claude, the probe's `forwardSubagentText`. A missing capability means
- *  capable (`capabilities.mjs`: only a literal `false` degrades). */
+ *  `caps` = whether the harness resumes a session and runs sub-agents (`resume`, `subagents`: run-harness.mjs reads
+ *  its plan and facts) plus, for Claude, the probe's `forwardSubagentText`. A missing key means able; only a literal
+ *  `false` degrades. */
 export function chooseSessionMode({ spec, engine, caps = {}, flagOn = false, env = {}, cliVersion = null, verified = {}, modelEnvs = [], engines = [] } = {}) {
   const requested = spec?.settings?.mode;
   const members = Array.isArray(spec?.members) ? spec.members : [];

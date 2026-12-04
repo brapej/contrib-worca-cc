@@ -4,13 +4,14 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { describeUnattachableMcp } from './capabilities.mjs';
-import { copilotCapabilities, unenforcedRules, partialRules, copilotMcpProblems, COPILOT_COMMAND_RULE_REACH } from './copilot.mjs';
+import { describeUnattachableMcp } from './mcp-attach.mjs';
+import { unenforcedRules, partialRules, copilotMcpProblems, COPILOT_COMMAND_RULE_REACH } from './copilot.mjs';
 
 /** GitHub Copilot's answers for every field `request` sets (harness/plan.mjs). */
 export function copilotPlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'copilot', capabilities: copilotCapabilities, reportsCost: HARNESS_FACTS.copilot.cost,
+    name: 'copilot', reportsCost: HARNESS_FACTS.copilot.cost,
+    notHeld: ['limits.turns'],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: COPILOT_COMMAND_RULE_REACH });

@@ -55,7 +55,11 @@ async function loadScenarios() {
 async function capabilitiesOf(repo, engine) {
   try {
     const m = await import(pathToFileURL(join(repo, 'src', 'core', 'engines', 'index.mjs')).href);
-    return { ...m.getEngine(engine).capabilities };
+    const adapter = m.getEngine(engine);
+    if (adapter.capabilities) return { ...adapter.capabilities };   // a build from before the gap list
+    // What the engine lacks, as the run log names it (src/core/harness/gaps.mjs): a missing key means capable.
+    const gaps = await import(pathToFileURL(join(repo, 'src', 'core', 'harness', 'gaps.mjs')).href);
+    return Object.fromEntries(gaps.harnessGaps(engine, { adapterOf: m.getEngine }).map((g) => [g.key, false]));
   } catch {
     return null; // a pre-multi-harness build: Claude only, everything capable
   }

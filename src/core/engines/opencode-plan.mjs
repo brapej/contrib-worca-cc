@@ -4,12 +4,13 @@
 
 import { adapterPlan, ruleAnswersFrom, mcpAnswersFrom } from '../harness/plan.mjs';
 import { HARNESS_FACTS } from '../../shared/harness/index.mjs';
-import { opencodeCapabilities, unenforcedRules, partialRules, OPENCODE_RULE_TERMS } from './opencode.mjs';
+import { unenforcedRules, partialRules, OPENCODE_RULE_TERMS } from './opencode.mjs';
 
 /** OpenCode's answers for every field `request` sets (harness/plan.mjs). */
 export function opencodePlan(request, ctx = {}) {
   return adapterPlan(request, {
-    name: 'opencode', capabilities: opencodeCapabilities, reportsCost: HARNESS_FACTS.opencode.cost,
+    name: 'opencode', reportsCost: HARNESS_FACTS.opencode.cost,
+    notHeld: [],
     ruleAnswers: (rules) => {
       const pr = { deny: rules.map((r) => r.text) };
       return ruleAnswersFrom(rules, { unenforced: unenforcedRules(pr), partial: partialRules(pr) }, { partialHow: OPENCODE_RULE_TERMS.reach });

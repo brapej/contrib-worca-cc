@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getEngine, listEngines } from '../src/core/engines/index.mjs';
+import { factsOf } from '../src/shared/harness/index.mjs';
 import { ruleGate, planFor, refusals, consentNeeded, checkPlan, setFields, ANSWERS } from '../src/core/harness/plan.mjs';
 import { makeRequest } from '../src/core/harness/request.mjs';
 import { rulesFromClaude } from '../src/core/harness/rules.mjs';
@@ -14,14 +15,16 @@ import { requestFromLegacy } from './helpers/legacy-request.mjs';
 
 const HARNESSES = listEngines().map((e) => e.name).filter((n) => n !== 'mock');
 
-/** The gate's helpers as they were (run-harness.mjs _engineUnenforced / _enginePartial before the plans). */
+/** The gate's helpers as they were (run-harness.mjs _engineUnenforced / _enginePartial before the plans); the old
+ *  permissionRules flag was false exactly where the facts hold no rule. */
 function oldGate(rules, name) {
   const has = rules && Object.values(rules).some((v) => Array.isArray(v) && v.length);
   if (name === 'claude' || !has) return { unenforced: [], partial: [] };
   const adapter = getEngine(name);
-  const unenforced = adapter.capabilities.permissionRules === false ? Object.values(rules).flat().filter((r) => typeof r === 'string')
+  const noRules = factsOf(name)?.rules === 'none';
+  const unenforced = noRules ? Object.values(rules).flat().filter((r) => typeof r === 'string')
     : typeof adapter.unenforcedRules === 'function' ? adapter.unenforcedRules(rules) : [];
-  const partial = adapter.capabilities.permissionRules !== false && typeof adapter.partialRules === 'function' ? adapter.partialRules(rules) : [];
+  const partial = !noRules && typeof adapter.partialRules === 'function' ? adapter.partialRules(rules) : [];
   return { unenforced, partial };
 }
 

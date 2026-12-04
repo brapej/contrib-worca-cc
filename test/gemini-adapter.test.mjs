@@ -7,16 +7,20 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import {
   buildGeminiArgs, createGeminiNormalizer, classifyGeminiError, GEMINI_SESSION_PREFIX, geminiRulePlan, geminiPolicyToml, geminiPathPattern,
-  geminiCapabilities, geminiPreflight, runGeminiProcess, GEMINI_ASK_LOCKDOWN, GEMINI_RESUME_NOT_FOUND_RE, GEMINI_POLICY_ERROR_RE,
+  geminiPreflight, runGeminiProcess, GEMINI_ASK_LOCKDOWN, GEMINI_RESUME_NOT_FOUND_RE, GEMINI_POLICY_ERROR_RE,
 } from '../src/core/engines/gemini.mjs';
 import { familySessionOf, NO_MCP_SERVER } from '../src/core/engines/gemini-family.mjs';
 import { projectFileOwned } from '../src/core/engines/project-files.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
 import { EVENT_TYPES, isNormalized } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { getEngine } from '../src/core/engines/index.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { GUARDRAIL_PRESETS, guardrailsToPermissionRules } from '../src/core/guardrails.mjs';
 import { fakeGemini, geminiReplyLines } from './helpers/fake-gemini-family.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/gemini/', import.meta.url);
 const fixture = (name) => readFileSync(new URL(name, FIX), 'utf8');
@@ -113,9 +117,8 @@ test('unknown resume and a broken policy file are recognized from their captured
   assert.match(fixture('policy-unsafe-pattern.stderr.txt'), GEMINI_POLICY_ERROR_RE);
 });
 
-test('capabilities: declared from the spike, cost is false', () => {
-  assert.deepEqual(Object.keys(geminiCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(CAPABILITY_KEYS.filter((k) => geminiCapabilities[k] === false),
+test('gaps: declared from the spike, cost is one', () => {
+  assert.deepEqual(gapsOf('gemini'),
     ['systemPromptFlag', 'allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
   assert.ok(GEMINI_ASK_LOCKDOWN, 'Chat runs on Gemini CLI, locked down (plans/ask-on-qwen-gemini-spike.md)');
 });

@@ -122,7 +122,7 @@ test('no web switch and no picture download are left', async () => {
 });
 
 test('the engine gate no longer names the shell or the tools: only what worca cannot hold', () => {
-  const adapterOf = () => ({ capabilities: { allowedTools: false }, unenforcedRules: () => [], partialRules: () => [] });
+  const adapterOf = () => ({ facts: { allowedTools: false }, unenforcedRules: () => [], partialRules: () => [] });
   const r = designEngineGate({ engine: 'gemini', adapterOf, broker: () => null });
   assert.deepEqual([r.ok, r.overridable], [false, true]);
   assert.match(r.reasons[0], /^Gemini CLI cannot be held to worca's guardrails/);

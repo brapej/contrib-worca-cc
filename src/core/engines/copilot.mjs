@@ -53,7 +53,7 @@ export { COPILOT_MIN_VERSION, COPILOT_CLI_FLAGS, COPILOT_UPDATE } from './cli-sp
 import { join, dirname, resolve } from 'node:path';
 import { worcaHome } from '../projects.mjs';
 import { hostGuardEnabled, hostGuardSystemPrompt } from '../host-guard.mjs';
-import { CAPABILITY_KEYS, describeUnattachableMcp } from './capabilities.mjs';
+import { describeUnattachableMcp } from './mcp-attach.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit, writableRootsInWorcaHome } from './spawn.mjs';
 import { createRedactor } from '../redact.mjs';
 import { strongestClass } from '../recoverable-error.mjs';
@@ -85,14 +85,12 @@ export function copilotSessionOf(sessionId) {
   return UUID_RE.test(id) ? id : null;
 }
 
-/** What the adapter can do for worca. Only a literal false degrades:
+/** What Copilot lacks next to Claude Code (its facts in shared/harness/facts/copilot.mjs, its answers in copilot-plan.mjs):
  *  - cost: Copilot bills AI credits, not list-priced tokens, so worca reports the tokens and
  *    leaves the dollar cost unknown (a catalog price override still applies on top).
  *  - hookTelemetry: no hook stream reaches -p output.
  *  - turnBudget: no native turn cap (the adapter counts tool calls against maxTurns itself;
  *    `--max-ai-credits` is a credit cap, not worca's dollar cap). */
-const COPILOT_FALSE = new Set(['cost', 'hookTelemetry', 'turnBudget']);
-export const copilotCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !COPILOT_FALSE.has(k)])));
 
 /** Copilot's reasoning-effort values (`--reasoning-effort`). */
 export const COPILOT_EFFORTS = Object.freeze([...MODEL_ENV_COPILOT_EFFORTS]);
@@ -192,7 +190,7 @@ export function copilotToolPlan(allowedTools) {
 
 const MCP_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** The servers of an --mcp-config document Copilot cannot attach, each with its reason (capabilities.mjs
+/** The servers of an --mcp-config document Copilot cannot attach, each with its reason (mcp-attach.mjs
  *  describeUnattachableMcp): `incomplete` (no command and no url) or `name` (outside MCP_NAME_RE). */
 export function copilotMcpProblems(servers) {
   const out = [];

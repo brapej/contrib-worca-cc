@@ -91,14 +91,13 @@ test('the adapters\' instruction files and lost-conversation answers are the fac
   assert.equal(String(COPILOT_RESUME_NOT_FOUND_RE), String(HARNESS_FACTS.copilot.session.lostConversation));
 });
 
-test('the offline mock stands in for a harness with that harness\'s plan, capabilities and facts (C7)', async () => {
+test('the offline mock stands in for a harness with that harness\'s plan and facts (C7)', async () => {
   const { getEngine } = await import('../src/core/engines/index.mjs');
   for (const h of ['claude', 'codex', 'qwen']) {
     const real = getEngine(h);
     const mock = getEngine(h, { mock: true });
     assert.equal(mock.name, 'mock');
     assert.equal(mock.standsIn, h);
-    assert.equal(mock.capabilities, real.capabilities);
     assert.equal(mock.plan, real.plan);
     assert.equal(mock.facts.label, HARNESS_FACTS[h].label);
     assert.equal(getEngine(h, { mock: true }), mock, 'one mock per harness');

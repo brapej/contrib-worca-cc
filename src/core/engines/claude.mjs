@@ -25,7 +25,6 @@ import { MODEL_CREDENTIAL_ENV_KEYS } from '../broker-guard.mjs';
 import { modelSlot } from '../broker-routing.mjs';
 import { pluginModelRoute, syncPluginSlots } from '../plugin-broker-slots.mjs';
 import { superviseSpawn, composeSpawnEnv, cleanRunEnv, safeEmit } from './spawn.mjs';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { claudeRulesFrom } from '../harness/rules.mjs';
 import { openTryLog } from './try-log-redaction.mjs';
 import { pretendTryCarry, carryRedactValues, carryLines, carryStageOpts, carryEnv } from '../workflow-tests/try-carry.mjs';
@@ -993,9 +992,6 @@ async function runViaBroker(opts) {
     revokeSpawnToken(minted.spawnId);
   }
 }
-
-/** Claude Code declares every capability worca uses. */
-export const claudeCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, true])));
 
 /**
  * The Claude adapter's preparation before a real spawn (harness/run-step.mjs): Claude Code starts every server of the

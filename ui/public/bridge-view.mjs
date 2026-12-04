@@ -63,7 +63,7 @@ function stashReasoningEfforts(conn, upstream) {
     delete conn.dataset.reasoningEffortsModel;
   }
 }
-export const CAPABILITY_FLAGS = [['toolCalls', 'Tool calls'], ['vision', 'Vision'], ['reasoning', 'Reasoning']];
+export const UPSTREAM_FLAGS = [['toolCalls', 'Tool calls'], ['vision', 'Vision'], ['reasoning', 'Reasoning']];
 
 // ── Providers tab: row bodies (§8.1) ─────────────────────────────────────────
 
@@ -1461,7 +1461,7 @@ export function renderConnectionSection(model, { doc = globalThis.document, prov
   const caps = h(doc, 'div', 'mv-conn-fold mv-conn-caps');
   const capsRow = h(doc, 'div', 'mv-conn-caps-row');
   const stored = upstream && upstream.capabilities ? upstream.capabilities : {};
-  for (const [k, text] of CAPABILITY_FLAGS) {
+  for (const [k, text] of UPSTREAM_FLAGS) {
     const lab = h(doc, 'label', 'mv-conn-cap');
     const cb = h(doc, 'input', 'mv-conn-cap-cb');
     cb.type = 'checkbox'; cb.dataset.cap = k;
@@ -1548,8 +1548,8 @@ function followProviderChoice(conn, choice, scope) {
   } else if (last === 'openrouter' && isOpenRouterUrl(bu.value)) bu.value = '';
 }
 
-/** The capabilities' words on the fold, in CAPABILITY_FLAGS' order. */
-const CAPABILITY_WORDS = Object.freeze([['toolCalls', 'tools'], ['vision', 'vision'], ['reasoning', 'reasoning']]);
+/** The capabilities' words on the fold, in UPSTREAM_FLAGS' order. */
+const UPSTREAM_FLAG_WORDS = Object.freeze([['toolCalls', 'tools'], ['vision', 'vision'], ['reasoning', 'reasoning']]);
 /** 272000 → "272k", 1048576 → "1M". */
 const tokenCount = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : `${Math.round(n / 1000)}k`);
 
@@ -1562,7 +1562,7 @@ function paintFoldSums(scope, provider, api) {
   }
   const capsSum = scope.querySelector('.mv-caps-disc .mdl-disc-sum');
   if (capsSum) {
-    const on = CAPABILITY_WORDS.filter(([k]) => scope.querySelector(`.mv-conn-cap-cb[data-cap="${k}"]`)?.checked).map(([, w]) => w).join(', ');
+    const on = UPSTREAM_FLAG_WORDS.filter(([k]) => scope.querySelector(`.mv-conn-cap-cb[data-cap="${k}"]`)?.checked).map(([, w]) => w).join(', ');
     const prompt = Number((scope.querySelector('.mv-conn-limit-in[data-limit="maxPromptTokens"]')?.value || '').trim());
     const words = [on ? on.charAt(0).toUpperCase() + on.slice(1) : 'No capabilities'];
     if (prompt > 0) words.push(`${tokenCount(prompt)} prompt`);

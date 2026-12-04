@@ -47,7 +47,6 @@ import { QWEN_CLI, QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_
 export { QWEN_MIN_VERSION, QWEN_CLI_FLAGS, QWEN_CHAT_ONLY_FLAGS, QWEN_UPDATE } from './cli-specs.mjs';
 import { cliSupport, thenCliSupport } from './cli-support.mjs';
 import { join } from 'node:path';
-import { CAPABILITY_KEYS } from './capabilities.mjs';
 import { createClaudeNormalizer } from './claude-events.mjs';
 import {
   claudeToolName, commandRuleBody, familyMcpServers, classifyFamilyError, familyPreflight, runFamilyProcess,
@@ -65,12 +64,10 @@ export const QWEN_SESSION_PREFIX = 'qwen:';
  *  Its personal `.qwen/QWEN.local.md` is git-ignored, so it never reaches a run checkout. */
 export const QWEN_INSTRUCTION_FILES = HARNESS_FACTS.qwen.instructionFiles;
 
-const QWEN_FALSE = new Set(['allowedTools', 'cost', 'subagents', 'hookTelemetry', 'skills', 'subagentSystemPrompt', 'turnBudget']);
 /** Qwen Code's reasoning-effort tiers (its settings' `model.reasoningEffort`, written into worca's system settings). A
  *  model without reasoning ignores it; Qwen clamps a tier its model lacks. */
 export { QWEN_EFFORTS };
 const QWEN_EFFORT_SET = new Set(QWEN_EFFORTS);
-export const qwenCapabilities = Object.freeze(Object.fromEntries(CAPABILITY_KEYS.map((k) => [k, !QWEN_FALSE.has(k)])));
 
 /** Every built-in tool name of Qwen Code 0.26.1 (its ToolNames). A chat excludes them all (`--exclude-tools`); a tool a
  *  newer Qwen Code adds is caught by the chat self-test (engines/chat-selftest.mjs), which refuses the chat. */

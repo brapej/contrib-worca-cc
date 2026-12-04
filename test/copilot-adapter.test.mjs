@@ -8,19 +8,22 @@ import { readFileSync, mkdirSync, writeFileSync, chmodSync, rmSync, existsSync, 
 import { join } from 'node:path';
 import {
   buildCopilotArgs, copilotRulePlan, copilotToolPlan, copilotMcpServers, copilotUnattachableMcp, mcpEnvRefNames,
-  createCopilotNormalizer, classifyCopilotError, copilotSessionOf, COPILOT_SESSION_PREFIX, copilotCapabilities,
+  createCopilotNormalizer, classifyCopilotError, copilotSessionOf, COPILOT_SESSION_PREFIX,
   readCopilotUsage, runCopilotProcess, copilotPreflight, copilotAskSupport, COPILOT_ASK_FLAGS, copilotAgentFile, copilotInvestigatorAgent, copilotResumeNotFound,
   COPILOT_NO_TOOLS, COPILOT_NODE_AGENT, projectCopilotMcpNames,
 } from '../src/core/engines/copilot.mjs';
 import { getEngine, selectRunEngine } from '../src/core/engines/index.mjs';
 import { EVENT_TYPES } from '../src/core/engines/events.mjs';
-import { CAPABILITY_KEYS } from '../src/core/engines/capabilities.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { fakeCopilot } from './helpers/fake-copilot.mjs';
 import { helpText } from './helpers/fake-cli-help.mjs';
 import { COPILOT_CLI_FLAGS } from '../src/core/engines/copilot.mjs';
 import { useTempHome } from './helpers/temp-home.mjs';
 import { worcaHome } from '../src/core/projects.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
+
+/** What this harness lacks next to Claude Code, in run-log order (harness/gaps.mjs). */
+const gapsOf = (h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key);
 
 const FIX = new URL('./fixtures/copilot/', import.meta.url);
 const fixturePath = (name) => new URL(name, FIX).pathname;
@@ -50,9 +53,8 @@ test('copilot is a run engine with its own preflight, rule plan and MCP check', 
   assert.equal(getEngine('copilot', { mock: true }).name, 'mock');
 });
 
-test('capabilities: every key declared; only cost, hook telemetry and the turn budget degrade', () => {
-  assert.deepEqual(Object.keys(copilotCapabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(Object.entries(copilotCapabilities).filter(([, v]) => v === false).map(([k]) => k).sort(), ['cost', 'hookTelemetry', 'turnBudget']);
+test('gaps: only cost, hook telemetry and the turn budget', () => {
+  assert.deepEqual(gapsOf('copilot'), ['cost', 'hookTelemetry', 'turnBudget']);
 });
 
 test('session ids are engine-qualified; a claude or codex id is not a copilot session', () => {

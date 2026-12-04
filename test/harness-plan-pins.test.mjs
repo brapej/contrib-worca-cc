@@ -1,7 +1,7 @@
 // test/harness-plan-pins.test.mjs — every harness's plan answers (engines/<name>-plan.mjs through harness/plan.mjs
 // checkPlan) for a fixed set of step requests, and the run-start gate's lines and refusals (run-harness.mjs
-// _engineGate) for each harness, pinned so the capability flags can go (engines/capabilities.mjs) without a plan answer
-// or a run-log line changing.
+// _engineGate) for each harness, pinned: the capability flags (engines/capabilities.mjs) went with no plan answer or
+// run-log line changing, and any later change to either shows here.
 //
 // Fixtures: test/fixtures/plan-snapshots/plans/<harness>.json and test/fixtures/plan-snapshots/gate/<harness>.json.
 // Regenerate after a DELIBERATE change (review the diff): UPDATE_PLAN_SNAPSHOTS=1 node tools/test.mjs <this file>
@@ -14,6 +14,7 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { listEngines, getEngine } from '../src/core/engines/index.mjs';
 import { makeRequest } from '../src/core/harness/request.mjs';
 import { checkPlan } from '../src/core/harness/plan.mjs';
+import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { ruleFromClaude } from '../src/core/harness/rules.mjs';
 import { grantFromClaude } from '../src/core/harness/access.mjs';
 import { createOrchestrator } from '../src/core/orchestrator.mjs';
@@ -171,9 +172,9 @@ for (const harness of OTHERS) {
   });
 }
 
-test('the pins cover every harness and every capability flag a gate line speaks for', () => {
+test('the pins cover every harness and every gap a gate line speaks for', () => {
   assert.deepEqual(HARNESSES, ['claude', 'codex', 'copilot', 'cursor', 'gemini', 'goose', 'opencode', 'qwen']);
-  const caps = new Set(OTHERS.flatMap((h) => Object.entries(getEngine(h).capabilities).filter(([, v]) => v === false).map(([k]) => k)));
+  const gaps = new Set(OTHERS.flatMap((h) => harnessGaps(h, { adapterOf: getEngine }).map((g) => g.key)));
   const said = OTHERS.map((h) => JSON.stringify(JSON.parse(readFileSync(join(DIR, 'gate', `${h}.json`), 'utf8')).plain)).join('\n');
-  for (const k of caps) assert.match(said, new RegExp(`: no ${k} — `), k);
+  for (const k of gaps) assert.match(said, new RegExp(`: no ${k} — `), k);
 });
