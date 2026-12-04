@@ -52,11 +52,11 @@ export const ASK_MCP_GRANTS = Object.freeze(['mcp__worca']);
 export { ASK_DENY_RULES };
 export const ASK_SPAWN_ENV = Object.freeze({ CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' });
 // Native-rules revision: the CLI loads `<dir>/.claude/rules` from an --add-dir only under this
-// override (probes J/J2, 2.1.270; the E2 note in claude-runner.mjs). CLAUDE_-prefixed ⇒ survives
+// override (probes J/J2, 2.1.270; the --add-dir note at engines/claude.mjs buildClaudeArgs). CLAUDE_-prefixed ⇒ survives
 // the scrub, not a reserved key.
 export const ASK_MEMORY_ENV = Object.freeze({ CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1' });
 // Skills registry §2b-7 (P3 probe 9): a skill's inline `!`cmd`` blocks never run in Ask — on every spawn, through the
-// one --settings seam (claude-runner.mjs buildSettingsArgs `extraSettings`).
+// one --settings seam (engines/claude.mjs buildSettingsArgs `extraSettings`).
 export const ASK_SKILL_SETTINGS = Object.freeze({ disableSkillShellExecution: true });
 // Only with a mount (dropping --disable-slash-commands would list them): Claude Code's bundled skills and workflows stay
 // out — "removed entirely; built-in slash commands stay typable but are hidden from the model. Plugins … unaffected"

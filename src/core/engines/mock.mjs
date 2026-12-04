@@ -1,6 +1,40 @@
 // src/core/engines/mock.mjs
 // The offline mock engine: deterministic role writers keyed by the MOCK_* marker
-// protocol (see the header of src/core/claude-runner.mjs). Spawns nothing.
+// protocol below. Spawns nothing.
+//
+// ── MOCK MARKER PROTOCOL (shared with phases.mjs) ────────────────────────────
+// In mock mode the runner does not call any model. Instead it reads simple
+// markers embedded (one per line) in the `prompt` (and, as a fallback, the
+// `systemPrompt`). The phases layer is responsible for emitting these markers.
+//
+//   MOCK_ROLE: <role>      one of:
+//                            clarify | planner-plan |
+//                            refiner | implementer | reviewer
+//   MOCK_OUT: <path>       primary output artifact path (absolute)
+//                          - clarify : clarify.json path
+//                          - planner-plan    : plan .md path
+//                          - refiner         : output -vN plan .md path
+//                          - reviewer        : review .md path
+//   MOCK_JSON: <path>      review json path (refiner + reviewer)
+//   MOCK_CYCLE: <n>        loop cycle number (refiner + reviewer)
+//   MOCK_IN: <path>        input plan path (refiner; optional, used to seed -vN)
+//   MOCK_BASE: <name>      base slug (optional, used for nicer mock content)
+//   MOCK_ASK: <path>       ask-then-resume questions file (per-step user
+//                          questions). When present the mock writes ONE canned
+//                          question there and STOPS (no role side effects); the
+//                          resumed prompt carries no MOCK_ASK, so the role arm
+//                          runs then.
+//   MOCK_ASK_FORM: <json>  a ONE-LINE {"form","data"} payload. When present it is
+//                          written verbatim instead of the canned {questions}
+//                          body — to MOCK_ASK for a producer, to MOCK_OUT for the
+//                          clarify role. Lets an offline mock agent exercise the
+//                          ask-form protocol end to end.
+//
+// Markers are matched leniently: "KEY: value" anywhere at the start of a line,
+// case-sensitive keys, value trimmed. Missing markers degrade gracefully.
+// The mock is deterministic: blocking-issue counts decrease with cycle so the
+// orchestrator's refine/review loops always terminate.
+// ─────────────────────────────────────────────────────────────────────────────
 import { writeFile, mkdir, appendFile, readFile, access, readdir } from 'node:fs/promises';
 import { constants as FS, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,6 +52,7 @@ import { writeMockC4 } from '../c4-mock.mjs';
 import { demoAskReply, demoChunks } from '../demo-scenario.mjs';
 import { runMockDesign } from './mock-design.mjs';
 import { validateDesignQuestions } from '../ask/design-payload.mjs';
+import { envFlag } from '../model-env.mjs';
 
 export const MOCK_SPAWN_LOG_MAX = 500;
 export const mockSpawnLog = [];
@@ -551,8 +586,16 @@ function abortIfNeeded(signal) {
 }
 
 /**
- * Offline mock: emits a few log lines and performs role-appropriate writes.
+ * Whether mock mode is active. Driven by WORCA_MOCK or an explicit opts.mock
+ * passed through by the orchestrator (handled by caller mapping mock->env or
+ * by passing systemPrompt/prompt markers; we also honor a `mock` field).
+ * A step request asks harness/run-step.mjs mockRequested instead.
  */
+export function mockEnabled(opts) {
+  if (opts && opts.mock) return true;
+  return envFlag('WORCA_MOCK', 'ORCH_MOCK');
+}
+
 /**
  * The mock's input from a step request (harness/request.mjs): the eight fields it reads, the runner's defaults applied.
  * The instructions' mode and the file limits are not among them: there is no system prompt to replace and no tool
@@ -565,6 +608,9 @@ export function mockInput(request) {
     workspaceWriteTargets: request.test?.mockWriteTargets, permissionMode: request.extras?.claude?.permissionMode ?? 'acceptEdits' };
 }
 
+/**
+ * Offline mock: emits a few log lines and performs role-appropriate writes.
+ */
 export async function runMock({ cwd, systemPrompt, prompt, onEvent, signal, resumeSessionId, workspaceWriteTargets, permissionMode }) {
   abortIfNeeded(signal);
   // Ask Worca mock role (ask-worca-design.md §6.7): detected from the SYSTEM PROMPT

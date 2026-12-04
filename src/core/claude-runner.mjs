@@ -1,43 +1,7 @@
 // src/core/claude-runner.mjs
-// Spawn Claude Code headless and stream its events, with a fully offline MOCK
-// mode that performs the same role-appropriate side effects so the whole
-// pipeline can run end-to-end without spawning claude or spending tokens.
-//
-// ── MOCK MARKER PROTOCOL (shared with phases.mjs) ────────────────────────────
-// In mock mode the runner does not call any model. Instead it reads simple
-// markers embedded (one per line) in the `prompt` (and, as a fallback, the
-// `systemPrompt`). The phases layer is responsible for emitting these markers.
-//
-//   MOCK_ROLE: <role>      one of:
-//                            clarify | planner-plan |
-//                            refiner | implementer | reviewer
-//   MOCK_OUT: <path>       primary output artifact path (absolute)
-//                          - clarify : clarify.json path
-//                          - planner-plan    : plan .md path
-//                          - refiner         : output -vN plan .md path
-//                          - reviewer        : review .md path
-//   MOCK_JSON: <path>      review json path (refiner + reviewer)
-//   MOCK_CYCLE: <n>        loop cycle number (refiner + reviewer)
-//   MOCK_IN: <path>        input plan path (refiner; optional, used to seed -vN)
-//   MOCK_BASE: <name>      base slug (optional, used for nicer mock content)
-//   MOCK_ASK: <path>       ask-then-resume questions file (per-step user
-//                          questions). When present the mock writes ONE canned
-//                          question there and STOPS (no role side effects); the
-//                          resumed prompt carries no MOCK_ASK, so the role arm
-//                          runs then.
-//   MOCK_ASK_FORM: <json>  a ONE-LINE {"form","data"} payload. When present it is
-//                          written verbatim instead of the canned {questions}
-//                          body — to MOCK_ASK for a producer, to MOCK_OUT for the
-//                          clarify role. Lets an offline mock agent exercise the
-//                          ask-form protocol end to end.
-//
-// Markers are matched leniently: "KEY: value" anywhere at the start of a line,
-// case-sensitive keys, value trimmed. Missing markers degrade gracefully.
-// The mock is deterministic: blocking-issue counts decrease with cycle so the
-// orchestrator's refine/review loops always terminate.
-// ─────────────────────────────────────────────────────────────────────────────
+// The older entry point: runClaude takes the older options and runs them as one step request (harness/run-step.mjs).
+// The offline mock and its marker protocol live in engines/mock.mjs.
 
-import { envFlag } from './model-env.mjs';
 import { runStep, _spawnTap } from './harness/run-step.mjs';
 import { requestFromLegacy } from './harness/legacy.mjs';
 export {
@@ -46,20 +10,11 @@ export {
   planClaudeInvocation, stageClaudeInvocation, extractResultCost, BENIGN_STDERR_PATTERNS, isBenignStderrLine, brokerRouteFor, isHookEvent,
 } from './engines/claude.mjs';
 export { DEFAULT_SIGKILL_GRACE_MS, sigkillGraceMs, buildSpawnEnv, cleanRunEnv, SPAWN_ENV_BASE } from './engines/spawn.mjs';
-export { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, MOCK_ROLE_MEMORY_DEFRAG, memoryDirsFromPrompt, mockSpawnLog, recordMockSpawn } from './engines/mock.mjs';
+export { MOCK_WRITER_ROLES, MOCK_ROLE_CLARIFY, MOCK_ROLE_DECOMPOSER, MOCK_ROLE_MEMORY_DEFRAG, memoryDirsFromPrompt, mockSpawnLog, recordMockSpawn,
+  mockEnabled } from './engines/mock.mjs';
 
 // Test seam (test/helpers/spawn-snapshot.mjs): the step runner's tap, re-exported where the snapshot net reads it.
 export { _spawnTap };
-
-/**
- * Whether mock mode is active. Driven by WORCA_MOCK or an explicit opts.mock
- * passed through by the orchestrator (handled by caller mapping mock->env or
- * by passing systemPrompt/prompt markers; we also honor a `mock` field).
- */
-export function mockEnabled(opts) {
-  if (opts && opts.mock) return true;
-  return envFlag('WORCA_MOCK', 'ORCH_MOCK');
-}
 
 /**
  * Run Claude headless (or the mock). Streams events via onEvent and resolves

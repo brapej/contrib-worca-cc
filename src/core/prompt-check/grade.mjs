@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { auxTextCall } from '../title.mjs';
 import { TokenBucket } from '../chat/rate-limiter.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { worcaHome } from '../projects.mjs';
 import { listModels, modelCostConfig } from '../config.mjs';

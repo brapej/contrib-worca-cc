@@ -379,7 +379,7 @@ export async function detectToolsPerProject(projectDirs) {
  * the cwd and ancestor mechanisms, and R1(b) is reported as DEGRADED.
  *
  * No `addDir` preflight probe: Ask Worca's memory mount passes `--add-dir`
- * (claude-runner `addDirs`), verified by the 2026-09-13 rules probe, not by preflight.
+ * (the Claude adapter's `addDirs`), verified by the 2026-09-13 rules probe, not by preflight.
  *
  * Never throws: a missing binary / hung process resolves to
  * `{ mcpConfig: false, version: null }`, which the caller treats the same as an old

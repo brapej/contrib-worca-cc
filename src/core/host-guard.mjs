@@ -1,6 +1,6 @@
 // src/core/host-guard.mjs
 // The host-process guard. Every agent worca spawns carries this file as a
-// PreToolUse hook on Bash (see buildSettingsPayload in claude-runner.mjs), so
+// PreToolUse hook on Bash (see buildSettingsPayload in engines/claude.mjs), so
 // no agent — predefined role, custom agent, plugin agent, or their in-process
 // sub-agents — can kill the worca server that runs it.
 //

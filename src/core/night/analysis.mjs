@@ -2,7 +2,7 @@
 // The nightDecider: ONE headless, read-only call on the run's engine that scores each option of
 // an ask on weighted criteria. Inline prompt (like the Auto classifier), NOT a registered agent,
 // so it never appears in the workflow/step catalogs.
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';

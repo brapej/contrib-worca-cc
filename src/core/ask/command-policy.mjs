@@ -4,7 +4,7 @@
 // (docs/terminal.md "Chat"). Pure: the caller gives the folder, homes, host PID and port.
 import { isAbsolute, relative, resolve, win32, posix } from 'node:path';
 import { evaluateKillCommand } from '../host-guard.mjs';
-import { SPAWN_ENV_BASE } from '../claude-runner.mjs';
+import { SPAWN_ENV_BASE } from '../engines/spawn.mjs';
 import { VAULT_NAME_PREFIX } from '../secrets/files.mjs';
 
 export const COMMAND_MAX_CHARS = 4000;

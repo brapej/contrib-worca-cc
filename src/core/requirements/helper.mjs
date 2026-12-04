@@ -2,7 +2,7 @@
 // Feature chat beside the feature spec (plans/requirements-a3-design.md). The pure part: the system prompt, the limits, the
 // prompt (a round's stable part verbatim, then the chat's own changing part), the strict reply check (nothing in a reply is
 // trusted for ids, old values or state), the snapshots that tell a stale proposal, and the mock reply.
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { budgetStatus } from '../cost-budget.mjs';
 import { safeParseJson } from '../protocol.mjs';

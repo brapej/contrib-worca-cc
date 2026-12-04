@@ -11,7 +11,7 @@
 
 import { join } from 'node:path';
 import { ASK_DENY_RULES } from '../ask/deny-rules.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';

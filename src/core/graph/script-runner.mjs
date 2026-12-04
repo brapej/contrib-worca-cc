@@ -12,7 +12,8 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mockEnabled, buildSpawnEnv } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
+import { buildSpawnEnv } from '../engines/spawn.mjs';
 import { scrubbedEnv } from '../plugin-shim.mjs';            // PATH/HOME, the proxy and CA variables + the Windows start-up baseline (P11); no cycle: plugin-shim imports no graph module
 import { normalizeReview } from '../protocol.mjs';
 import { readVerdict, missingVerdictWarning } from './exec-io.mjs';

@@ -8,7 +8,7 @@
 //     level === 'custom', preserved across level switches).
 // Storage: project_config.extra.guardrails (config.mjs). Enforcement: a Claude
 // Code `permissions` object in ONE --settings payload + a scrubbed spawn env
-// (claude-runner.mjs). Everything here is pure and throw-free except the
+// (engines/claude.mjs, engines/spawn.mjs). Everything here is pure and throw-free except the
 // validate* functions, which report instead of throwing.
 //
 // Rule-spelling invariants (see plan Global Constraints):

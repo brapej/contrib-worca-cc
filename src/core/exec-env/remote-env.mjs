@@ -580,7 +580,7 @@ export class RemoteExecEnv {
     this._setSynced(tree);
   }
   /** The host's approval check for the project's committed `.mcp.json` servers, as a Claude spawn applies it
-   *  (claude-runner.mjs). Loaded here: run-context's imports lead back to the exec-env layer. */
+   *  (engines/claude.mjs claudePrepare). Loaded here: run-context's imports lead back to the exec-env layer. */
   async _mcpVerdict() {
     const { mcpjsonApproval } = await import('../run-context.mjs');
     return mcpjsonApproval(this.mcpjsonProjectDir || this.worktreeDir, this.homeDir, () => {});

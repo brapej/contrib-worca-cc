@@ -2,7 +2,7 @@
 // An advisory check of a per-run note against the feature's spec: one tool-less call to the feature's helper model that
 // reports only obvious contradictions. It is best effort: every failure (model, budget, capacity, an unreadable reply,
 // a timeout, a missing feature) resolves to "no warning" (`skipped: true`) and nothing throws out. The spec is never written.
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { safeParseJson } from '../protocol.mjs';
 import { budgetStatus, recordRequirementsCostDelta } from '../cost-budget.mjs';

@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { tx } from '../db.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { listModels } from '../config.mjs';
 import { budgetStatus, recordRequirementsCostDelta } from '../cost-budget.mjs';

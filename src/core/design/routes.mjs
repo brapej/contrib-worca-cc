@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openArtifactUnder } from '../artifacts.mjs';
 import { streamHandle } from '../stream-handle.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { assertSlotModels as realAssertSlotModels, listModels as realListModels } from '../config.mjs';
 import { effortsForEngine } from '../model-env.mjs';
 import { normalizeDesignPick } from '../settings.mjs';

@@ -23,7 +23,7 @@ import { checkQuestionAnswer, questionEventPrompt, questionNoticeText } from '..
 import { applyProxyChange } from '../../../src/core/ask/proxy-deps.mjs';
 import { applyEnvironmentChange } from '../../../src/core/ask/env-proposal.mjs';
 import { startEnvironmentBuild, publicBuildJob } from '../../../src/core/exec-env/build.mjs';
-import { mockEnabled } from '../../../src/core/claude-runner.mjs';
+import { mockEnabled } from '../../../src/core/engines/mock.mjs';
 import { chatScopeOf, scopeEventPrompt, scopeNoticeText } from '../../../src/core/ask/scope.mjs';
 import { applyScriptCard } from '../../../src/core/ask/script-approval.mjs';
 import { defaultScriptDeps as askScriptDeps } from '../../../src/core/ask/script-deps.mjs';

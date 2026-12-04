@@ -19,7 +19,7 @@ import { STATUS as REQUIREMENTS_STATUS } from '../../../src/core/requirements/ro
 import { RequirementsError } from '../../../src/core/requirements/spec.mjs';
 import { brokerEngineRefusal } from '../../../src/core/broker-client.mjs';
 import { claudeChatSignedOut } from '../../../src/core/claude-auth.mjs';
-import { mockEnabled } from '../../../src/core/claude-runner.mjs';
+import { mockEnabled } from '../../../src/core/engines/mock.mjs';
 import { budgetStatus } from '../../../src/core/cost-budget.mjs';
 import { designBuildModels, designIdForThread, designIdsForThread } from '../../../src/core/design/chat-thread.mjs';
 import { getDesign } from '../../../src/core/design/store.mjs';

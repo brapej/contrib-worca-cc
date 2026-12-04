@@ -3,7 +3,7 @@
 // Paused/interrupted runs keep theirs (they expire on their own provider timeout, or reconnect).
 import { getDb } from '../db.mjs';
 import { worcaHome } from '../projects.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { instanceTag } from './policy.mjs';
 import { e2bClient } from './backends/e2b.mjs';
 import { getExecBackend, listExecBackends } from './registry.mjs';

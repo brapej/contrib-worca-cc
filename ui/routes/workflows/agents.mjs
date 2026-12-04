@@ -2,7 +2,7 @@
 // the body of register() was moved verbatim from ui/server.mjs. Edit it here from now on.
 import { JobModelRefusal } from '../../../src/core/model-roles.mjs';
 import { AGENT_KEY_RE, createAgent, deleteAgent, listAgents, readAgent, updateAgent } from '../../../src/core/agent-store.mjs';
-import { MOCK_WRITER_ROLES } from '../../../src/core/claude-runner.mjs';
+import { MOCK_WRITER_ROLES } from '../../../src/core/engines/mock.mjs';
 import { agentErrorStatus, badRequest, isTruthy, refuseSignedOutClaude, runs, startAgentGen } from '../../server.mjs';
 
 export function register(app) {
@@ -21,7 +21,7 @@ app.get('/api/agents', async (req, res) => {
     // the Agents management view passes ?all=1 to see them too.
     const agents = isTruthy(req.query.all) ? all : all.filter((m) => m.scope !== 'workspace-only');
     // mockWriterRoles drives ONE select in the agent form. It is a CLOSED list
-    // (the mock switch in claude-runner.mjs), unlike the open channel vocabulary
+    // (the mock switch in engines/mock.mjs), unlike the open channel vocabulary
     // it replaces in Task 12: an unknown mockRole is dropped by the registry
     // with a warning, never rejected.
     res.json({ agents, mockWriterRoles: [...MOCK_WRITER_ROLES] });

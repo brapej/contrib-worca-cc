@@ -18,7 +18,7 @@ import { latestBuildJob, publicBuildJob } from '../exec-env/build.mjs';
 import { execEnvSetting, execEnvLimit, runRootMode } from '../settings.mjs';
 import { readRemoteAccessConfig, isRemoteMode } from '../remote-access.mjs';
 import { brokerEnabled } from '../broker-client.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { execEnvOfRow } from '../artifacts.mjs';
 import { REMOTE_ENGINES } from '../../shared/exec-env.mjs';
 import { validateEnvSpecChange, validateEnvBuild, validateSandboxConfig } from './env-proposal.mjs';

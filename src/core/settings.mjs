@@ -12,7 +12,7 @@
 //   contextMaxBytesTotal   — §5.4 total memory budget.
 //   skillMount             — §5.6 'copy' (default) | 'symlink' (opt-in).
 //   debugSpawnEnabled      — the stored spawn-diagnostics preference (a UI checkbox).
-//                            claude-runner.mjs reads it fresh on every spawn through
+//                            engines/claude.mjs reads it fresh on every spawn through
 //                            effectiveDebugSpawn(), so it applies to the UI server AND
 //                            to CLI runs with no restart. A NON-EMPTY WORCA_DEBUG_SPAWN
 //                            in the process environment overrides it (power-user
@@ -2350,7 +2350,7 @@ export async function setSecondOpinionModel(input, { models = null } = {}) {
 
 // ── Spawn-debug diagnostics toggle (the stored side of WORCA_DEBUG_SPAWN) ────
 // Like every other stored setting (skillMount, the cost caps, the ask caps) this
-// is READ AT USE TIME: claude-runner.mjs#debugSpawnEnabled calls
+// is READ AT USE TIME: engines/claude.mjs#debugSpawnEnabled calls
 // effectiveDebugSpawn() on every spawn, so a UI save reaches the very next spawn
 // in this process and in any CLI process with no restart, and nothing here ever
 // mutates process.env (a runtime env write would leak an explicit

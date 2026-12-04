@@ -122,7 +122,7 @@ import { cachedFreeDailyCounts } from './openrouter-free.mjs';
 import { withBillTo, currentBillTo } from './billing.mjs';
 import { claimRunDir, claimRunExtras, shareFailureReason } from './agent-pool.mjs';
 import { brokerEnabled, brokerEngineRefusal, brokerInfo, personSlots } from './broker-client.mjs';
-import { mockEnabled } from './claude-runner.mjs';
+import { mockEnabled } from './engines/mock.mjs';
 import { DEFAULT_BIN as CLAUDE_DEFAULT_BIN } from './engines/claude.mjs';
 import { carryLine } from './workflow-tests/try-carry.mjs';
 import { selectExecEnv, getExecBackend, ExecEnvLostError, ExecEnvSyncError, LOST_HINT } from './exec-env/index.mjs';
@@ -248,7 +248,7 @@ export function findDisabledPluginFor(key, subdir = 'agents') {
  * `attr` marking a log line whose text came from a subprocess's stderr.
  *
  * ONE convention for every subprocess worca spawns — the agent CLI (framed
- * line-by-line by claude-runner), git (`_git`), and graphify. It records the
+ * line-by-line by its adapter), git (`_git`), and graphify. It records the
  * origin CHANNEL, never the severity: each call site keeps the level it already
  * had, because these git/graphify lines are worca's own summaries of a failure,
  * not raw stderr echoes. Frozen and shared: `_log` only reads from `attr`.
@@ -419,7 +419,7 @@ export function resumedElapsedMs({ elapsedMs, elapsedSince, anchor, now, stepSum
 
 export function isAbort(err) {
   // NAME only. Every abort/stop throw in this codebase stamps name='AbortError'
-  // (see stop()/_checkAbort/claude-runner); sniffing the message here also
+  // (see stop()/_checkAbort/harness/run-step.mjs); sniffing the message here also
   // matched real CLI failures containing "aborted"/"stopped" and swallowed
   // their terminal error line, recovery, and decomposed failure detection.
   return !!err && err.name === 'AbortError';
@@ -1046,7 +1046,7 @@ export class RunHarness extends EventEmitter {
     // A mock run stays mock across every resume (a restart's auto-resume, Resume, Away lifting):
     // the flag rides the resume point, and a resume can only add it, never drop it.
     if (this.opts.resume?.resumePoint?.mock === true) this.claude.mock = true;
-    // The mock runner routes EVERY dontAsk spawn to the Ask Worca mock (claude-runner.mjs
+    // The mock runner routes EVERY dontAsk spawn to the Ask Worca mock (engines/mock.mjs
     // runMock, rule R-F), so a mock pipeline role under dontAsk writes no artifact and
     // the run dies at its first artifact read with no hint why. Fail at construction
     // instead (review of PR #376). WORCA_MOCK counts: the runner honours the env too.
@@ -4828,7 +4828,7 @@ export class RunHarness extends EventEmitter {
     try { return skillHostFacts(); } catch { return { installedPluginNames: [], sideloadDisabled: false }; }
   }
 
-  /** The claude binary this run's agent spawns use: the run's own, else claude-runner's default (WORCA_CLAUDE_BIN /
+  /** The claude binary this run's agent spawns use: the run's own, else the Claude adapter's default (WORCA_CLAUDE_BIN /
    *  ORCH_CLAUDE_BIN / `claude`). The capability probe asks this one, so what it learns (the try guard's structured
    *  deny, --mcp-config, --plugin-dir) is about the CLI that actually runs, never another `claude` on PATH. */
   _claudeBin() { return ((this.claude?.engine || 'claude') === 'claude' && this.claude?.bin) || CLAUDE_DEFAULT_BIN; }
@@ -9131,7 +9131,7 @@ export class RunHarness extends EventEmitter {
   // Level is `warn`, not `error`: what actually lands here is mostly 429/529
   // retry text and subprocess chatter. Genuine failures arrive as a `result`
   // event with is_error on STDOUT — see the non-zero-exit path in
-  // claude-runner.mjs — and are logged at `error` by the node failure handler.
+  // engines/spawn.mjs — and are logged at `error` by the node failure handler.
   _onStderrEvent(role, e, attr) {
     const text = (e.text || '').trim();
     // Workflow tests 3b, Task 5 (C1, L5): what a Pretend try's carry left out (a run warning) or brought along (a log line),

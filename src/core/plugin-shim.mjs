@@ -64,7 +64,7 @@ export function setMockSourceResponses(map) {
 }
 
 
-/** Same env-flag semantics as claude-runner.mjs#mockEnabled — one shared rule. */
+/** Same env-flag semantics as engines/mock.mjs#mockEnabled — one shared rule. */
 function mockMode() {
   return envFlag('WORCA_MOCK', 'ORCH_MOCK');
 }

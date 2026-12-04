@@ -13,7 +13,7 @@ import { loadAgentRegistry } from '../agent-registry.mjs';
 import { listProjects, worcaHome } from '../projects.mjs';
 import { readWorkspace, workspaceMembers } from '../workspaces.mjs';
 import { listModels, resolveRunConfig } from '../config.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { assembleShape, ShapeError, cleanText, normalizeShape } from '../../shared/graph/assemble.mjs';
 import { fingerprintProject, fingerprintWorkspace } from '../auto/fingerprint.mjs';
 import { classifyTask, checkShapeModels, ClassifierError } from '../auto/classify.mjs';

@@ -12,7 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tx } from '../db.mjs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { listModels } from '../config.mjs';
 import { budgetStatus, recordRequirementsCostDelta } from '../cost-budget.mjs';

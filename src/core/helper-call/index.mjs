@@ -2,7 +2,7 @@
 // Claude: the caller's interviewCallRequest goes to the runner unchanged. Other harnesses: gated, launched from a profile, cost read from the result.
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
-import { mockEnabled } from '../claude-runner.mjs';
+import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { withRequest } from '../harness/request.mjs';
 import { mcpServersOf } from '../harness/access.mjs';
