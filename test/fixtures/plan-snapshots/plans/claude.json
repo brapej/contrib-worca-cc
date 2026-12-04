@@ -1,0 +1,1710 @@
+{
+  "bin": {
+    "local": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.instructions": {
+    "local": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.instructionsMode": {
+    "local": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.prompt": {
+    "local": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.attachments": {
+    "local": [
+      {
+        "field": "task.attachments",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.attachments",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.attachments",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.cwd": {
+    "local": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.git": {
+    "local": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.dirs": {
+    "local": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.writeDirs": {
+    "local": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.fileLimits.readOnly": {
+    "local": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.fileLimits.writeOnly": {
+    "local": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.level.locked": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.level.read": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.level.write": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.shell.true": {
+    "local": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.shell.false": {
+    "local": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.search.true": {
+    "local": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.search.false": {
+    "local": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.web.true": {
+    "local": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.web.false": {
+    "local": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.subagents.true": {
+    "local": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.subagents.false": {
+    "local": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.skills.true": {
+    "local": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.skills.false": {
+    "local": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.sandbox": {
+    "local": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.mcp.config": {
+    "local": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.mcp.servers": {
+    "local": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ]
+  },
+  "rules": {
+    "local": [
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.id": {
+    "local": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.harnessDefault": {
+    "local": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.effort": {
+    "local": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.env": {
+    "local": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.connection": {
+    "local": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ]
+  },
+  "session.resume": {
+    "local": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ]
+  },
+  "session.persist": {
+    "local": [
+      {
+        "field": "session.persist",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.persist",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.persist",
+        "answer": "held"
+      }
+    ]
+  },
+  "session.cold": {
+    "local": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ]
+  },
+  "limits.turns": {
+    "local": [
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      }
+    ]
+  },
+  "limits.spendUsd": {
+    "local": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      }
+    ]
+  },
+  "delegation.agents": {
+    "local": [
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      }
+    ]
+  },
+  "delegation.sharedInstructions": {
+    "local": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      }
+    ]
+  },
+  "context.skills": {
+    "local": [
+      {
+        "field": "context.skills",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "context.skills",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "context.skills",
+        "answer": "held"
+      }
+    ]
+  },
+  "context.memoryLoads": {
+    "local": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.cleanEnv": {
+    "local": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.env": {
+    "local": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.runAs": {
+    "local": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.userConfig": {
+    "local": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.outwardGuard": {
+    "local": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ]
+  },
+  "observe.redact": {
+    "local": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ]
+  },
+  "observe.partialText": {
+    "local": [
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      }
+    ]
+  },
+  "observe.subagentText": {
+    "local": [
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ]
+  },
+  "billing": {
+    "local": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ]
+  },
+  "test": {
+    "local": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ]
+  },
+  "most": {
+    "local": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "held"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "held"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      },
+      {
+        "field": "context.skills",
+        "answer": "held"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "held"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "held"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      },
+      {
+        "field": "context.skills",
+        "answer": "held"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "held"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "held"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "held"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "held"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "held"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "held"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "held"
+      },
+      {
+        "field": "context.skills",
+        "answer": "held"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "held"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "held"
+      }
+    ]
+  }
+}

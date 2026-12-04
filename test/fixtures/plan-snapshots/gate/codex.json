@@ -1,0 +1,51 @@
+{
+  "plain": {
+    "lines": [
+      "engine codex: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine codex: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine codex: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine codex: the host-guard hook does not run on codex (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine codex (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine codex (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine codex (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine codex (Plan): the host-guard hook does not run on codex (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine codex: guardrail set \"strict\" has permission rules this engine cannot enforce (Read(.env*), Write(/etc/**), WebFetch) — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it without them"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine codex: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine codex: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine codex: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine codex: deny rules enforced on codex: mcp__files__write_file",
+      "engine codex: deny rules held on codex only in part, as command rules — they catch a command run directly, by full path or in an && chain, but not one with a redirect, a substitution or a variable (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Bash(rm:*)",
+      "engine codex: guardrail set \"strict\": rules NOT enforced on codex (--allow-unguarded-engine): Read(.env*), Write(/etc/**), WebFetch",
+      "engine codex: the project's .claude/settings.json deny rules NOT enforced on codex (--allow-unguarded-engine): Read(secrets/**)",
+      "engine codex: the host-guard hook does not run on codex (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine codex: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine codex: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine codex: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine codex: deny rules enforced on codex: mcp__files__write_file",
+      "engine codex: deny rules held on codex only in part, as command rules — they catch a command run directly, by full path or in an && chain, but not one with a redirect, a substitution or a variable (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*)",
+      "engine codex: guardrail set \"strict\": rules NOT enforced on codex (--allow-unguarded-engine): Read(.env*), Write(/etc/**), WebFetch"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine codex: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine codex: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine codex: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine codex: the host-guard hook does not run on codex (its preamble still does)"
+    ]
+  }
+}

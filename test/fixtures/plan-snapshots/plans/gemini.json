@@ -1,0 +1,1842 @@
+{
+  "bin": {
+    "local": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "bin",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.instructions": {
+    "local": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      }
+    ]
+  },
+  "task.instructionsMode": {
+    "local": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      }
+    ]
+  },
+  "task.prompt": {
+    "local": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      }
+    ]
+  },
+  "task.attachments": {
+    "local": [
+      {
+        "field": "task.attachments",
+        "answer": "dropped",
+        "how": "it takes no image attachments"
+      }
+    ],
+    "remote": [
+      {
+        "field": "task.attachments",
+        "answer": "dropped",
+        "how": "it takes no image attachments"
+      }
+    ],
+    "acp": [
+      {
+        "field": "task.attachments",
+        "answer": "dropped",
+        "how": "it takes no image attachments"
+      }
+    ]
+  },
+  "workspace.cwd": {
+    "local": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.git": {
+    "local": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.git",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.dirs": {
+    "local": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.writeDirs": {
+    "local": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      }
+    ]
+  },
+  "workspace.fileLimits.readOnly": {
+    "local": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ]
+  },
+  "workspace.fileLimits.writeOnly": {
+    "local": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ],
+    "remote": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ],
+    "acp": [
+      {
+        "field": "workspace.fileLimits",
+        "answer": "refused",
+        "why": "its file limits are a Claude Code hook; another harness would run the call unguarded"
+      }
+    ]
+  },
+  "access.level.locked": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.level.read": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "refused",
+        "why": "it has no verified read-only mode unless locked down for a chat: a read-only job runs on Claude Code instead"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "refused",
+        "why": "it has no verified read-only mode unless locked down for a chat: a read-only job runs on Claude Code instead"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "worca",
+        "how": "worca denies every write and command Gemini CLI asks about"
+      }
+    ]
+  },
+  "access.level.write": {
+    "local": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.level",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.shell.true": {
+    "local": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.shell.false": {
+    "local": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.shell",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.search.true": {
+    "local": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.search.false": {
+    "local": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.search",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.web.true": {
+    "local": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.web.false": {
+    "local": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.web",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.subagents.true": {
+    "local": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ]
+  },
+  "access.subagents.false": {
+    "local": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ]
+  },
+  "access.skills.true": {
+    "local": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.skills.false": {
+    "local": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.skills",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.sandbox": {
+    "local": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.sandbox",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.mcp.config": {
+    "local": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ]
+  },
+  "access.mcp.servers": {
+    "local": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[2]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[3]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      }
+    ]
+  },
+  "rules": {
+    "local": [
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "dropped",
+        "how": "it cannot hold this rule"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "dropped",
+        "how": "it cannot hold this rule"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "rules[0]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash)"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash(curl:*))"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash(git push:*))"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Read(.env*))"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Read)"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Edit(/etc/**))"
+      },
+      {
+        "field": "rules[6]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Write(/etc/**))"
+      },
+      {
+        "field": "rules[7]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (WebFetch)"
+      },
+      {
+        "field": "rules[8]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (WebSearch)"
+      },
+      {
+        "field": "rules[9]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (WebFetch(domain:example.com))"
+      },
+      {
+        "field": "rules[10]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (mcp__files)"
+      },
+      {
+        "field": "rules[11]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (mcp__files__write_file)"
+      }
+    ]
+  },
+  "model.id": {
+    "local": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.harnessDefault": {
+    "local": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.harnessDefault",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.effort": {
+    "local": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "partly",
+        "how": "it applies to the Gemini 2.5 and 3 models only"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "partly",
+        "how": "it applies to the Gemini 2.5 and 3 models only"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.env": {
+    "local": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.env",
+        "answer": "held"
+      }
+    ]
+  },
+  "model.connection": {
+    "local": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "model.connection",
+        "answer": "held"
+      }
+    ]
+  },
+  "session.resume": {
+    "local": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.resume",
+        "answer": "held"
+      }
+    ]
+  },
+  "session.persist": {
+    "local": [
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      }
+    ]
+  },
+  "session.cold": {
+    "local": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "session.cold",
+        "answer": "held"
+      }
+    ]
+  },
+  "limits.turns": {
+    "local": [
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      }
+    ],
+    "remote": [
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      }
+    ],
+    "acp": [
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      }
+    ]
+  },
+  "limits.spendUsd": {
+    "local": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      }
+    ],
+    "remote": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      }
+    ],
+    "acp": [
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      }
+    ]
+  },
+  "delegation.agents": {
+    "local": [
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "remote": [
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ],
+    "acp": [
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      }
+    ]
+  },
+  "delegation.sharedInstructions": {
+    "local": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      }
+    ],
+    "remote": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      }
+    ],
+    "acp": [
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      }
+    ]
+  },
+  "context.skills": {
+    "local": [
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      }
+    ],
+    "remote": [
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      }
+    ],
+    "acp": [
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      }
+    ]
+  },
+  "context.memoryLoads": {
+    "local": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "dropped",
+        "how": "it reports no memory loads"
+      }
+    ],
+    "remote": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "dropped",
+        "how": "it reports no memory loads"
+      }
+    ],
+    "acp": [
+      {
+        "field": "context.memoryLoads",
+        "answer": "dropped",
+        "how": "it reports no memory loads"
+      }
+    ]
+  },
+  "isolation.cleanEnv": {
+    "local": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.cleanEnv",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.envAllow",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.env": {
+    "local": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.env",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.runAs": {
+    "local": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.runAs",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.userConfig": {
+    "local": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.userConfig",
+        "answer": "held"
+      },
+      {
+        "field": "isolation.runLoadsUserSettings",
+        "answer": "held"
+      }
+    ]
+  },
+  "isolation.outwardGuard": {
+    "local": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "isolation.outwardGuard",
+        "answer": "held"
+      }
+    ]
+  },
+  "observe.redact": {
+    "local": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.redact",
+        "answer": "held"
+      }
+    ]
+  },
+  "observe.partialText": {
+    "local": [
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      }
+    ]
+  },
+  "observe.subagentText": {
+    "local": [
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ],
+    "remote": [
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ],
+    "acp": [
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ]
+  },
+  "billing": {
+    "local": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "billing.payer",
+        "answer": "held"
+      },
+      {
+        "field": "billing.kind",
+        "answer": "held"
+      },
+      {
+        "field": "billing.runId",
+        "answer": "held"
+      },
+      {
+        "field": "billing.threadId",
+        "answer": "held"
+      }
+    ]
+  },
+  "test": {
+    "local": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ],
+    "remote": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ],
+    "acp": [
+      {
+        "field": "test.mock",
+        "answer": "held"
+      },
+      {
+        "field": "test.mockWriteTargets",
+        "answer": "held"
+      },
+      {
+        "field": "test.argvInlineLimit",
+        "answer": "held"
+      }
+    ]
+  },
+  "most": {
+    "local": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "refused",
+        "why": "it has no verified read-only mode unless locked down for a chat: a read-only job runs on Claude Code instead"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "partly",
+        "how": "it applies to the Gemini 2.5 and 3 models only"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      },
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ],
+    "remote": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "refused",
+        "why": "it has no verified read-only mode unless locked down for a chat: a read-only job runs on Claude Code instead"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "held"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "partly",
+        "how": "a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "partly",
+        "how": "it applies to the Gemini 2.5 and 3 models only"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      },
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ],
+    "acp": [
+      {
+        "field": "bin",
+        "answer": "held"
+      },
+      {
+        "field": "task.instructions",
+        "answer": "worca",
+        "how": "folded into the prompt behind a delimiter"
+      },
+      {
+        "field": "task.instructionsMode",
+        "answer": "dropped",
+        "how": "it has no system prompt of its own to replace: worca's is added"
+      },
+      {
+        "field": "task.prompt",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.cwd",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.dirs",
+        "answer": "held"
+      },
+      {
+        "field": "workspace.writeDirs",
+        "answer": "held"
+      },
+      {
+        "field": "access.level",
+        "answer": "worca",
+        "how": "worca denies every write and command Gemini CLI asks about"
+      },
+      {
+        "field": "access.shell",
+        "answer": "held"
+      },
+      {
+        "field": "access.web",
+        "answer": "held"
+      },
+      {
+        "field": "access.subagents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "access.mcp.servers[0]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp.servers[1]",
+        "answer": "held"
+      },
+      {
+        "field": "access.mcp",
+        "answer": "held"
+      },
+      {
+        "field": "rules[0]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash)"
+      },
+      {
+        "field": "rules[1]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash(curl:*))"
+      },
+      {
+        "field": "rules[2]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Bash(git push:*))"
+      },
+      {
+        "field": "rules[3]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Read(.env*))"
+      },
+      {
+        "field": "rules[4]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Read)"
+      },
+      {
+        "field": "rules[5]",
+        "answer": "worca",
+        "how": "worca answers when Gemini CLI asks (Edit(/etc/**))"
+      },
+      {
+        "field": "model.id",
+        "answer": "held"
+      },
+      {
+        "field": "model.effort",
+        "answer": "held"
+      },
+      {
+        "field": "session.resume",
+        "answer": "held"
+      },
+      {
+        "field": "session.persist",
+        "answer": "dropped",
+        "how": "it keeps its own session transcript"
+      },
+      {
+        "field": "limits.turns",
+        "answer": "worca",
+        "how": "worca counts the main agent's tool calls and stops the step past the cap"
+      },
+      {
+        "field": "limits.spendUsd",
+        "answer": "dropped",
+        "how": "it reports no cost, so no cap can count its spend"
+      },
+      {
+        "field": "delegation.agents",
+        "answer": "dropped",
+        "how": "it runs no sub-agents"
+      },
+      {
+        "field": "delegation.sharedInstructions",
+        "answer": "dropped",
+        "how": "its sub-agents get no shared instructions"
+      },
+      {
+        "field": "context.skills",
+        "answer": "dropped",
+        "how": "it loads no skill folders"
+      },
+      {
+        "field": "observe.partialText",
+        "answer": "dropped",
+        "how": "it streams no partial text"
+      },
+      {
+        "field": "observe.subagentText",
+        "answer": "dropped",
+        "how": "it forwards no sub-agent's text"
+      }
+    ]
+  }
+}

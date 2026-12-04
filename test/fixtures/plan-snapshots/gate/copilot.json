@@ -1,0 +1,53 @@
+{
+  "plain": {
+    "lines": [
+      "engine copilot: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine copilot: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine copilot: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine copilot: the host-guard hook does not run on copilot (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine copilot (Plan): no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine copilot (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine copilot (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine copilot (Plan): the host-guard hook does not run on copilot (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine copilot: guardrail set \"strict\" has permission rules this engine cannot enforce (Read(.env*), Write(/etc/**), WebFetch) — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it without them"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine copilot: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine copilot: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine copilot: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine copilot: deny rules enforced on copilot: mcp__files__write_file",
+      "engine copilot: deny rules held on copilot only in part, as command and write rules — they catch the command wherever it sits in a shell line (a chain, a redirect, a substitution), but not one run through `bash -c \"…\"` or another interpreter (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Bash(rm:*)",
+      "engine copilot: guardrail set \"strict\": rules NOT enforced on copilot (--allow-unguarded-engine): Read(.env*), Write(/etc/**), WebFetch",
+      "engine copilot: the project's .claude/settings.json deny rules NOT enforced on copilot (--allow-unguarded-engine): Read(secrets/**)",
+      "engine copilot: the host-guard hook does not run on copilot (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine copilot: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine copilot: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine copilot: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine copilot: deny rules enforced on copilot: mcp__files__write_file",
+      "engine copilot: deny rules held on copilot only in part, as command and write rules — they catch the command wherever it sits in a shell line (a chain, a redirect, a substitution), but not one run through `bash -c \"…\"` or another interpreter (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*)",
+      "engine copilot: guardrail set \"strict\": rules NOT enforced on copilot (--allow-unguarded-engine): Read(.env*), Write(/etc/**), WebFetch"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine copilot: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine copilot: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine copilot: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine copilot: the pipeline cost limit cannot count copilot's spend (cost unknown)",
+      "engine copilot: the total cost limit cannot count copilot's spend (cost unknown)",
+      "engine copilot: the host-guard hook does not run on copilot (its preamble still does)"
+    ]
+  }
+}

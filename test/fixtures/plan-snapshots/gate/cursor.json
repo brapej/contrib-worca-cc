@@ -1,0 +1,80 @@
+{
+  "plain": {
+    "lines": [
+      "engine cursor: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine cursor: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine cursor: no effort — the per-role effort hint is dropped",
+      "engine cursor: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine cursor: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine cursor: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine cursor: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine cursor: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine cursor: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine cursor: the host-guard hook does not run on cursor (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine cursor (Plan): no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine cursor (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine cursor (Plan): no effort — the per-role effort hint is dropped",
+      "engine cursor (Plan): no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine cursor (Plan): no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine cursor (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine cursor (Plan): no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine cursor (Plan): no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine cursor (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine cursor (Plan): the host-guard hook does not run on cursor (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine cursor: guardrail set \"strict\" has permission rules this engine cannot enforce (Bash(git push:*), WebFetch, mcp__files__write_file) — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it without them"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine cursor: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine cursor: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine cursor: no effort — the per-role effort hint is dropped",
+      "engine cursor: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine cursor: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine cursor: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine cursor: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine cursor: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine cursor: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine cursor: deny rules held on cursor only in part, as permission-file rules — worca writes them to .cursor/cli.json, but has not verified how the Cursor CLI matches them, and the agent's shell can still reach what a Read or Write rule names (--allow-unguarded-engine): Bash(curl:*), Read(.env*), Write(/etc/**) (+2 more)",
+      "engine cursor: guardrail set \"strict\": rules NOT enforced on cursor (--allow-unguarded-engine): Bash(git push:*), WebFetch, mcp__files__write_file",
+      "engine cursor: the host-guard hook does not run on cursor (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine cursor: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine cursor: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine cursor: no effort — the per-role effort hint is dropped",
+      "engine cursor: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine cursor: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine cursor: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine cursor: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine cursor: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine cursor: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine cursor: deny rules held on cursor only in part, as permission-file rules — worca writes them to .cursor/cli.json, but has not verified how the Cursor CLI matches them, and the agent's shell can still reach what a Read or Write rule names (--allow-unguarded-engine): Bash(curl:*), Read(.env*), Write(/etc/**)",
+      "engine cursor: guardrail set \"strict\": rules NOT enforced on cursor (--allow-unguarded-engine): Bash(git push:*), WebFetch, mcp__files__write_file"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine cursor: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine cursor: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine cursor: no effort — the per-role effort hint is dropped",
+      "engine cursor: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine cursor: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine cursor: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine cursor: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine cursor: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine cursor: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine cursor: the pipeline cost limit cannot count cursor's spend (cost unknown)",
+      "engine cursor: the total cost limit cannot count cursor's spend (cost unknown)",
+      "engine cursor: the host-guard hook does not run on cursor (its preamble still does)"
+    ]
+  }
+}

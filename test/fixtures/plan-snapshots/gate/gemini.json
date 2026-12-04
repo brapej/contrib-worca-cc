@@ -1,0 +1,75 @@
+{
+  "plain": {
+    "lines": [
+      "engine gemini: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine gemini: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine gemini: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine gemini: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine gemini: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine gemini: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine gemini: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine gemini: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine gemini: the host-guard hook does not run on gemini (its preamble still does)"
+    ]
+  },
+  "mixed run, one step on it": {
+    "lines": [
+      "engine gemini (Plan): no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine gemini (Plan): no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine gemini (Plan): no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine gemini (Plan): no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine gemini (Plan): no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine gemini (Plan): no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine gemini (Plan): no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine gemini (Plan): no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine gemini (Plan): the host-guard hook does not run on gemini (its preamble still does)"
+    ]
+  },
+  "guardrail rules, not allowed unguarded": {
+    "refused": "engine gemini: guardrail set \"strict\" has command and path rules this engine holds only in part (Bash(curl:*), Bash(git push:*), Read(.env*) (+1 more)): a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell — run it with --guardrails permissive, or pass --allow-unguarded-engine to run it with them as a partial guard"
+  },
+  "guardrail and project rules, allowed unguarded": {
+    "lines": [
+      "engine gemini: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine gemini: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine gemini: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine gemini: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine gemini: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine gemini: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine gemini: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine gemini: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine gemini: deny rules enforced on gemini: WebFetch, mcp__files__write_file",
+      "engine gemini: deny rules held on gemini only in part, as command and path rules — a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Read(.env*) (+3 more)",
+      "engine gemini: the host-guard hook does not run on gemini (its preamble still does)"
+    ]
+  },
+  "host guard off, rules allowed unguarded": {
+    "lines": [
+      "engine gemini: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine gemini: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine gemini: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine gemini: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine gemini: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine gemini: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine gemini: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine gemini: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine gemini: deny rules enforced on gemini: WebFetch, mcp__files__write_file",
+      "engine gemini: deny rules held on gemini only in part, as command and path rules — a command rule matches the start of the command, so a wrapper (env, a VAR= prefix) or another program gets past it, and a Read, Edit or Write rule stops Gemini CLI's file tools, not its shell (--allow-unguarded-engine): Bash(curl:*), Bash(git push:*), Read(.env*) (+1 more)"
+    ]
+  },
+  "team cost limits": {
+    "lines": [
+      "engine gemini: no systemPromptFlag — the system prompt is folded into the user prompt behind a delimiter",
+      "engine gemini: no allowedTools — the per-role tool restriction is dropped; the engine runs its own tool set",
+      "engine gemini: no cost — cost cells stay blank and totals stay 0 (cost unknown, not free)",
+      "engine gemini: no subagents — no sub-agent tool is granted; research fan-out runs serially",
+      "engine gemini: no hookTelemetry — no per-sub-agent hook telemetry",
+      "engine gemini: no skills — no Skill tool over .claude/skills; skills are not injected",
+      "engine gemini: no subagentSystemPrompt — the memory block reaches the main agent only; sub-agents get none",
+      "engine gemini: no turnBudget — no harness-native turn or spend cap; worca's own caps still apply",
+      "engine gemini: the pipeline cost limit cannot count gemini's spend (cost unknown)",
+      "engine gemini: the total cost limit cannot count gemini's spend (cost unknown)",
+      "engine gemini: the host-guard hook does not run on gemini (its preamble still does)"
+    ]
+  }
+}
