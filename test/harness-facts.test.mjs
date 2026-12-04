@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HARNESS_FACTS, harnessNames, factsOf, harnessesWhere, defaultHarness } from '../src/shared/harness/index.mjs';
+import * as harness from '../src/shared/harness/index.mjs';
+import { COPILOT_PROVIDER } from '../src/shared/providers.mjs';
 import { ENGINES, SESSION_SUBAGENTS_VERIFIED } from '../src/shared/engine-switch.mjs';
 import * as modelEnv from '../src/core/model-env.mjs';
 import { HARNESS_EFFORTS, SIGNIN_LABELS } from '../src/shared/connections.mjs';
@@ -103,4 +105,34 @@ test('the offline mock stands in for a harness with that harness\'s plan and fac
     assert.equal(getEngine(h, { mock: true }), mock, 'one mock per harness');
   }
   assert.equal(getEngine('mock', { mock: true }).standsIn, undefined);
+});
+
+// ── the helpers that replace harness-name comparisons (plans/harness-contract-plan.md Phase 4) ───────────────────
+// Each row: the helper, and the comparison it replaced, written out. Every harness, and the inputs a call site can hold
+// that are no harness: a missing name, an empty one, the mock and an unknown one.
+const ODD = [undefined, null, '', 'mock', 'nextcli'];
+const NAME_HELPERS = [
+  ['isDefaultHarness', (n) => n === 'claude'],
+  ['probesSignIn', (n) => n === 'claude'],
+  ['keepsOwnJobKeys', (n) => n === 'claude'],
+  ['takesModelEfforts', (n) => n === 'claude'],
+  ['hasHookTelemetry', (n) => n === 'claude'],
+  // These two read a missing name as the default harness, as their callers in harness/presets.mjs always did.
+  ['takesRoutingEnv', (n) => !n || n === 'claude'],
+  ['readsOwnFiles', (n) => !n || n === 'claude'],
+];
+
+test('each name helper gives what the comparison it replaced gave, for every harness and every odd input', () => {
+  for (const [name, was] of NAME_HELPERS) {
+    assert.equal(typeof harness[name], 'function', name);
+    for (const n of [...harnessNames, ...ODD]) assert.equal(harness[name](n), was(n), `${name}(${JSON.stringify(n)})`);
+  }
+});
+
+test('the new facts are Claude Code\'s alone, and the Copilot provider id is the provider\'s, not a harness fact', () => {
+  for (const k of ['signInProbe', 'ownJobKeys', 'modelEfforts']) {
+    assert.deepEqual(harnessesWhere((f) => f[k] === true), ['claude'], k);
+    for (const n of harnessNames) assert.equal(typeof HARNESS_FACTS[n][k], 'boolean', `${n}.${k}`);
+  }
+  assert.equal(COPILOT_PROVIDER, 'copilot');
 });

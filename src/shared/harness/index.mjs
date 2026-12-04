@@ -16,6 +16,13 @@
 //   helpers            it runs a run's helper jobs itself (else Claude Code does); helperSlots: it has helper model
 //                      slots of its own; roleDefaults: its empty model roles resolve to a worca default
 //   signin             its models connect through its own sign-in only (no env, no endpoint)
+//   signInProbe        worca reads its sign-in state (`claude auth status`): signed out, its steps and helper jobs
+//                      with no model of their own stop, and a failed call can be put down to the sign-in
+//   ownJobKeys         its step and helper models keep the settings keys they had before other harnesses (`steps`,
+//                      `titleModel`, `autoWorkflowModel` …); every other harness's live under stepModels.<name> and
+//                      utilityModels.<name>
+//   modelEfforts       its effort choices are each model's own (the catalog row's `efforts`), not its `efforts` list
+//                      mapped per model (model-env.mjs effortOn)
 //   chat               {images, pdfs, verified?}: Chat on it; verified:false = wired, not yet locked down
 //   sandbox            a remote execution sandbox (E2B) runs it
 //   design             Design builds on it
@@ -27,7 +34,8 @@
 //   modelIdHint        why a model id does not fit it (provider/model), or null
 //   session            {prefix, lostConversation, cumulativeCost, sessionSumUsage, subagentsVerified}
 //   instructionFiles, instructionGlobs   the project files it reads as instructions
-//   helperCalls        {keepsCopy, deletesSession, files}: a Requirements helper call on it
+//   helperCalls        {keepsCopy, deletesSession, files}: a Requirements helper call on it; files: it reads files with
+//                      its own tools (helper calls and Chat), else through worca's read-only file server, locked down
 //   speaks             the model APIs its CLI can be pointed at; endpoint.verified: those its CLI was checked against at an
 //                      endpoint; endpoint.gateway: worca's gateway fronts checked by a live run with it (a reach is
 //                      switched on here); endpoint.direct: the provider APIs it reaches itself, without the gateway
@@ -58,3 +66,38 @@ export const defaultHarness = () => 'claude';
 
 /** The names of the harnesses whose facts pass `pick`, in list order. */
 export const harnessesWhere = (pick) => Object.freeze(harnessNames.filter((n) => pick(HARNESS_FACTS[n])));
+
+// ── one fact each, for the places that used to compare a harness name ────────────────────────────────────────────
+// Strict unless said otherwise: a missing name, 'mock' or an unknown one is no harness and has no fact, so each helper
+// gives exactly what `name === '<that harness>'` gave (test/harness-facts.test.mjs checks every helper so).
+
+/** The facts of `name` when it is a harness name, else null (no default for a missing name, unlike factsOf). */
+const own = (name) => (typeof name === 'string' && Object.hasOwn(HARNESS_FACTS, name) ? HARNESS_FACTS[name] : null);
+
+/** Whether `name` is the default harness (defaultHarness). A missing name is not: a caller that means "missing is the
+ *  default" passes `name || defaultHarness()`. */
+export const isDefaultHarness = (name) => name === defaultHarness();
+
+/** Whether worca reads `name`'s sign-in state (its facts' signInProbe). */
+export const probesSignIn = (name) => own(name)?.signInProbe === true;
+
+/** Whether `name`'s step and helper models keep their own settings keys (its facts' ownJobKeys). */
+export const keepsOwnJobKeys = (name) => own(name)?.ownJobKeys === true;
+
+/** Whether `name` takes each model's own efforts (its facts' modelEfforts). */
+export const takesModelEfforts = (name) => own(name)?.modelEfforts === true;
+
+/** Whether `name` reports each sub-agent's tool calls through hooks (its facts' hookTelemetry). */
+export const hasHookTelemetry = (name) => own(name)?.hookTelemetry === true;
+
+/** Whether `harness` takes a catalog model's routing env (ANTHROPIC_BASE_URL …): it was checked on Anthropic Messages
+ *  (its facts' endpoint.verified). Today Claude Code only. A missing harness is the default one. */
+export function takesRoutingEnv(harness) {
+  return (factsOf(harness || defaultHarness())?.endpoint?.verified || []).includes('anthropic-messages');
+}
+
+/** Whether `harness` reads files with its own tools (its facts' helperCalls.files: Claude Code's tool lists), rather than
+ *  through worca's read-only file server, locked down. A missing harness is the default one. */
+export function readsOwnFiles(harness) {
+  return factsOf(harness || defaultHarness())?.helperCalls?.files === true;
+}

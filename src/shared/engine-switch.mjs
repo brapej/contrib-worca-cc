@@ -2,7 +2,7 @@
 // Continuing a paused run on another engine: which engines there are, what they are called, which ones a pause offers,
 // and which report a cost. ONE source for the harness, the CLI, the chat notifier, the scheduler feed and the browser.
 // Imports only the harness facts (src/shared/harness/, import-free): served to the browser as-is under /src/shared.
-import { HARNESS_FACTS, harnessNames } from './harness/index.mjs';
+import { HARNESS_FACTS, harnessNames, readsOwnFiles } from './harness/index.mjs';
 
 /** Every harness's facts (src/shared/harness/index.mjs), for the modules that may import only this one. */
 export { HARNESS_FACTS };
@@ -80,8 +80,9 @@ export function chatSwitchChanges(from, to) {
   const b = ENGINES[to].chat;
   const L = engineLabel(to);
   const out = [];
-  if (from === 'claude') out.push({ key: 'tools', text: `${L} has no file tools or sub-agents of its own: it reads through worca's read_file, grep and glob, and stops if it calls any other tool.` });
-  else if (to === 'claude') out.push({ key: 'tools', text: 'Claude reads with its own Read, Grep and Glob tools and may start sub-agents.' });
+  // Both are chat engines (never missing): readsOwnFiles is Claude Code's own tools.
+  if (readsOwnFiles(from)) out.push({ key: 'tools', text: `${L} has no file tools or sub-agents of its own: it reads through worca's read_file, grep and glob, and stops if it calls any other tool.` });
+  else if (readsOwnFiles(to)) out.push({ key: 'tools', text: 'Claude reads with its own Read, Grep and Glob tools and may start sub-agents.' });
   if (a.images && !b.images) out.push({ key: 'images', text: `${L} cannot view images.` });
   if (a.pdfs && !b.pdfs) out.push({ key: 'pdfs', text: `${L} cannot view PDFs.` });
   if (ENGINES[from].cost && !ENGINES[to].cost) out.push({ key: 'cost', text: `${L} reports no cost: worca prices its replies from the model's price on the Models page, and a per-turn cost cap refuses a model with none.` });

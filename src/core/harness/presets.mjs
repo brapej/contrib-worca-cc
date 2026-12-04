@@ -3,7 +3,7 @@
 // (its plan, engines/<name>-plan.mjs): Claude Code turns "no tool of any kind" into `--tools ""` and a strict MCP config,
 // Codex and Copilot into a read-only sandbox.
 import { makeRequest } from './request.mjs';
-import { defaultHarness, factsOf } from '../../shared/harness/index.mjs';
+import { defaultHarness } from '../../shared/harness/index.mjs';
 import { planFor, refusals } from './plan.mjs';
 
 /** No built-in tool of any kind, and no MCP server but those named (none). */
@@ -43,17 +43,8 @@ export function textCallRequest(o) {
   });
 }
 
-/** Whether `harness` takes a catalog model's routing env (ANTHROPIC_BASE_URL …): it was checked on Anthropic Messages
- *  (its facts' endpoint.verified). Today Claude Code only. A missing harness is the default one. */
-export function takesRoutingEnv(harness) {
-  return (factsOf(harness || defaultHarness())?.endpoint?.verified || []).includes('anthropic-messages');
-}
-
-/** Whether `harness` reads the files of a helper call with its own tools (its facts' helperCalls.files: Claude Code's
- *  tool lists), rather than through worca's read-only file server, locked down. A missing harness is the default one. */
-export function readsOwnFiles(harness) {
-  return factsOf(harness || defaultHarness())?.helperCalls?.files === true;
-}
+/** Whether a harness takes a model's routing env, and whether it reads a helper call's files itself: its facts. */
+export { takesRoutingEnv, readsOwnFiles } from '../../shared/harness/index.mjs';
 
 /**
  * Whether `harness` holds a read-only call (its plan does not refuse `access.level: 'read'`): Claude Code, Codex and

@@ -1,6 +1,7 @@
 // Model roles (plans/setup-assistant-design.md D1–D5): three kinds of work every model slot falls back to.
 // Pure: shared by src/core (resolution) and ui/public (Models › Jobs: the role picks and the job rows' "From …" text).
 import { MODEL_ENGINE_NAMES } from './engine-switch.mjs';
+import { keepsOwnJobKeys } from './harness/index.mjs';
 import { MODEL_JOBS, jobRole } from './model-jobs.mjs';
 
 export const MODEL_ROLES = Object.freeze(['deep', 'everyday', 'quick']);
@@ -69,7 +70,7 @@ const ENGINE_FREE_JOB_KEYS = Object.freeze({
 /** The settings slot a Models-page helper job reads on `engine` (engine-settings-view.mjs JOB_LABELS keys). */
 export function jobSlot(engine, job) {
   if (Object.hasOwn(ENGINE_FREE_JOB_KEYS, job)) return ENGINE_FREE_JOB_KEYS[job];
-  return engine === 'claude' && Object.hasOwn(CLAUDE_JOB_KEYS, job) ? CLAUDE_JOB_KEYS[job] : `utilityModels.${job}`;
+  return keepsOwnJobKeys(engine) && Object.hasOwn(CLAUDE_JOB_KEYS, job) ? CLAUDE_JOB_KEYS[job] : `utilityModels.${job}`;
 }
 export const roleOfJob = (engine, job) => roleOf(jobSlot(engine, job));
 

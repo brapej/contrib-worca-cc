@@ -12,6 +12,8 @@
 // sign-in row (`engine:'copilot'`) runs on the Copilot CLI only.
 // ONE source for the server and the browser (served as-is under /src/shared). Import-free but for engine-switch.
 import { ENGINES, MODEL_ENGINE_NAMES, ENGINE_NAMES, engineLabel, HARNESS_FACTS } from './engine-switch.mjs';
+import { takesRoutingEnv } from './harness/index.mjs';
+import { COPILOT_PROVIDER } from './providers.mjs';
 
 export const PROVIDER_LABELS = Object.freeze({ copilot: 'GitHub Copilot', openai: 'OpenAI-compatible', anthropic: 'Anthropic-compatible' });
 /** The name of each harness's own sign-in, as a provider. */
@@ -48,11 +50,11 @@ export function connectionOf(m) {
     : (m?.bridged ? { provider: m.bridged, api: m.upstreamApi || null, openrouter: !!m.openrouter } : null);
   if (up && up.provider) {
     // `bridgedHost`: a composed row's GitHub host when its Copilot sign-in is a GHE.com tenant (config.mjs bridgeShape).
-    const host = up.provider === 'copilot' && typeof m.bridgedHost === 'string' && m.bridgedHost ? { host: m.bridgedHost } : {};
+    const host = up.provider === COPILOT_PROVIDER && typeof m.bridgedHost === 'string' && m.bridgedHost ? { host: m.bridgedHost } : {};
     return { kind: 'provider', provider: up.provider, api: up.api || null, codex: codexReaches(up), direct: directReach(up), prefer: signinEngine(m), ...host };
   }
   if (m?.env && typeof m.env === 'object' && 'ANTHROPIC_BASE_URL' in m.env) return { kind: 'env' };
-  if (m?.routed && !m?.bridged && signinEngine(m) === 'claude') return { kind: 'env' };
+  if (m?.routed && !m?.bridged && takesRoutingEnv(signinEngine(m))) return { kind: 'env' };
   return { kind: 'signin', engine: signinEngine(m) };
 }
 
