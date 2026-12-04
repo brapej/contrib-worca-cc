@@ -5,6 +5,7 @@
 // key anywhere else (guarantee K2). Pure.
 
 import { gheTenantOfUrl } from '../core/ghe-host.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 
 export const PROTOCOLS = Object.freeze(['anthropic', 'openai', 'github']);
 export const AUTH_STYLES = Object.freeze(['x-api-key', 'bearer', 'copilot', 'github-user', 'none']);
@@ -154,14 +155,14 @@ export function mergeSlots(builtins, extra) {
         s.headers = Object.freeze(s.headers.map((x) => String(x).toLowerCase()));
       }
       for (const k of ['exchangeUrl', 'deviceBaseUrl']) {
-        if ((s.auth !== 'copilot' && s.auth !== 'github-user') || s[k] === undefined) continue;
+        if ((s.auth !== COPILOT_PROVIDER && s.auth !== 'github-user') || s[k] === undefined) continue;
         let origin;
         try { origin = new URL(s[k]).origin; } catch { throw new Error(`${where}: ${k} is not a URL`); }
         const issue = upstreamIssue(origin);
         if (issue) throw new Error(`${where}: ${k}: ${issue}`);
       }
       // A Copilot slot names its GHE.com tenant through these URLs (the broker derives its trusted gateway from them).
-      if (s.auth === 'copilot') {
+      if (s.auth === COPILOT_PROVIDER) {
         const t1 = gheTenantOfUrl(s.exchangeUrl); const t2 = gheTenantOfUrl(s.deviceBaseUrl);
         if (t1 && t2 && t1 !== t2) throw new Error(`${where}: exchangeUrl and deviceBaseUrl name different GHE.com tenants`);
       }

@@ -7,6 +7,8 @@
 // precedent) so nothing here touches process.stdout directly.
 
 import { createInterface } from 'node:readline';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
+import { reachesEndpointItself } from '../shared/harness/index.mjs';
 import {
   providersState, beginCopilotLogin, pollCopilotLogin, copilotLogout,
   copilotModelsForImport, importCopilotModels, testProviderConnection, patchProvider,
@@ -86,7 +88,7 @@ export function formatModelLine(m) {
   else if (m.custom === 'policy') bits.push('policy');
   else if (m.custom === 'global') bits.push('yours');
   else if (!m.custom) bits.push('built-in');
-  if (m.bridged && m.engine === 'codex') bits.push(`endpoint: ${m.bridged}${m.upstreamModel ? ` → ${m.upstreamModel}` : ''}`);
+  if (m.bridged && reachesEndpointItself(m.engine)) bits.push(`endpoint: ${m.bridged}${m.upstreamModel ? ` → ${m.upstreamModel}` : ''}`);
   else if (m.bridged) bits.push(`bridged: ${m.bridged}${m.upstreamModel ? ` → ${m.upstreamModel}` : ''}${isTranslatedApi(m.upstreamApi) ? ' (translated)' : ''}`);
   else if (m.routed) bits.push('endpoint-routed');
   if (m.needsSignIn) bits.push(`NEEDS ${m.signInReason === 'no_key' ? 'API KEY' : 'SIGN-IN'}`);
@@ -165,7 +167,7 @@ export async function cmdModels(argv, { out, c, fail, sleep: wait = sleep }) {
 
   const provider = rest[0];
   if (verb === 'login') {
-    if (provider !== 'copilot') return fail('only `worca models login copilot` is supported');
+    if (provider !== COPILOT_PROVIDER) return fail('only `worca models login copilot` is supported');
     const flow = await beginCopilotLogin();
     out(`Open ${c('bold', flow.verificationUri)}${flow.host && flow.host !== 'github.com' ? ` (${flow.host})` : ''} and enter the code ${c('bold', flow.userCode)}`);
     out(c('dim', `Waiting for approval (code valid ${Math.round(flow.expiresIn / 60)} min)…`));
@@ -182,7 +184,7 @@ export async function cmdModels(argv, { out, c, fail, sleep: wait = sleep }) {
   }
 
   if (verb === 'logout') {
-    if (provider !== 'copilot') return fail('only `worca models logout copilot` is supported');
+    if (provider !== COPILOT_PROVIDER) return fail('only `worca models logout copilot` is supported');
     await copilotLogout();
     out('Signed out of GitHub Copilot.');
     return 0;
@@ -228,7 +230,7 @@ export async function cmdModels(argv, { out, c, fail, sleep: wait = sleep }) {
   }
 
   if (verb === 'import') {
-    if (provider !== 'copilot') return fail('only `worca models import copilot` and `worca models import openai` are supported');
+    if (provider !== COPILOT_PROVIDER) return fail('only `worca models import copilot` and `worca models import openai` are supported');
     let list;
     try { list = await copilotModelsForImport(); } catch (err) {
       return fail(err && err.code === 'NOT_SIGNED_IN' ? 'not signed in; run `worca models login copilot` first' : (err.message || String(err)));

@@ -4,6 +4,7 @@
 // worca server calls. Both HTTP listeners (main.mjs) hand requests here; the key
 // page (ui-server.mjs) uses the credential methods.
 import { seal, open, suffixOf, keyId } from './vault.mjs';
+import { COPILOT_PROVIDER } from '../shared/providers.mjs';
 import { isAllowedPath, pathIssue, validatePluginSlots, PLUGIN_SLOT_PREFIX } from './slots.mjs';
 import { resolveToken, tokenFromHeaders, parseMintRequest, mintToken, safeEqual, normalizeBillTo } from './tokens.mjs';
 import { createUsageTap, priceUsage, listRatesFor, requestWithUsage, UNPRICED_RATES } from './usage.mjs';
@@ -185,7 +186,7 @@ export function createBrokerService({ config, slots: baseSlots, store, log = () 
 
   /** Where a request for `slot` goes and the credential headers it carries. May throw (Copilot exchange). */
   async function upstreamAuth(slot, secret, { force = false, incoming = {} } = {}) {
-    if (slot.auth === 'copilot') {
+    if (slot.auth === COPILOT_PROVIDER) {
       const t = await copilotFor(slot).token(secret, { force });
       return { origin: t.host, headers: { authorization: `Bearer ${t.token}` }, secrets: [t.token] };
     }
@@ -210,7 +211,7 @@ export function createBrokerService({ config, slots: baseSlots, store, log = () 
 
   /** Why a saved key may not go to the slot's current upstream, or null. */
   function movedUpstream(slot, row) {
-    if (!row || !row.upstream || slot.auth === 'copilot') return null;
+    if (!row || !row.upstream || slot.auth === COPILOT_PROVIDER) return null;
     const origin = new URL(slot.upstream).origin;
     if (row.upstream === origin) return null;
     return `this key was saved for ${hostOf(row.upstream)}, and ${slotName(slot)} now points at ${hostOf(origin)}: enter it again`;
@@ -273,7 +274,7 @@ export function createBrokerService({ config, slots: baseSlots, store, log = () 
    */
   function verifyCredential(slot, secret, { phase = 'stored' } = {}) {
     if (!slot.verify) return Promise.resolve({ ok: true });
-    if (slot.auth === 'copilot') {
+    if (slot.auth === COPILOT_PROVIDER) {
       return copilotFor(slot).token(secret, { force: true, phase }).then(() => ({ ok: true }), (err) => ({ ok: false, status: err.status, error: scrubText(err.message, [secret]) }));
     }
     // What to ask: the slot's verify request; a Claude subscription can't list models, so it
@@ -484,7 +485,7 @@ export function createBrokerService({ config, slots: baseSlots, store, log = () 
     // Calls with no per-call price record tokens and book no dollars: a Claude subscription,
     // Copilot (billed per seat and premium request, not per token) and a keyless slot (local
     // models). Everything else is priced, an unlisted model at the fallback rate.
-    const plan = subscription ? 'subscription' : (slot.auth === 'copilot' ? 'copilot' : null);
+    const plan = subscription ? 'subscription' : (slot.auth === COPILOT_PROVIDER ? 'copilot' : null);
     // A slot that sends no key (auth or credential 'none') is keyless, as resolveCredential treats it (V12).
     const priced = !plan && slot.credential !== 'none' && slot.auth !== 'none';
     let settled = false;
@@ -547,12 +548,12 @@ export function createBrokerService({ config, slots: baseSlots, store, log = () 
       // The body is forwarded: its bytes leave the shared budget now, not when a long stream ends (V13),
       // and the reference goes with them, so a long stream does not keep an uncounted Buffer alive.
       // Copilot may send it again after a 401, so its bytes stay until the answer is past that.
-      if (slot.auth !== 'copilot') { body = null; hold.release(); }
+      if (slot.auth !== COPILOT_PROVIDER) { body = null; hold.release(); }
     };
 
     const onResponse = (ur, attempt) => {
       const status = ur.statusCode || 502;
-      if (status === 401 && slot.auth === 'copilot' && attempt === 0) {
+      if (status === 401 && slot.auth === COPILOT_PROVIDER && attempt === 0) {
         ur.resume();
         copilotFor(slot).invalidate(cred.secret);
         send(1);

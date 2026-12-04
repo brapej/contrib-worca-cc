@@ -33,7 +33,7 @@ import {
 } from '../core/projects.mjs';
 import { projectKey, isNoProjectKey, noProjectWorkDir, isNoProjectWorkDir } from '../core/store.mjs';
 import { NO_PROJECT_ERRORS } from '../shared/no-project.mjs';
-import { HARNESS_FACTS, defaultHarness } from '../shared/harness/index.mjs';
+import { HARNESS_FACTS, defaultHarness, isDefaultHarness } from '../shared/harness/index.mjs';
 import { normaliseTags } from '../shared/run-tags.mjs';
 import { formatExecLine, formatGateHeader, formatRunSummary, formatWorkflowProposal, formatResumeHints } from './render.mjs';
 import { formatSessionHostLine, manifestLabelOf } from './render.mjs';
@@ -4076,7 +4076,7 @@ async function main() {
       permissionMode: flags.permissionMode,
       model: flags.model,
       mock: flags.mock,
-      ...(runEngine !== 'claude' ? { engine: runEngine } : {}),
+      ...(!isDefaultHarness(runEngine) ? { engine: runEngine } : {}),
       ...(flags.allowUnguardedEngine ? { allowUnguardedEngine: true } : {}),
     },
     ...(execEnv !== 'local' ? { execEnv, ...(execResolved.source !== 'run' ? { execEnvDefault: true } : {}) } : {}),

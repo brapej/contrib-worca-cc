@@ -1,8 +1,8 @@
 // test/harness-name-guard.test.mjs — harness names compared outside the harness's own code. A comparison like
 // `engine === 'codex'` outside src/core/engines/ and src/shared/harness/ is a fact about a harness kept in the wrong
 // place: it belongs in the harness's facts (src/shared/harness/facts) or its adapter. Each file that still compares a
-// name is listed in test/harness-name-offenders.json as {count, why}: how many comparisons, and why they stay (null
-// until its step writes the reason). The list may only shrink. A file over its count fails; a file under it fails too,
+// name is listed in test/harness-name-offenders.json as {count, why}: how many comparisons, and why they stay (every
+// entry has its reason). The list may only shrink. A file over its count fails; a file under it fails too,
 // until the count is lowered (UPDATE_HARNESS_NAME_OFFENDERS=1 lowers every count that went down, keeps each why and adds
 // nothing).
 import { test } from 'node:test';
@@ -45,12 +45,12 @@ export function listText(list) {
   return `{\n${lines.join(',\n')}\n}\n`;
 }
 
-test('every list entry is {count, why}: a positive count and a reason or null', () => {
+test('every list entry is {count, why}: a positive count and the reason it stays', () => {
   const recorded = JSON.parse(readFileSync(LIST, 'utf8'));
   for (const [f, e] of Object.entries(recorded)) {
     assert.deepEqual(Object.keys(e), ['count', 'why'], f);
     assert.ok(Number.isInteger(e.count) && e.count > 0, `${f}: count`);
-    assert.ok(e.why === null || (typeof e.why === 'string' && e.why.trim().length > 0), `${f}: why`);
+    assert.ok(typeof e.why === 'string' && e.why.trim().length > 0, `${f}: why it stays`);
   }
   assert.equal(readFileSync(LIST, 'utf8'), listText(recorded), 'the list is written one entry per line (listText)');
 });
