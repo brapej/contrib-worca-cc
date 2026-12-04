@@ -3,6 +3,7 @@
 // import here (./e2b-sdk.mjs loads it lazily). The backend-neutral policy lives in ./policy.mjs;
 // its names are re-exported here so existing imports keep working.
 import { engineCredential, redactKey, remotePreflight } from './policy.mjs';
+import { brokerSigns } from '../../shared/harness/index.mjs';
 import { REMOTE_ENGINES } from '../../shared/exec-env.mjs';
 import { goesDirect, parseNoProxy } from '../upstream-proxy.mjs';
 export { SANDBOX_TIMEOUT_MS, HEARTBEAT_MS, AGENT_COMMAND_TIMEOUT_MS, SHELL_COMMAND_TIMEOUT_MS, redactKey,
@@ -65,7 +66,7 @@ export function e2bPreflight({ engine, isWorkspace, workMode = 'git', mock = fal
     if (String(env.E2B_DEBUG || '').toLowerCase() === 'true') errors.push('E2B_DEBUG=true makes the e2b SDK fake every sandbox; unset it.');
     // The credential never enters the sandbox: the model relay adds it on the server. With the broker on, the broker
     // holds Claude's keys (and the run start refuses the other engines).
-    if (needsSignIn && REMOTE_ENGINES.includes(name) && !(name === 'claude' && brokerOn)) {
+    if (needsSignIn && REMOTE_ENGINES.includes(name) && !(brokerSigns(name) && brokerOn)) {
       const cred = engineCredential(name, env);
       if (cred.problem) errors.push(cred.problem);
     }

@@ -5,6 +5,7 @@
 // share every line of the forwarding, translation and error logic.
 
 import { toChatRequest } from './translate/request.mjs';
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 import { ChatStreamTranslator, SseDataParser, serializeSse } from './translate/stream.mjs';
 import { toMessagesResponse } from './translate/response.mjs';
 import { toResponsesRequest } from './translate/responses-request.mjs';
@@ -70,7 +71,7 @@ async function prepareUpstream(us, body, { fetch: f, requestHeaders }) {
   // Credential broker: the request goes to <broker>/p/<slot>… with the spawn's token; the
   // broker adds the person's key (or runs the Copilot exchange). us.baseUrl keeps the real
   // provider URL: dialect decisions (OpenRouter's body and headers) still key on it.
-  if (us.brokerToken && us.provider === 'copilot') {
+  if (us.brokerToken && us.provider === COPILOT_PROVIDER) {
     const initiator = requestInitiator(body);
     const path = us.api === 'anthropic' ? '/v1/messages' : us.api === 'openai-responses' ? '/responses' : '/chat/completions';
     const headers = { ...copilotHeaders(us.brokerToken, { vision: bodyHasImage(body), initiator }), ...us.headers };
@@ -80,7 +81,7 @@ async function prepareUpstream(us, body, { fetch: f, requestHeaders }) {
     }
     return { url: `${us.brokerBase}${path}`, headers, provider: 'copilot', initiator };
   }
-  if (us.provider === 'copilot') {
+  if (us.provider === COPILOT_PROVIDER) {
     const initiator = requestInitiator(body);
     const vision = bodyHasImage(body);
     // A ghe-com config without a valid host throws NO_HOST here: the bridge's normal upstream error,

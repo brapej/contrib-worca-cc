@@ -4,6 +4,7 @@
 // with composeCatalog's precedence (global > plugin > built-in) already applied and
 // one entry per id. The only thing dropped here is `custom:'project'`.
 import { listModels as realListModels, EFFORTS, engineOfModel as realEngineOf, claudeAuthForRoles } from '../config.mjs';
+import { isDefaultHarness, takesModelEfforts } from '../../shared/harness/index.mjs';
 import { listPluginModels as realPluginModels, pluginModelSecretStatus as realSecretStatus } from '../plugin-models.mjs';
 import { ASK_LIMITS } from './limits.mjs';
 import { brokerEnabled, brokerEngineRefusal } from '../broker-client.mjs';
@@ -129,8 +130,8 @@ export function createAskModels({
     const hit = byId(named) || (named && !suggested && ROLE_DEFAULT_HARNESSES.includes(engine) ? null : pool[0]) || null;
     if (!hit) return null;
     const efforts = hit.efforts.length ? hit.efforts : [...effortsForEngine(engine)];
-    const want = (slot && slot.effort) || (engine === 'claude' ? defaults.defaultEffort : 'medium');
-    const fallback = engine === 'claude' ? (efforts.includes('high') ? 'high' : efforts[0]) : (efforts.includes('medium') ? 'medium' : efforts[0]);
+    const want = (slot && slot.effort) || (isDefaultHarness(engine) ? defaults.defaultEffort : 'medium');
+    const fallback = isDefaultHarness(engine) ? (efforts.includes('high') ? 'high' : efforts[0]) : (efforts.includes('medium') ? 'medium' : efforts[0]);
     return { model: hit.id, effort: efforts.includes(want) ? want : fallback };
   }
 
@@ -176,8 +177,8 @@ export function createAskModels({
       // runs on. An endpoint model Codex reaches too is offered in both groups.
       // A model its engine's chat descriptor rules out (a provider that is itself an agent CLI, OpenCode Zen's free
       // models) is not offered on that engine.
-      const runnable = (e) => e === 'claude' || available(e) && !brokerEngineRefusal(e);
-      const problem = (e) => (e === 'claude' ? null : chatDescriptor(e).modelProblem(m.id));
+      const runnable = (e) => isDefaultHarness(e) || available(e) && !brokerEngineRefusal(e);
+      const problem = (e) => (isDefaultHarness(e) ? null : chatDescriptor(e).modelProblem(m.id));
       const chatHarnesses = harnessesOf(m).filter((e) => ASK_ENGINES.includes(e) && runnable(e));
       // Ruled out by the descriptor alone: the picker shows it greyed out with the reason (never a row a chat takes).
       if (m.hidden !== true) {
@@ -194,14 +195,14 @@ export function createAskModels({
         id: m.id,
         label: typeof m.label === 'string' && m.label ? m.label : m.id,
         // A sign-in engine's row with no efforts of its own takes the engine's whole vocabulary (Gemini CLI, Qwen Code).
-        efforts: Array.isArray(m.efforts) && (m.efforts.length || engine === 'claude') ? [...m.efforts] : [...effortsForEngine(engine)],
+        efforts: Array.isArray(m.efforts) && (m.efforts.length || takesModelEfforts(engine)) ? [...m.efforts] : [...effortsForEngine(engine)],
         custom,
         hasEnv: m.hasEnv === true,
       };
       // An engine with no effort vocabulary: one placeholder effort the picker hides.
       const effortless = !entry.efforts.length && !effortsForEngine(engine).length;
       if (effortless) entry.efforts = [NO_EFFORT_PLACEHOLDER];
-      if (engine !== 'claude') entry.engine = engine;   // a Claude row keeps today's exact shape
+      if (!isDefaultHarness(engine)) entry.engine = engine;   // a Claude row keeps today's exact shape
       if (custom === 'plugin' && typeof m.plugin === 'string' && m.plugin) entry.plugin = m.plugin;
       if (m.hidden === true) entry.hidden = true;
       // Its upstream refused a reasoning effort (bridge/upstream.mjs leaves it out from then

@@ -23,6 +23,7 @@
 // denied, and the mcp__worca grant already covers the web tools, so the tool list never changes.
 // The search key's VALUE never touches disk (webKeyVar): only its var name joins envAllowlist.
 import { resolve as resolvePath, join } from 'node:path';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { fileURLToPath } from 'node:url';
 import { RESERVED_KEY_VAR } from '../web-allowlist.mjs';
 import { keepListNames } from '../mcp/keep-list.mjs';
@@ -170,8 +171,8 @@ function bridgeTokens({ commands = null, proxy = null, tabs = null } = {}) {
 export function askRequestParts({ thread = {}, turn = {}, limits = {}, mcpConfigPath, scratchDir, memoryDir = null, web = null, relayed = false, registry = null, commands = null, proxy = null, tabs = null, skills = null, engine = 'claude', composer = false, git = true, env = process.env } = {}) {
   if (!scratchDir) throw new Error('askRequestParts: scratchDir is required');
   if (!mcpConfigPath) throw new Error('askRequestParts: mcpConfigPath is required');
-  const chat = engine !== 'claude' ? chatDescriptor(engine) : null;
-  if (engine !== 'claude' && !chat) throw new Error(`askRequestParts: Chat does not run on ${engine}`);
+  const chat = !isDefaultHarness(engine) ? chatDescriptor(engine) : null;
+  if (!isDefaultHarness(engine) && !chat) throw new Error(`askRequestParts: Chat does not run on ${engine}`);
   if (chat) return lockedAskRequestParts({ chat, thread, turn, mcpConfigPath, scratchDir, web, relayed, commands, proxy, tabs, env, registry });
   const systemPrompt = String(turn.systemPrompt ?? '') + (turn.mock ? buildMockMarkers(turn.mock.card) : '');
   const reg = registry && Array.isArray(registry.copies) && registry.copies.length ? registry : null;

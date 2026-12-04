@@ -12,6 +12,7 @@ import {
   listGlobalModels, addGlobalModel, updateGlobalModel, updateSpeech, updateImages, updateSound,
   openRouterConfig, updateOpenRouter, maskStoredSecret,
 } from '../settings.mjs';
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 import { speechState } from '../speech.mjs';
 import { imagesState } from '../images.mjs';
 import { soundState } from '../sound.mjs';
@@ -216,8 +217,8 @@ async function brokerProviders(all, person) {
   const out = { enabled: true, keyPage: info?.publicUrl || null, mode: info?.mode || null, providers: {} };
   const slots = info?.slots || [];
   const route = (name) => {
-    if (name === 'copilot') {
-      const s = slots.find((x) => x.auth === 'copilot');
+    if (name === COPILOT_PROVIDER) {
+      const s = slots.find((x) => x.auth === COPILOT_PROVIDER);
       return s ? { slot: s.id } : { state: 'none', error: 'the credential broker has no GitHub Copilot slot' };
     }
     // OpenRouter is not in `all`: its row always spends from the slot for its own address.
@@ -251,7 +252,7 @@ export async function patchProvider(name, patch = {}) {
   for (const k of ['apiKey', 'githubToken']) if (typeof p[k] === 'string' && p[k].startsWith('••')) delete p[k];
   // Credential broker: keys are per person, on the key page; worca stores none.
   if (brokerEnabled() && ['apiKey', 'githubToken'].some((k) => typeof p[k] === 'string' && p[k].trim())) refuseWithBroker('store a provider key');
-  if (name !== 'copilot') return updateProvider(name, p);
+  if (name !== COPILOT_PROVIDER) return updateProvider(name, p);
   const was = providerConfig('copilot');
   const out = await updateProvider(name, p);
   // A host change signs out (settings drops the token): evict the exchanged token it held. Memory only —
@@ -374,7 +375,7 @@ export async function importCopilotModels(ids, { fetch: f } = {}) {
     const entry = catalogEntryForCopilotModel(m);
     if (m.inCatalog) {
       const current = listGlobalModels().find((x) => x.id.toLowerCase() === entry.id.toLowerCase());
-      if (!current || !current.upstream || current.upstream.provider !== 'copilot') { skipped.push(id); continue; }
+      if (!current || !current.upstream || current.upstream.provider !== COPILOT_PROVIDER) { skipped.push(id); continue; }
       const patch = { upstream: { ...current.upstream, api: entry.upstream.api, model: entry.upstream.model, capabilities: entry.upstream.capabilities } };
       // Before Copilot listed effort levels, a translated model the id regex missed
       // was stored non-reasoning and trimmed to medium. Widen exactly that automatic
@@ -700,7 +701,7 @@ export async function testProviderConnection(name, { fetch: f = globalThis.fetch
     const keyPage = cachedBrokerInfo()?.publicUrl;
     return { ok: false, message: `keys are held by the credential broker: test yours on the key page${keyPage ? ` (${keyPage})` : ''}` };
   }
-  if (name === 'copilot') {
+  if (name === COPILOT_PROVIDER) {
     const c = providerConfig('copilot');
     const token = resolveProviderSecret(c.githubToken, process.env, 'providers.copilot.githubToken');
     if (!token) return { ok: false, message: 'not signed in' };

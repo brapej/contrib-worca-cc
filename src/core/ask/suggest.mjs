@@ -3,6 +3,7 @@
 // short prompt the user is likely to send next (the composer shows it as ghost text). Live-only: never stored.
 // One call per thread at a time — a newer one, or a new turn on the thread, aborts the older one.
 import { auxTextCall, modelReady } from '../title.mjs';
+import { isDefaultHarness, probesSignIn } from '../../shared/harness/index.mjs';
 import { resolveJobModel } from '../model-roles.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { CHAT_MODEL } from '../engines/chat-descriptor.mjs';
@@ -30,7 +31,7 @@ let refusalWarned = false;
  *  locked down like the chat, with no MCP server (title.mjs auxTextCall). `deps` (roles, owners, claudeAuth) are test seams. */
 export function suggestionModel(engine, { ready = modelReady, chatModel = null, ...deps } = {}) {
   const e = engine || 'claude';
-  const d = e === 'claude' ? null : chatDescriptor(e)?.suggestionModel ?? null;
+  const d = isDefaultHarness(e) ? null : chatDescriptor(e)?.suggestionModel ?? null;
   const floor = d === CHAT_MODEL ? (typeof chatModel === 'string' && chatModel ? chatModel : null) : d;
   let p;
   try { p = resolveJobModel('chatSuggestion', { ...deps, engine: e, floor }); } catch { return null; }
@@ -39,7 +40,7 @@ export function suggestionModel(engine, { ready = modelReady, chatModel = null, 
     return null;
   }
   if (!p.model) return null;
-  if (e === 'claude') { try { if (!ready(p.model)) return null; } catch { return null; } }
+  if (probesSignIn(e)) { try { if (!ready(p.model)) return null; } catch { return null; } }
   return p.model;
 }
 
@@ -84,7 +85,7 @@ export async function generateSuggestion({ userText, replyText }, opts = {}) {
       systemPrompt: SYSTEM,
       prompt: suggestionPrompt(userText, replyText),
       model: opts.model,
-      engine: opts.engine && opts.engine !== 'claude' ? opts.engine : null,
+      engine: opts.engine && !isDefaultHarness(opts.engine) ? opts.engine : null,
     }, opts);
     return sanitizeSuggestion(out);
   } catch (err) {

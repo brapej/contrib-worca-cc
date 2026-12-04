@@ -2,6 +2,7 @@
 // /api/requirements/* (plans/requirements-design.md §5). One registration call from ui/server.mjs; every
 // route in REQUIREMENTS_ROUTES is behind the `requirements` flag (404 while off), and so is the change frame.
 import { existsSync, readFileSync } from 'node:fs';
+import { isDefaultHarness, probesSignIn, chatUnverified } from '../../shared/harness/index.mjs';
 import { requireFlag, flagEnabled } from '../flags.mjs';
 import { validateAttachmentUploads } from '../attachment-upload.mjs';
 import { attachmentDisposition } from '../download-filename.mjs';
@@ -412,7 +413,7 @@ function budgetOf() {
  *  recommended model. Cursor is never listed. */
 async function modelsView(d) {
   const x = dd(d);
-  const engines = x.engines().filter((e) => e !== 'cursor');
+  const engines = x.engines().filter((e) => !chatUnverified(e));
   let ready = [];
   try { ready = (await x.readiness()) || []; } catch { ready = []; }
   const cat = await x.catalog();
@@ -422,20 +423,20 @@ async function modelsView(d) {
   const harnesses = engines.map((engine) => {
     const r = ready.find((e) => e.name === engine);
     const broker = !!(r && r.broker);
-    const isReady = engine === 'claude' ? claude.ready : !r || (r.ready && !broker);
+    const isReady = probesSignIn(engine) ? claude.ready : !r || (r.ready && !broker);
     const named = companyOf(engine, { id: '' });
     const { repo, files, keepsCopy, reportsCost } = capabilities(engine);
     return { engine, label: engineLabel(engine), choiceLabel: engineChoiceLabel(engine), ready: isReady,
       short: isReady ? null : notReadyWords(engine, r.reason, { broker }).short, reason: isReady ? null : (r.reason || null), broker,
       repo, files, keepsCopy, reportsCost, company: named.startsWith('the provider of') ? null : named,
-      ...(engine === 'claude' && claude.only ? { onlyModels: claude.only } : {}) };
+      ...(probesSignIn(engine) && claude.only ? { onlyModels: claude.only } : {}) };
   });
   const defaults = {};
   const recommended = {};
   for (const engine of engines) {
     let pick = { model: null, effort: null };
     try { pick = await engineDefault(engine, x); } catch { /* none */ }
-    if (engine === 'claude' && claude.only && !claude.only.some((id) => id.toLowerCase() === String(pick.model || '').toLowerCase())) {
+    if (probesSignIn(engine) && claude.only && !claude.only.some((id) => id.toLowerCase() === String(pick.model || '').toLowerCase())) {
       pick = { model: claude.only[0], effort: null };   // B4: the default is one that can run
     }
     defaults[engine] = { model: pick.model ?? null, effort: pick.effort ?? null };
@@ -448,7 +449,7 @@ async function modelsView(d) {
 function estimatesView(q, d) {
   const engine = typeof q.engine === 'string' ? q.engine : '';
   if (!engine) throw new RequirementsError('BAD_REQUEST', 'engine is required');
-  if (engine === 'cursor') throw new RequirementsError('BAD_REQUEST', "Cursor can't run Requirements.");
+  if (chatUnverified(engine)) throw new RequirementsError('BAD_REQUEST', "Cursor can't run Requirements.");
   if (!dd(d).engines().includes(engine)) throw new RequirementsError('BAD_REQUEST', `${engineLabel(engine)} can't run Requirements.`);
   const model = typeof q.model === 'string' && q.model ? q.model : null;
   const steps = q.step === 'brief' ? ['brief'] : ['look', 'round'];
@@ -781,7 +782,7 @@ export function registerRequirementsRoutes(app, { broadcast, server, deps = {} }
           throw new RequirementsError('UNAVAILABLE', MODELS_NOT_LOADED);
         }
         if (choice && choice.model) model = choice;
-        else if (choice && choice.engine && choice.engine !== 'claude') throw new RequirementsError('UNAVAILABLE', MODELS_NOT_LOADED);
+        else if (choice && choice.engine && !isDefaultHarness(choice.engine)) throw new RequirementsError('UNAVAILABLE', MODELS_NOT_LOADED);
       }
       const uploads = b.attachments === undefined ? [] : uploadsOf(b.attachments, { owner: 'feature', create: true });
       if (b.fromTicket !== undefined) {

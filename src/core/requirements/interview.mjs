@@ -4,6 +4,7 @@
 // per feature at a time; a job never throws out — a failure becomes an `error` turn and the feature goes
 // back to the product owner. Spend is checked before every call and booked after it (D9).
 import { mkdirSync } from 'node:fs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { join, isAbsolute } from 'node:path';
 import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
@@ -174,7 +175,7 @@ function charge(seq, turnId, costUsd, model, extra = null) {
 export function bookable(costUsd, extra) {
   if (extra && extra.costKind === null) return false;
   if (costUsd > 0) return true;
-  return !!extra && extra.costKind === 'unknown' && !!extra.engine && extra.engine !== 'claude';
+  return !!extra && extra.costKind === 'unknown' && !!extra.engine && !isDefaultHarness(extra.engine);
 }
 
 /** The ledger row's 9c columns for a call: engine, step, cost kind and tokens. Nothing without an engine (the pre-9c shape). */
@@ -284,7 +285,7 @@ export async function callModel(d, { kind, cwd, prompt, model, timeoutMs, signal
     ...(d.scratch ? { scratch: d.scratch } : {}), ...(d.ratesFor ? { ratesFor: d.ratesFor } : {}), ...(d.helperMock ? { mock: d.helperMock } : {}),
   };
   let res;
-  if (!engine || engine === 'claude') {
+  if (!engine || isDefaultHarness(engine)) {
     // Read per call, so a changed user settings file applies without a restart (D6).
     const keepUserSettings = !!(d.userSignIn || DEFAULTS.userSignIn)();
     const claudeRequest = interviewCallRequest(kind, { cwd, prompt, model, ...overrides }, { keepUserSettings });

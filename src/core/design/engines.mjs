@@ -17,7 +17,7 @@ import { DesignRefusal } from './build.mjs';
 import { resolveDesignModel } from './spawn-options.mjs';
 import { gateRules } from '../guardrails.mjs';
 import { ruleGate } from '../harness/plan.mjs';
-import { factsOf } from '../../shared/harness/index.mjs';
+import { factsOf, isDefaultHarness } from '../../shared/harness/index.mjs';
 
 /**
  * One row per engine. `gate`: `open` builds, `consent` needs a person's `Allow unguarded`, `refused` never builds.
@@ -73,7 +73,7 @@ function flagOn(env, name) {
  */
 export function designEngineRow(engine, { models = [], bridged = bridgedModelInfo } = {}) {
   if (typeof engine !== 'string' || !Object.hasOwn(DESIGN_ENGINES, engine)) return UNKNOWN_ROW;
-  if (engine === 'claude' && models.some((m) => bridged(m))) return BRIDGED_ROW;
+  if (isDefaultHarness(engine) && models.some((m) => bridged(m))) return BRIDGED_ROW;
   return DESIGN_ENGINES[engine];
 }
 

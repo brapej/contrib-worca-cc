@@ -2,6 +2,7 @@
 // the classifier job's pick (model-roles.mjs modelForJob 'classifier': its slot, else its role — Everyday on Claude,
 // Quick elsewhere — else the run's model, else Worca's role default) while the catalog carries it > none ('').
 import { runsOn } from '../../shared/connections.mjs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 
 export const AUTO_MODEL_ENV = 'WORCA_AUTO_MODEL';
 
@@ -11,7 +12,7 @@ export const AUTO_MODEL_ENV = 'WORCA_AUTO_MODEL';
  * @returns {string} a model id in the catalog's casing, or '' (no model flag)
  */
 export function resolveAutoModel(models, { env = process.env, engine = 'claude', pick = null } = {}) {
-  if (engine === 'claude') {
+  if (isDefaultHarness(engine)) {
     const fromEnv = typeof env?.[AUTO_MODEL_ENV] === 'string' ? env[AUTO_MODEL_ENV].trim() : '';
     if (fromEnv) return fromEnv;
   }

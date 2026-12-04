@@ -14,6 +14,7 @@
 // Top-level imports stay light (the registry loads this from exec-env/index.mjs, which settings.mjs imports): node
 // built-ins and pure modules. settings.mjs, the egress relay and the fake load inside the functions that need them.
 import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
+import { brokerSigns } from '../../../shared/harness/index.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -563,7 +564,7 @@ export function dockerPreflight({ engine, isWorkspace, workMode = 'git', mock = 
     const p = probe(env);
     if (p.state === 'missing') errors.push(DOCKER_MISSING);
     else if (p.state === 'down') errors.push(dockerDownText(p.error));
-    if (needsSignIn && REMOTE_ENGINES.includes(name) && !(name === 'claude' && brokerOn)) {
+    if (needsSignIn && REMOTE_ENGINES.includes(name) && !(brokerSigns(name) && brokerOn)) {
       const cred = engineCredential(name, env);
       if (cred.problem) errors.push(cred.problem);
     }

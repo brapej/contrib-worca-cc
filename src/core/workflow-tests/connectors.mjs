@@ -4,6 +4,7 @@
 // passing Test recorded; a server Worca has no tools for is switched off. Also: the Test a version dialog's notes per
 // connector (board 30), what one try would have sent (board 31), and the claude.ai connector names Worca has seen.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -184,7 +185,7 @@ export function connectorNotes({ copies = [], fileServers = [], userScope = [], 
     scripts: [...new Set(scripts)],
     // The script steps the free quick check runs for real too (scriptSteps `quick`): the dialog's caution counts it.
     quickScripts: [...new Set(quickScripts)],
-    engines: [...new Set(engines.filter((e) => typeof e === 'string' && e && e !== 'claude'))].map(engineLabel),
+    engines: [...new Set(engines.filter((e) => typeof e === 'string' && e && !isDefaultHarness(e)))].map(engineLabel),
     // 3b (D70): a Pretend test's steps on Claude Code load none of the person's own plugins, skills, agents or hooks.
     personalOff: mode !== 'real' && engines.includes('claude'),
   };

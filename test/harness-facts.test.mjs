@@ -118,6 +118,7 @@ const NAME_HELPERS = [
   ['takesModelEfforts', (n) => n === 'claude'],
   ['hasHookTelemetry', (n) => n === 'claude'],
   ['namesOwnModels', (n) => n === 'copilot'],
+  ['chatUnverified', (n) => n === 'cursor'],
   ['brokerSigns', (n) => n === 'claude'],
   ['vendorOf', (n) => (n === 'claude' ? 'anthropic' : n === 'codex' ? 'openai' : null)],
   ['loadsClaudeRules', (n) => !n || n === 'claude'],

@@ -4,6 +4,7 @@
 // product owner's words, the text form the editors use, and the renderings (prompt block, Markdown).
 // The job (brief-job.mjs) passes real paths in; nothing here touches the disk or the clock.
 import { clip, RequirementsError } from './spec.mjs';
+import { isDefaultHarness } from '../../shared/harness/index.mjs';
 import { asData, RoundError } from './round.mjs';
 
 export const BRIEF_SECTIONS = Object.freeze(['product', 'users', 'terms', 'areas']);
@@ -53,7 +54,7 @@ const OTHER_BRIEF_PROMPT = BRIEF_SYSTEM_PROMPT.replace(CLAUDE_BRIEF_TOOLS, FILES
 
 /** 9c D18: the brief look's system prompt for a harness. Claude: the same string as ever; Codex and Copilot read through the files server's tools. */
 export function briefSystemPrompt(engine = 'claude') {
-  return !engine || engine === 'claude' ? BRIEF_SYSTEM_PROMPT : OTHER_BRIEF_PROMPT;
+  return !engine || isDefaultHarness(engine) ? BRIEF_SYSTEM_PROMPT : OTHER_BRIEF_PROMPT;
 }
 
 const shortSha = (s) => String(s || '').slice(0, 7);

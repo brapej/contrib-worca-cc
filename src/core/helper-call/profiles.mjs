@@ -1,6 +1,7 @@
 // Per-harness profiles of the helper call: offered engines, capabilities, step requests, words
 // (plans/requirements-9c-design.md D4, D6, D11, D12, D13, D15, D16, D18). Pure: no spawn, no fs.
 import { ENGINES, engineLabel, HARNESS_FACTS } from '../../shared/engine-switch.mjs';
+import { isDefaultHarness, chatUnverified } from '../../shared/harness/index.mjs';
 import { ASK_ENGINES } from '../model-env.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { REPO_LOOK_TOOLS } from '../auto/classify.mjs';
@@ -12,7 +13,7 @@ export const PROFILES = Object.freeze(['none', 'repo', 'file']);
 
 /** Claude plus every chat engine with a lockdown, never Cursor (askCatalog's `available`). */
 export function requirementsEngines(deps = { lockdown: (e) => !!chatDescriptor(e)?.lockdown() }) {
-  return ['claude', ...ASK_ENGINES.filter((e) => e !== 'claude' && e !== 'cursor' && deps.lockdown(e))];
+  return ['claude', ...ASK_ENGINES.filter((e) => !isDefaultHarness(e) && !chatUnverified(e) && deps.lockdown(e))];
 }
 
 export function capabilities(engine) {
@@ -33,8 +34,8 @@ export function capabilities(engine) {
  * @returns {Readonly<object>}
  */
 export function launchRequest(o) {
-  if (!o.engine || o.engine === 'claude') throw new TypeError('launchRequest: Claude calls use interviewCallRequest');
-  if (o.engine === 'cursor') throw new TypeError('launchRequest: Cursor is never offered');
+  if (!o.engine || isDefaultHarness(o.engine)) throw new TypeError('launchRequest: Claude calls use interviewCallRequest');
+  if (chatUnverified(o.engine)) throw new TypeError('launchRequest: Cursor is never offered');
   if (o.profile !== 'none' && o.profile !== 'repo') throw new TypeError(`launchRequest: profile ${JSON.stringify(o.profile)} runs on Claude only`);
   const repo = o.profile === 'repo';
   if (repo && !capabilities(o.engine).repo) throw new TypeError(`launchRequest: ${o.engine} cannot read the repo`);
@@ -75,7 +76,7 @@ export function stepNotices({ engine, profile, files = [], estimated = false }) 
 export function notReadyWords(engine, reason, { broker = false } = {}) {
   const H = engineLabel(engine);
   const text = String(reason || '');
-  if (engine === 'cursor') {
+  if (chatUnverified(engine)) {
     return { short: 'Not available', sentence: `${H} can't run Requirements. Change the model.`,
       startsOn: `Your default engine is ${H}, which can't run Requirements, so this starts on Claude.` };
   }
@@ -102,7 +103,7 @@ export function companyOf(engine, entry) {
   const id = entry?.id ?? entry?.model ?? '';
   const own = !!entry && (((entry.custom === 'global' || entry.custom === 'plugin') && entry.hasEnv === true)
     || !!entry.bridged || !!entry.upstream || !!entry.upstreamApi);
-  if (e === 'goose' || e === 'opencode' || own || !Object.hasOwn(COMPANIES, e)) return `the provider of ${id}`;
+  if (own || !Object.hasOwn(COMPANIES, e)) return `the provider of ${id}`;
   return COMPANIES[e];
 }
 
@@ -113,7 +114,7 @@ export function sameCompany(a, b) {
 
 /** Board 1/2 hint under the harness choice. */
 export function harnessLine(engine) {
-  if (!engine || engine === 'claude') return null;
+  if (!engine || isDefaultHarness(engine)) return null;
   const H = engineLabel(engine);
   return capabilities(engine).repo ? `${H} reads the repo read-only. Files go to it as text.` : `${H} can't read the repo. Files go to it as text.`;
 }

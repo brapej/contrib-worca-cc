@@ -5,6 +5,7 @@
 // the message text (auth / rate_limit / ...), and the Test button's hints on
 // both. Pure.
 
+import { COPILOT_PROVIDER } from '../../shared/providers.mjs';
 /** Hard payload ceiling before forwarding (Copilot's observed limit). */
 export const PAYLOAD_CEILING_BYTES = 2_500_000;
 
@@ -87,7 +88,7 @@ const UNSUPPORTED_API_RE = /not accessible via the \/(chat\/completions|response
 
 /** The fix that refusal needs, per provider. */
 export function unsupportedApiFix(provider) {
-  return provider === 'copilot'
+  return provider === COPILOT_PROVIDER
     ? 'this model needs a different API: re-import it (Models › Providers › GitHub Copilot › Import models) or change its API in the model editor'
     : 'this model needs a different API: change its API in the model editor';
 }

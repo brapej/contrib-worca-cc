@@ -6,7 +6,7 @@ import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { withRequest } from '../harness/request.mjs';
 import { mcpServersOf } from '../harness/access.mjs';
-import { defaultHarness } from '../../shared/harness/index.mjs';
+import { defaultHarness, chatUnverified } from '../../shared/harness/index.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { chatDescriptor, chatEngineGate } from '../engines/chat.mjs';
 import { writeFilesMcpConfig as realWriteFilesMcpConfig } from '../engines/codex-files-mcp.mjs';
@@ -53,7 +53,7 @@ export async function helperCall(args, deps = {}) {
     if (!claudeRequest) throw new TypeError('helperCall: Claude calls need claudeRequest');
     request = claudeRequest;
   } else {
-    const descriptor = engine === 'cursor' ? null : chatDescriptor(engine);
+    const descriptor = chatUnverified(engine) ? null : chatDescriptor(engine);
     if (!descriptor || !(deps.engines || requirementsEngines()).includes(engine)) {
       throw new HelperCallError(`${engineLabel(engine)} can't run Requirements. Change the model.`, { code: 'NOT_OFFERED' });
     }
@@ -95,7 +95,7 @@ export async function helperCall(args, deps = {}) {
       cost = cost ? addCost(cost, r) : { costUsd: r.costUsd, costKind: r.costKind };
       if (r.inputTokens != null) inputTokens = (inputTokens ?? 0) + r.inputTokens;
       if (r.outputTokens != null) outputTokens = (outputTokens ?? 0) + r.outputTokens;
-    } else if (e.type === 'session' && engine === 'codex') {
+    } else if (e.type === 'session' && capabilities(engine).deletesSession) {
       const t = codexThreadOf(e.sessionId);
       if (t) threads.add(t);
     }

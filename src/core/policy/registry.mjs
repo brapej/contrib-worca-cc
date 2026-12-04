@@ -16,6 +16,7 @@
 // format change). Every field lists the kinds it accepts; the editor disables the rest.
 
 import { domainError } from '../web-allowlist.mjs';
+import { takesModelEfforts } from '../../shared/harness/index.mjs';
 import { FIELD_LABELS } from '../../shared/away-mode/labels.mjs';
 import { normaliseDimension, MAX_DIMENSIONS } from '../../shared/tag-dimensions.mjs';
 import { MODEL_ROLES, TEAM_ROLE_HARNESSES } from '../../shared/model-roles.mjs';
@@ -443,9 +444,9 @@ function normalizeModels(raw, warnings) {
     if (m.engine !== undefined && !MODEL_ENGINES.includes(m.engine)) { warnings.push(`catalogs.models: ${m.id}: engine must be ${MODEL_ENGINES.join(', ')}; entry dropped`); continue; }
     const engine = m.engine || 'claude';
     const codex = engine === 'codex';                 // KEEP: the upstream check below reads `codex`
-    const allowed = engine === 'claude' ? EFFORTS : effortsForEngine(engine);
+    const allowed = takesModelEfforts(engine) ? EFFORTS : effortsForEngine(engine);
     const efforts = Array.isArray(m.efforts) ? m.efforts.filter((e) => allowed.includes(e)) : [];
-    entry.efforts = efforts.length ? efforts : (engine === 'claude' ? ['medium', 'high'] : [...allowed]);
+    entry.efforts = efforts.length ? efforts : (takesModelEfforts(engine) ? ['medium', 'high'] : [...allowed]);
     if (OWN_SIGNIN_ENGINES.includes(engine)) {
       // A model of an own-sign-in engine (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code) runs through the engine's own sign-in: no routing env, no upstream.
       if (m.env != null) { warnings.push(`catalogs.models: ${m.id}: ${aModelOf(engine)} takes no env; entry dropped`); continue; }
