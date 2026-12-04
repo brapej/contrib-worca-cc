@@ -108,7 +108,7 @@ test('orchestrator: a {free} or {perMtok} override is inert on non-result frames
 test('orchestrator: {perMtok} + a result with NO usage is reported, not silently booked at $0', async () => {
   await addGlobalModel({ id: 'priced', env: { ANTHROPIC_BASE_URL: 'https://p' }, cost: { perMtok: { input: 1, output: 3 } } });
   const { orch, seen } = pausedOrch('mcos-nousage');
-  orch.claude.mock = false;
+  orch.harness.mock = false;
   orch._onAgentEvent('planner',
     { type: 'result', costUsd: 0.4625, raw: { type: 'result', total_cost_usd: 0.4625 } },
     { model: 'priced', stepKey: 'plan' });
@@ -123,7 +123,7 @@ test('orchestrator: {perMtok} + a result with NO usage is reported, not silently
 test('orchestrator: {perMtok} + a usage object of genuine ZEROES prices at $0 (it IS priceable)', async () => {
   await addGlobalModel({ id: 'priced', env: { ANTHROPIC_BASE_URL: 'https://p' }, cost: { perMtok: { input: 1, output: 3 } } });
   const { orch, seen } = pausedOrch('mcos-zerousage');
-  orch.claude.mock = false;
+  orch.harness.mock = false;
   orch._onAgentEvent('planner',
     { type: 'result', costUsd: 0.4625, raw: { type: 'result', total_cost_usd: 0.4625, usage: { input_tokens: 0, output_tokens: 0 } } },
     { model: 'priced', stepKey: 'plan' });

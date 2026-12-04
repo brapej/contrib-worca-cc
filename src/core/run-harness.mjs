@@ -977,7 +977,7 @@ export class RunHarness extends EventEmitter {
     // if it is the engine the consent was given for.
     const savedClaude = this.opts.resume?.resumePoint?.claude;
     const savedEngine = typeof savedClaude?.engine === 'string' && savedClaude.engine ? savedClaude.engine : 'claude';
-    this.claude = {
+    this.harness = {
       bin: this.opts.claude?.bin,
       permissionMode: this.opts.claude?.permissionMode || 'acceptEdits',
       model: this.opts.claude?.model,
@@ -988,7 +988,7 @@ export class RunHarness extends EventEmitter {
       // before anything is created.
       engine: selectRunEngine(this.opts.claude?.engine || savedEngine),
     };
-    // Where the run's agent and script steps execute (src/core/exec-env/). Kept off this.claude, which
+    // Where the run's agent and script steps execute (src/core/exec-env/). Kept off this.harness, which
     // is spread into spawn options. A resume takes the kind from its point.
     const savedExec = this.opts.resume?.resumePoint?.execEnv;
     this.execEnvKind = selectExecEnv(this.opts.execEnv || savedExec?.kind || 'local');
@@ -998,23 +998,23 @@ export class RunHarness extends EventEmitter {
     this._execEnvDefault = this.opts.execEnvDefault === true;
     this.execEnv = null;              // the live RemoteExecEnv (remote runs only)
     this._execEnvRelease = null;
-    // Resume with another model: every remaining step runs on this.claude.model (a usage limit spent on the provider
-    // the run's steps were on). Rides the resume point while the model does. Kept off this.claude (spawn options).
+    // Resume with another model: every remaining step runs on this.harness.model (a usage limit spent on the provider
+    // the run's steps were on). Rides the resume point while the model does. Kept off this.harness (spawn options).
     this._modelForAll = this.opts.claude?.modelForAll === true
-      || (savedClaude?.modelForAll === true && !this.opts.claude?.model && this.claude.engine === savedEngine);
-    // Kept off this.claude, which is spread into spawn options.
+      || (savedClaude?.modelForAll === true && !this.opts.claude?.model && this.harness.engine === savedEngine);
+    // Kept off this.harness, which is spread into spawn options.
     this._allowUnguardedEngine = !!this.opts.claude?.allowUnguardedEngine
-      || (savedClaude?.allowUnguardedEngine === true && this.claude.engine === savedEngine);
+      || (savedClaude?.allowUnguardedEngine === true && this.harness.engine === savedEngine);
     // A switch: a resume naming another engine than the saved one, or naming one while the frozen manifest pins a step
     // to another harness (continuing on the run's own default harness moves the pinned steps too). `pins`: whether it
     // held one. Every step then runs on the resume's harness (_stepEngine).
-    const pinnedElsewhere = manifestEngines(this.opts.resume?.resumePoint?.manifest).some((e) => e !== this.claude.engine);
-    this._resumeEngineSwitch = this.opts.resume && (this.claude.engine !== savedEngine || (!!this.opts.claude?.engine && pinnedElsewhere))
-      ? { from: savedEngine, to: this.claude.engine, pins: pinnedElsewhere }
+    const pinnedElsewhere = manifestEngines(this.opts.resume?.resumePoint?.manifest).some((e) => e !== this.harness.engine);
+    this._resumeEngineSwitch = this.opts.resume && (this.harness.engine !== savedEngine || (!!this.opts.claude?.engine && pinnedElsewhere))
+      ? { from: savedEngine, to: this.harness.engine, pins: pinnedElsewhere }
       : null;
     // A resumed run keeps the model it was started with (`worca --model`, the UI's
     // start pair): the resume sites pass none, so it rides the resume point — which
-    // _buildResumePoint rewrites at every pause from this.claude — like memoryScope
+    // _buildResumePoint rewrites at every pause from this.harness — like memoryScope
     // below. A resume that names its own model wins. A model is kept only for the
     // engine that owns it (cascading-settings-design.md §4.2): a Claude id never
     // reaches codex and a codex catalog id never reaches Claude. On Claude it must
@@ -1024,9 +1024,9 @@ export class RunHarness extends EventEmitter {
     // ids, as it did at run start. resume() says what was dropped once the log is bound.
     this._staleResumeModel = null;
     this._staleResumeOwner = null;
-    if (savedClaude && !this.claude.model && typeof savedClaude.model === 'string' && savedClaude.model) {
+    if (savedClaude && !this.harness.model && typeof savedClaude.model === 'string' && savedClaude.model) {
       const saved = savedClaude.model;
-      const engine = this.claude.engine;
+      const engine = this.harness.engine;
       // A switch keeps a model the target harness reaches too (an endpoint model on Claude Code and Codex).
       const runs = modelRunsOn(saved, engine);
       const owner = runs === false ? engineOfModel(saved) : runs ? engine : null;
@@ -1037,8 +1037,8 @@ export class RunHarness extends EventEmitter {
           ? (!isDefaultHarness(engine) || catalogHasModel(saved, { engine }))
           : (runs === null && !isDefaultHarness(engine) && engine === savedEngine);
       if (keep) {
-        this.claude.model = saved;
-        if (!this.claude.effort && typeof savedClaude.effort === 'string' && savedClaude.effort) this.claude.effort = savedClaude.effort;
+        this.harness.model = saved;
+        if (!this.harness.effort && typeof savedClaude.effort === 'string' && savedClaude.effort) this.harness.effort = savedClaude.effort;
       } else {
         this._staleResumeModel = saved;
         this._staleResumeOwner = owner && owner !== engine ? owner : null;
@@ -1046,13 +1046,13 @@ export class RunHarness extends EventEmitter {
     }
     // A mock run stays mock across every resume (a restart's auto-resume, Resume, Away lifting):
     // the flag rides the resume point, and a resume can only add it, never drop it.
-    if (this.opts.resume?.resumePoint?.mock === true) this.claude.mock = true;
+    if (this.opts.resume?.resumePoint?.mock === true) this.harness.mock = true;
     // The mock runner routes EVERY dontAsk spawn to the Ask Worca mock (engines/mock.mjs
     // runMock, rule R-F), so a mock pipeline role under dontAsk writes no artifact and
     // the run dies at its first artifact read with no hint why. Fail at construction
     // instead (review of PR #376). WORCA_MOCK counts: the runner honours the env too.
-    if (this.claude.permissionMode === 'dontAsk'
-      && (this.claude.mock || /^(1|true|yes|on)$/i.test(String(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK ?? '')))) {
+    if (this.harness.permissionMode === 'dontAsk'
+      && (this.harness.mock || /^(1|true|yes|on)$/i.test(String(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK ?? '')))) {
       throw new Error('permissionMode "dontAsk" is reserved for the Chat runner in mock mode — a mock pipeline role spawned with it would take the ask mock and write no artifact');
     }
     this.agentsDir = this.opts.agentsDir || DEFAULT_AGENTS_DIR;
@@ -1264,7 +1264,7 @@ export class RunHarness extends EventEmitter {
       id: this.opts.pipelineId || null,
       title: this.opts.title || null,
       projectDir: this.projectDir,
-      runEngine: this.claude.engine,
+      runEngine: this.harness.engine,
       ...(this.execEnvKind !== 'local' ? { execEnv: this.execEnvKind } : {}),
       ...(this._projectPipelineCap() !== undefined ? { pipelineCapUsd: this._projectPipelineCap() } : {}),
       status: 'idle',
@@ -1771,7 +1771,7 @@ export class RunHarness extends EventEmitter {
       const [agentPrompts, tools, stepModels] = await Promise.all([
         this._loadAgentPrompts(),
         detectTools(this.projectDir),
-        resolveStepModels(this.projectDir, this.claude.model, this.claude.engine || 'claude'), // never throws
+        resolveStepModels(this.projectDir, this.harness.model, this.harness.engine || 'claude'), // never throws
       ]);
       this.agentPrompts = agentPrompts;
       this.toolInstruction = tools.instruction || '';
@@ -2014,7 +2014,7 @@ export class RunHarness extends EventEmitter {
           // user's working tree.
           const candidates = this.isWorkspace ? [...this.workDirs.values()] : [this.workDir];
           const worktrees = candidates.filter((d) => d && d !== this.projectDir);
-          const injected = await injectSkills(resolvedSkills, { targets: worktrees, rel: skillsRelFor(this.claude.engine) });
+          const injected = await injectSkills(resolvedSkills, { targets: worktrees, rel: skillsRelFor(this.harness.engine) });
           if (injected.length) {
             await appendAudit(
               this.pipeline.dir,
@@ -2301,7 +2301,7 @@ export class RunHarness extends EventEmitter {
       recordArtifact(row.id, RUN_LOG_KIND, RUN_LOG_FILE);
       if (this._staleResumeModel) {
         this._log('orchestrator', 'warn', this._staleResumeOwner
-          ? `model ${JSON.stringify(this._staleResumeModel)} the run was started with is a ${this._staleResumeOwner} model — resuming on ${this.claude.engine}'s default model`
+          ? `model ${JSON.stringify(this._staleResumeModel)} the run was started with is a ${this._staleResumeOwner} model — resuming on ${this.harness.engine}'s default model`
           : `model ${JSON.stringify(this._staleResumeModel)} the run was started with is no longer in the catalog — resuming on the default model`);
       }
       if (this._resumeEngineSwitch) {
@@ -3155,7 +3155,7 @@ export class RunHarness extends EventEmitter {
             `Worktree \`${m.projectKey}\`: \`${info.branch}\` (off \`${keptStart ? `${source} @ ${keptStart.slice(0, 10)}` : source}\`)${reuseNote} at \`${info.worktreeDir}\`.`,
           ).catch(() => {});                                // per-member audit
           // Dependencies (dep-seed.mjs): clone the project's node_modules so agents need not install. Mock runs skip it.
-          if (!this.claude.mock) {
+          if (!this.harness.mock) {
             const seed = await seedNodeModules({ projectDir: resolve(m.projectDir), worktreeDir: info.worktreeDir });
             if (seed.seeded) await appendAudit(this.pipeline.dir, `Dependencies \`${m.projectKey}\`: cloned the project's node_modules into the checkout (${(seed.ms / 1000).toFixed(1)} s).`).catch(() => {});
             else this._log('worktree', 'debug', `node_modules not cloned for ${m.projectKey}: ${seed.reason}`);
@@ -3227,7 +3227,7 @@ export class RunHarness extends EventEmitter {
     // so a slow git never holds the run start.
     if (detached) await writeReadinessSnapshot({
       runRoot: this.runRoot, projectDir: primary.projectDir,
-      projectKey: primary.projectKey, engine: this.claude.engine,
+      projectKey: primary.projectKey, engine: this.harness.engine,
       folder: this._memberWorkMode(primary.projectKey) === 'folder',   // a Folder member: no git in it
     });
     // P5: a Folder member's copy warnings land AFTER the minimal manifest, which replaces run.json (P1's order).
@@ -3709,12 +3709,12 @@ export class RunHarness extends EventEmitter {
    * @returns {string[]}
    */
   _engineGate(nodes = this._checkNodes()) {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     const plan = this._harnessPlan(nodes);
     if (isDefaultHarness(dflt)) {
       // The run's own model (--model / the start body) naming another engine's model: refused, never dropped —
       // dropping it would run every node on the CLI default model, often the most expensive one.
-      const why = foreignRunModel(this.claude.model, dflt, this.projectDir);
+      const why = foreignRunModel(this.harness.model, dflt, this.projectDir);
       if (why) throw engineRefusal(dflt, why, plan.steps[dflt]);
     }
     // A model a person set that needs the Claude Code sign-in while it is signed out (resolveGraph signInBlocked):
@@ -3805,7 +3805,7 @@ export class RunHarness extends EventEmitter {
    *  when U has more than one harness.
    *  @returns {{engines: string[], steps: Record<string, string[]>}} */
   _harnessPlan(nodes = this._checkNodes()) {
-    const set = new Set([this.claude.engine || 'claude']);
+    const set = new Set([this.harness.engine || 'claude']);
     const steps = new Map();
     const add = (engine, label) => {
       set.add(engine);
@@ -3855,8 +3855,8 @@ export class RunHarness extends EventEmitter {
       this._sessionsDisabled = true;
       lines.push('Sessions disabled by WORCA_SESSIONS_DISABLE=1: every session runs as separate sessions.');
     } else {
-      const runEngine = this.claude.engine || 'claude';
-      const mock = mockEnabled(this.claude);                 // an env-only WORCA_MOCK run counts (critique minor 8)
+      const runEngine = this.harness.engine || 'claude';
+      const mock = mockEnabled(this.harness);                 // an env-only WORCA_MOCK run counts (critique minor 8)
       // A session's harness is its members' (_stepEngine), not the run's: its caps, the Claude probe and the lines read it.
       let claudeProbe;
       const harnessFacts = async (engine) => {
@@ -3925,7 +3925,7 @@ export class RunHarness extends EventEmitter {
    * deny rules of the members' own `.claude/settings.json` (Claude Code reads that file
    * itself, another engine does not), from _engineChecks.
    */
-  _engineRefusal({ rules: allRules, guardrailsId, projectRules = null, nodes, allowed = this._allowUnguardedEngine, name = this.claude.engine || 'claude', allNodes = nodes }) {
+  _engineRefusal({ rules: allRules, guardrailsId, projectRules = null, nodes, allowed = this._allowUnguardedEngine, name = this.harness.engine || 'claude', allNodes = nodes }) {
     const rules = gateRules(allRules);   // the secret-file floor never refuses a run (guardrails.mjs gateRules)
     const noRules = factsOf(name)?.rules === 'none';   // it holds no permission rule (its facts)
     // The credential broker's promise is that worca holds no model credential; this engine
@@ -3978,7 +3978,7 @@ export class RunHarness extends EventEmitter {
 
   /** The deny rules of `rules` a harness (`name`, the run's by default) cannot hold, from its plan: all of them on an
    *  engine without permission rules, those it cannot hold on one that holds part (codex: command prefixes), none on Claude. */
-  _engineUnenforced(rules, name = this.claude.engine || 'claude') {
+  _engineUnenforced(rules, name = this.harness.engine || 'claude') {
     return this._ruleGate(rules, name).unenforced;
   }
 
@@ -3988,25 +3988,25 @@ export class RunHarness extends EventEmitter {
   }
 
   /** The deny rules of `rules` a harness holds only in part (codex: command rules, CODEX_COMMAND_RULE_REACH). */
-  _enginePartial(rules, name = this.claude.engine || 'claude') {
+  _enginePartial(rules, name = this.harness.engine || 'claude') {
     return this._ruleGate(rules, name).partial;
   }
 
   /** In words, how far this run's engine holds the rules it holds only in part (the adapter's `ruleReach`). */
-  _engineRuleReach(name = this.claude.engine || 'claude') {
+  _engineRuleReach(name = this.harness.engine || 'claude') {
     return getEngine(name).ruleReach || CODEX_COMMAND_RULE_REACH;
   }
 
   /** What this run's engine turns partly-held deny rules into (the adapter's `ruleKind`): codex's are command rules;
    *  copilot also holds Edit/Write path rules in part (its write rules skip the shell); cursor's are permission-file rules. */
-  _enginePartialKind(name = this.claude.engine || 'claude') {
+  _enginePartialKind(name = this.harness.engine || 'claude') {
     return getEngine(name).ruleKind || 'command rules';
   }
 
   /** The distinct models a harness (`name`, the run's by default) runs: the run's own on the default harness only, then
    *  each node's whose step runs on `name`, and each pinned role's on `name`. */
-  _engineGateModels(nodes, name = this.claude.engine || 'claude') {
-    const out = name === (this.claude.engine || 'claude') ? [this.claude.model] : [];
+  _engineGateModels(nodes, name = this.harness.engine || 'claude') {
+    const out = name === (this.harness.engine || 'claude') ? [this.harness.model] : [];
     for (const nc of Array.isArray(nodes) ? nodes : []) {
       if (!nc) continue;
       if (this._stepEngine(nc) === name) out.push(nc.model);
@@ -4098,7 +4098,7 @@ export class RunHarness extends EventEmitter {
   /** U before the run exists. Base: the default harness alone (GraphOrchestrator resolves the start body's graph).
    *  @returns {Promise<{engines:string[], steps:Record<string,string[]>, signInBlocked:object[]|null}>} */
   async _earlyHarnesses() {
-    return { engines: [this.claude.engine || 'claude'], steps: {}, signInBlocked: null };
+    return { engines: [this.harness.engine || 'claude'], steps: {}, signInBlocked: null };
   }
 
   /** This run target's Team set input from the policy cache (mcp/registry.mjs cachedTeamFor); null when none or unreadable. */
@@ -4113,7 +4113,7 @@ export class RunHarness extends EventEmitter {
    *  (`{ engines, steps, signInBlocked, signInLabels?, nodes? }`; a resume adds its frozen nodes for the node-level
    *  checks, a start leaves them to run()). Every harness refusal names its harness in `engines`. */
   async _engineEarlyRefusal(guardrailsId, gate) {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     let plan;
     try { plan = await gate(); } catch { return null; }
     if (!plan || !Array.isArray(plan.engines)) return null;
@@ -4206,7 +4206,7 @@ export class RunHarness extends EventEmitter {
 
   /** Why a harness (`name`, the run's by default) refuses these MCP registry copies ({copies, servers}: a registry
    *  result), or null: the copies the adapter cannot attach, grouped by its reason (Codex attaches stdio servers only). */
-  _engineMcpRefusal(layer, name = this.claude.engine || 'claude') {
+  _engineMcpRefusal(layer, name = this.harness.engine || 'claude') {
     const copies = layer?.copies;
     if (isDefaultHarness(name) || !copies?.length) return null;
     if (lacks(name, 'mcpTools', { adapterOf: getEngine })) {
@@ -4252,14 +4252,14 @@ export class RunHarness extends EventEmitter {
   /**
    * A run on OpenCode names no model (no run model, step slot or team role): auto-name it — the person's OpenCode
    * chat (ask) model, which folds an unset slot into the OpenCode everyday role (`models.modelRoles.opencode.everyday`),
-   * else the catalogue's only OpenCode-capable model. Named on `this.claude.model`, every spawn rides it and the
+   * else the catalogue's only OpenCode-capable model. Named on `this.harness.model`, every spawn rides it and the
    * run-start check finds no spawn unnamed, so the run never falls to OpenCode's own default (possibly a free OpenCode
    * Zen model, DEFAULT_MODEL_RISK) and never needs the opt-in. With several catalogue models and no role, worca does
    * not choose (their order says nothing about price or fit): the model is left as it was, the refusal stays, and the
    * log names the choices. Never throws. */
   async _ensureOpencodeDefaultModel() {
-    const engine = this.claude.engine;
-    if (engine !== 'opencode' || (typeof this.claude.model === 'string' && this.claude.model.trim())) return null;
+    const engine = this.harness.engine;
+    if (engine !== 'opencode' || (typeof this.harness.model === 'string' && this.harness.model.trim())) return null;
     let model = null;
     try {
       const chat = resolveJobModel('chat', { engine: 'opencode' });
@@ -4282,7 +4282,7 @@ export class RunHarness extends EventEmitter {
       } catch { model = null; }
     }
     if (model) {
-      this.claude.model = model;
+      this.harness.model = model;
       this._log('orchestrator', 'info',
         `engine opencode: this run names no model, so it runs on worca's default OpenCode model ${model} — pick a model (or set models.opencode roles) to choose`);
     }
@@ -4294,7 +4294,7 @@ export class RunHarness extends EventEmitter {
    *  Away-mode decider's. `fallback` stands for a spawn that names none. */
   async _engineSpawnModels(engine, fallback) {
     const own = (m) => modelForEngine(m || undefined, engine, { projectDir: this.projectDir }) || null;
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     if (engine !== dflt) {
       // A harness only pinned steps reach: the models of the steps and pinned roles on it (none named: the fallback).
       const ms = [];
@@ -4306,8 +4306,8 @@ export class RunHarness extends EventEmitter {
       }
       return new Set(ms.length ? ms : [fallback]);
     }
-    const runModel = own(this.claude.model) || fallback;
-    const steps = this.stepModels || await resolveStepModels(this.projectDir, this.claude.model, engine);
+    const runModel = own(this.harness.model) || fallback;
+    const steps = this.stepModels || await resolveStepModels(this.projectDir, this.harness.model, engine);
     // The frozen cells on another harness are not this harness's spawns.
     const stepper = this.state?.stepper;
     const onDefault = Array.isArray(stepper?.graph?.nodes)
@@ -4338,10 +4338,10 @@ export class RunHarness extends EventEmitter {
    * @returns {Promise<{deny:string[]}|null>}
    */
   async _engineChecks(honors, { quiet = false, guardrails = null, plan = this._harnessPlan() } = {}) {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     const others = plan.engines.filter((e) => !isDefaultHarness(e));
     if (!others.length) return null;
-    if (!this.claude.mock && others.includes('codex')) this._codexSignIn = await this._codexNeedsSignIn();
+    if (!this.harness.mock && others.includes('codex')) this._codexSignIn = await this._codexNeedsSignIn();
     // A remote run's agents run the sandbox template's own pinned CLI, whose model calls worca's relay signs with the
     // server's credential: the backend's preflight checks that credential (e2bPreflight → engineCredential). Its helper jobs still run this machine's CLI when
     // they stay on the run engine (helperEngineFor: codex, copilot), so that CLI is checked too, and its failure warns,
@@ -4349,11 +4349,11 @@ export class RunHarness extends EventEmitter {
     const remote = this._execBackend;
     for (const name of others) {
       const adapter = getEngine(name);
-      if (this.claude.mock || (remote && helperEngineFor(name) !== name) || typeof adapter.preflight !== 'function') continue;
+      if (this.harness.mock || (remote && helperEngineFor(name) !== name) || typeof adapter.preflight !== 'function') continue;
       // The run's bin belongs to the run's engine: a harness only steps reach is checked on its own default binary.
       // One neutral argument object for every harness's run-start check; each reads what it needs (the sign-in, whether
       // some step names no model, the env the agent gets).
-      const r = await adapter.preflight({ ...(name === dflt && this.claude.bin ? { bin: this.claude.bin } : {}),
+      const r = await adapter.preflight({ ...(name === dflt && this.harness.bin ? { bin: this.harness.bin } : {}),
         usesSignIn: name === 'codex' ? this._codexSignIn : undefined,
         usesDefaultModel: name === 'opencode' ? await this._opencodeOnDefaultModel() : undefined,
         cleanEnv: !!guardrails?.envScrub, envAllow: guardrails?.envScrub ? guardrails.envAllowlist : undefined });
@@ -4381,7 +4381,7 @@ export class RunHarness extends EventEmitter {
   /** The model a node's spawn gets on `engine` (the run's, else the step's harness). A Claude model means nothing to
    *  another engine, so it is dropped there and that engine runs its own default model
    *  (the gate says so at run start). */
-  _engineModel(model, engine = this.claude.engine || 'claude') {
+  _engineModel(model, engine = this.harness.engine || 'claude') {
     // Copilot names its models its own way (gpt-5.4, claude-sonnet-4.6, auto): a catalog model is kept when it runs on
     // Copilot (its copilot/<id> built-ins, the user's Copilot rows); an id the catalog does not hold is handed to copilot
     // as named, except a Claude Code id or alias (opus, claude-opus-4-8: copilot versions its Claude ids with a dot).
@@ -4396,7 +4396,7 @@ export class RunHarness extends EventEmitter {
   /** The permission rules a node's spawn carries. Claude Code reads each checkout's .claude/settings.json itself;
    *  another engine does not, so there the members' own deny rules (_engineChecks) join the guardrail set's — on a
    *  workspace run the run context has merged them already, on a single-project or legacy run nothing else does. */
-  _spawnPermissionRules(engine = this.claude.engine || 'claude') {
+  _spawnPermissionRules(engine = this.harness.engine || 'claude') {
     const rules = engine === 'claude'
       ? this.guardrailPermissionRules
       : mergePermissionRules(this.guardrailPermissionRules, this._engineProjectRules);
@@ -4408,16 +4408,16 @@ export class RunHarness extends EventEmitter {
   _limitConnection(nc, role = null) {
     const engine = this._stepEngine(nc, role);
     let model = null;
-    try { model = nc ? (role ? this._rolePair(nc, role) : this._nodeModelPair(nc)).model : this._engineModel(this.claude.model); } catch { model = null; }
+    try { model = nc ? (role ? this._rolePair(nc, role) : this._nodeModelPair(nc)).model : this._engineModel(this.harness.model); } catch { model = null; }
     return (model && modelConnection(model, { projectDir: this.projectDir })) || { kind: 'signin', engine };
   }
 
   _nodeModelPair(nc) {
     const engine = this._stepEngine(nc);
     if (this._modelForAll) {
-      const all = this._engineModel(this.claude.model);
+      const all = this._engineModel(this.harness.model);
       // #1450 D-f: the run's own model (a resume's "Switch model", `--model`) is a person's choice: `source: 'run'`.
-      if (all) return { model: all, effort: this.claude.effort ? (effortOn(this.claude.effort, this.claude.engine || 'claude') || undefined) : undefined, source: 'run' };
+      if (all) return { model: all, effort: this.harness.effort ? (effortOn(this.harness.effort, this.harness.engine || 'claude') || undefined) : undefined, source: 'run' };
     }
     // #1450: a Worca default is below every choice a person made, a session's explicit hostModel too (C26): a member
     // whose only model is the default stays bare, so the main agent's model reaches it.
@@ -4425,7 +4425,7 @@ export class RunHarness extends EventEmitter {
     const own = this._engineModel(nc?.model, engine);
     // A model on two harnesses keeps its own engine's efforts; this harness takes the nearest one (effortOn).
     if (own) return { model: own, effort: nc.effort ? (effortOn(nc.effort, engine) || undefined) : nc.effort };
-    const run = this._engineModel(this.claude.model, engine);
+    const run = this._engineModel(this.harness.model, engine);
     const effort = nc?.model ? undefined : nc?.effort;
     if (run || this._modelForAll || !nc) return { model: run, effort };
     // "Let Codex decide": the adapter names no model (it would otherwise name CODEX_DEFAULT_MODEL).
@@ -4506,33 +4506,33 @@ export class RunHarness extends EventEmitter {
   /** The run's model as a helper job's fallback: only when the helper runs on the run's engine and that engine owns it
    *  (a Cursor model means nothing to Claude). Copilot names it in its own form (_engineModel). */
   _helperRunModel() {
-    const runEngine = this.claude.engine || 'claude';
+    const runEngine = this.harness.engine || 'claude';
     const engine = this._helperEngine();
     if (engine !== runEngine) return null;
-    return (namesOwnModels(engine) ? this._engineModel(this.claude.model || undefined)
-      : modelForEngine(this.claude.model || null, engine, { projectDir: this.projectDir })) || null;
+    return (namesOwnModels(engine) ? this._engineModel(this.harness.model || undefined)
+      : modelForEngine(this.harness.model || null, engine, { projectDir: this.projectDir })) || null;
   }
 
   /** The engine worca's helper jobs run on (model-env.mjs helperEngineFor): Claude on a Cursor run. */
-  _helperEngine() { return helperEngineFor(this.claude.engine || 'claude', helperHarness()); }
+  _helperEngine() { return helperEngineFor(this.harness.engine || 'claude', helperHarness()); }
   /** The helper spawn's engine, plus the run's `bin` only when the helper runs on the run engine: the bin belongs
    *  to the run engine, and a "Claude" helper handed cursor-agent's bin would launch cursor-agent. */
   _helperSpawn() {
     const engine = this._helperEngine();
-    return { engine, ...(engine === (this.claude.engine || 'claude') && this.claude.bin ? { bin: this.claude.bin } : {}) };
+    return { engine, ...(engine === (this.harness.engine || 'claude') && this.harness.bin ? { bin: this.harness.bin } : {}) };
   }
 
   /** The run's model for a call on Claude (the run title on a Claude run). Another engine's model means nothing to Claude,
    *  so it is dropped there and Claude runs its default. */
   _claudeCallModel() {
-    return modelForEngine(this.claude.model || null, 'claude', { projectDir: this.projectDir }) || null;
+    return modelForEngine(this.harness.model || null, 'claude', { projectDir: this.projectDir }) || null;
   }
 
   /** The harness a step runs on: its role's pin while that model runs there (_engineModel), else its node's `engine`, else
    *  the default harness. After a resume that switched harness (`this._resumeEngineSwitch`) and under Model for all
    *  (`this._modelForAll`), every step is on the default. `nc` may be null: the default harness. */
   _stepEngine(nc, role = null) {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     if (!nc || this._resumeEngineSwitch || this._modelForAll) return dflt;
     const pick = role && nc.roles && typeof nc.roles === 'object' ? nc.roles[role] : null;
     if (pick && typeof pick.engine === 'string' && pick.engine && pick.model && this._engineModel(pick.model, pick.engine)) return pick.engine;
@@ -4625,7 +4625,7 @@ export class RunHarness extends EventEmitter {
       honorByKey: this.guardrailHonorByKey,
       agentIsolated: !!agentIdentity(),
       settingsScope: this._settingsScope(),
-      engine: this.claude.engine || 'claude',
+      engine: this.harness.engine || 'claude',
       engines: harnessPlan.engines,
       setSkills: this._setSkillSources(skillPlan),
       registry: async (taken) => (reg = await this._resolveMcp(taken)),
@@ -4827,7 +4827,7 @@ export class RunHarness extends EventEmitter {
   /** The claude binary this run's agent spawns use: the run's own, else the Claude adapter's default (WORCA_CLAUDE_BIN /
    *  ORCH_CLAUDE_BIN / `claude`). The capability probe asks this one, so what it learns (the try guard's structured
    *  deny, --mcp-config, --plugin-dir) is about the CLI that actually runs, never another `claude` on PATH. */
-  _claudeBin() { return ((this.claude?.engine || 'claude') === 'claude' && this.claude?.bin) || CLAUDE_DEFAULT_BIN; }
+  _claudeBin() { return ((this.harness?.engine || 'claude') === 'claude' && this.harness?.bin) || CLAUDE_DEFAULT_BIN; }
 
   /** `claude --help` / `--version`, parsed once per run (§8.18 V5; skills §4.1 reads `pluginDir`). */
   _claudeCaps() { return (this._capsProbe ||= probeClaudeCapabilities(this._claudeBin())); }
@@ -4835,7 +4835,7 @@ export class RunHarness extends EventEmitter {
   /** Skills registry §4.1: does this run's `claude` advertise --plugin-dir? A mock run spawns none: yes. Asked on
    *  Claude runs only: another engine mounts set skills in `.agents/skills` (_planSkills). */
   async _pluginDirSupported() {
-    if (this.claude.mock) return true;
+    if (this.harness.mock) return true;
     return (await this._claudeCaps()).pluginDir === true;
   }
 
@@ -4883,7 +4883,7 @@ export class RunHarness extends EventEmitter {
     if (!mounted.length && !skipped.length) return { none: true, warning: null };   // and a mount an earlier segment left is removed
     // §4.1 host gates, only when something would load on Claude: managed `disableSideloadFlags`, or a CLI
     // without --plugin-dir. Either skips the whole layer with one warning — never a dead spawn. Another engine
-    // reads the copies from `.agents/skills`, never through --plugin-dir (this.claude.bin is its binary).
+    // reads the copies from `.agents/skills`, never through --plugin-dir (this.harness.bin is its binary).
     const blocked = !mounted.length || !this._harnessPlan().engines.includes('claude') ? null
       : this._skillHostFacts().sideloadDisabled ? 'sideload-disabled'
       : (await this._pluginDirSupported()) ? null : 'cli-no-plugin-dir';
@@ -4949,7 +4949,7 @@ export class RunHarness extends EventEmitter {
       return null;
     }
     const { result, mounted, skipped, mount } = plan;
-    const engine = this.claude.engine || 'claude';
+    const engine = this.harness.engine || 'claude';
     // A step on a non-Claude harness reads the copies from `.agents/skills`; a step on Claude Code through --plugin-dir.
     const U = this._harnessPlan().engines;
     const onEngine = U.some((e) => !isDefaultHarness(e));
@@ -5079,7 +5079,7 @@ export class RunHarness extends EventEmitter {
   _mcpModels() {
     const models = manifestModels(this.state.stepper);
     for (const s of Object.values(this.stepModels || {})) if (typeof s?.model === 'string' && s.model.trim()) models.add(s.model.trim());
-    if (this.claude.model) models.add(this.claude.model);
+    if (this.harness.model) models.add(this.harness.model);
     return models;
   }
 
@@ -5358,9 +5358,9 @@ export class RunHarness extends EventEmitter {
 
   /** The memory text one agent's system prompt carries: the pointer block worded for the step's harness (`engine`, the
    *  run's by default; another harness's is rendered once and cached until the mount changes), then its role's notes. */
-  _memoryBlockFor(role, engine = this.claude.engine || 'claude') {
+  _memoryBlockFor(role, engine = this.harness.engine || 'claude') {
     let block = this.memoryBlock || '';
-    if (engine !== (this.claude.engine || 'claude') && this.memory) {
+    if (engine !== (this.harness.engine || 'claude') && this.memory) {
       const cache = (this._memoryBlocks ||= new Map());
       if (!cache.has(engine)) cache.set(engine, this._renderMemoryBlock(engine));
       block = cache.get(engine);
@@ -5394,7 +5394,7 @@ export class RunHarness extends EventEmitter {
    * Scope rule as the memory mount (_mountMemoryUnguarded). Idempotent.
    * Which file is worca's is decided where it matters, by _injectedFor (the adapter's ownership ledger): a tracked
    * file or an agent's own .cursor/mcp.json is never worca's, so registering the path costs nothing and needs no git.
-   * Not only on the run's engine: a resume that switched AWAY from Cursor (this.claude.engine is the resume target) still
+   * Not only on the run's engine: a resume that switched AWAY from Cursor (this.harness.engine is the resume target) still
    * has the earlier segment's files in the checkout, and both modes rebuild injectedPaths on resume.
    */
   async _registerEngineConfig() {
@@ -5474,7 +5474,7 @@ export class RunHarness extends EventEmitter {
   _refreshMemoryBlock() {
     this._memoryBlocks = null;
     if (!this.memory) { this.memoryBlock = ''; return; }
-    this.memoryBlock = this._renderMemoryBlock(this.claude.engine);
+    this.memoryBlock = this._renderMemoryBlock(this.harness.engine);
   }
 
   /** The pointer block of the mounted memory, worded for `engine`: text P (a run in a sandbox), F (a defragment run) or L
@@ -5912,17 +5912,17 @@ export class RunHarness extends EventEmitter {
    */
   async _recordCapabilities() {
     if (!this.runRoot) return;
-    if (this.claude.mock) {
+    if (this.harness.mock) {
       await updateRunManifest(this.runRoot, {
         capabilities: { mcpGrants: MCP_GRANT_MODE, mcpConfig: null, version: null, probed: false },
       });
       return;
     }
     // The probe asks the `claude` binary: a run none of whose steps is on Claude Code spawns no claude (and
-    // this.claude.bin is another engine's binary), so its MCP config is never dropped on what claude says.
+    // this.harness.bin is another engine's binary), so its MCP config is never dropped on what claude says.
     if (!this._harnessPlan().engines.includes('claude')) {
       await updateRunManifest(this.runRoot, {
-        capabilities: { mcpGrants: MCP_GRANT_MODE, mcpConfig: null, version: null, probed: false, engine: this.claude.engine },
+        capabilities: { mcpGrants: MCP_GRANT_MODE, mcpConfig: null, version: null, probed: false, engine: this.harness.engine },
       });
       return;
     }
@@ -6007,7 +6007,7 @@ export class RunHarness extends EventEmitter {
    */
   async _buildWorktreeGraph() {
     if (this.workMode !== 'git') { this.toolInstruction = ''; return; }
-    if (this.claude.mock) return; // mock runs never use the graph (intentionally silent)
+    if (this.harness.mock) return; // mock runs never use the graph (intentionally silent)
     if (this._skipCodeGraph()) { this.toolInstruction = ''; return; }
     if (this.workDir === this.projectDir) {
       this._log('graph', 'debug', 'No worktree (workDir===projectDir); skipping in-worktree graph build.');
@@ -6040,7 +6040,7 @@ export class RunHarness extends EventEmitter {
    * sandbox keeps its graph and the resume point's instruction, so only a fresh sandbox calls this.
    */
   async _buildSandboxGraph() {
-    if (this.claude.mock || !this.execEnv?.buildCodeGraph) return;
+    if (this.harness.mock || !this.execEnv?.buildCodeGraph) return;
     if (this._skipCodeGraph()) { this.toolInstruction = ''; return; }
     if (this.workDir === this.projectDir) return;
     const res = await this.execEnv.buildCodeGraph({ timeoutMs: this.graphBuildTimeoutMs });
@@ -6071,7 +6071,7 @@ export class RunHarness extends EventEmitter {
    * matching the single-project _buildWorktreeGraph mock guard.
    */
   async _buildWorktreeGraphAll() {
-    if (this.claude.mock) return; // mock runs never use the graph (intentionally silent)
+    if (this.harness.mock) return; // mock runs never use the graph (intentionally silent)
     if (this._skipCodeGraph()) { for (const m of this.members) this.toolInstructions.set(m.projectKey, ''); return; }
     const dirs = this.members.map((m) => resolve(m.projectDir));
     const toolsByDir = await detectToolsPerProject(dirs); // never throws
@@ -6947,7 +6947,7 @@ export class RunHarness extends EventEmitter {
    * (the first spawn reports that instead).
    */
   async _brokerPreflight(manifest, stepModels) {
-    if (!brokerEnabled() || mockEnabled({ mock: this.claude.mock })) return;
+    if (!brokerEnabled() || mockEnabled({ mock: this.harness.mock })) return;
     // Script and flow cards only: nothing spawns a model, so no key is needed.
     if (!manifestNeedsModel(manifest)) return;
     let info;
@@ -6958,7 +6958,7 @@ export class RunHarness extends EventEmitter {
     }
     const models = manifestModels(manifest);
     for (const m of Object.values(stepModels || {})) if (typeof m === 'string' && m.trim()) models.add(m.trim());
-    if (this.claude?.model) models.add(this.claude.model);
+    if (this.harness?.model) models.add(this.harness.model);
     // Nothing named: a model-less Claude step runs on Worca's default (#1450), a Claude model the broker must serve.
     if (!models.size) models.add(roleDefaultFor('claude', 'everyday').model);
     try { await syncPluginSlots(); } catch { /* the spawn says why */ }
@@ -7235,7 +7235,7 @@ export class RunHarness extends EventEmitter {
   async _networkCheck(model) {
     const cfg = effectiveNetworkWait();
     if (!cfg.enabled) return null;
-    if (this.claude.mock && !this._netProbe) return null;
+    if (this.harness.mock && !this._netProbe) return null;
     const target = probeTargetForModel(model);
     if (!target) return null;
     this._net ||= { since: new Date(this._netClock.now()).toISOString(), origin: target.origin, reachable: null, waiting: false };
@@ -7986,7 +7986,7 @@ export class RunHarness extends EventEmitter {
         task: this.pipeline?.promptText ?? this.opts.prompt ?? '', planPaths: await this._nightPlanPaths(),
         memory: await readMemoryText(projectKey(this.projectDir)), criteria: config.criteria,
         context: q.kind === 'questions' ? `Asked by ${q.agent || 'an agent'} mid-step.` : '', model: pair.model, effort: pair.effort,
-        ...this._helperSpawn(), mock: !!this.claude.mock, envScrub: this.guardrails?.envScrub, signal: this._nightSignal(),
+        ...this._helperSpawn(), mock: !!this.harness.mock, envScrub: this.guardrails?.envScrub, signal: this._nightSignal(),
         run: this.opts.nightRunStep,            // test seam; undefined → runStep
         bridgeTag: id,                          // a bridged decider model: its upstream cost comes back under this tag
       });
@@ -9187,14 +9187,14 @@ export class RunHarness extends EventEmitter {
     if (Number.isFinite(cost)) this._recordCost(cost, attr?.stepKey);
     // An engine that reports no cost (Copilot, Cursor) would warn on every step; the run start says it once (_engineGate).
     // A per-Mtok model still warns on any engine: the user priced it, and a result with no usage goes unaccounted.
-    else if (!this.claude.mock && (costCfg?.perMtok || factsOf(attr?.engine || this.claude.engine || 'claude')?.cost !== false)) {
+    else if (!this.harness.mock && (costCfg?.perMtok || factsOf(attr?.engine || this.harness.engine || 'claude')?.cost !== false)) {
       // A {perMtok} model prices from tokens alone, so a result with no usage is
       // unpriceable (NaN) — say so plainly rather than blaming a missing cost field.
       this._log('orchestrator', 'warn', costCfg?.perMtok
         ? `model "${attr.model}" is priced per-Mtok but the result carried no token usage — this step's spend is unaccounted`
         : 'result event carried no cost estimate (total_cost_usd absent)', attr);
     }
-    if (!this.claude.mock && attr?.model) {
+    if (!this.harness.mock && attr?.model) {
       try {
         const verdict = observeModelCost(attr.model, Number.isFinite(cost) ? cost : null, e.relay ? relayUsageTotal(e.relay) : e.usage, costCfg);
         if (verdict === 'flagged' && !(this._costUnreliableWarned ||= new Set()).has(attr.model)) {
@@ -9843,8 +9843,8 @@ export class RunHarness extends EventEmitter {
     return {
       runId: this.pipeline?.id ?? null,
       pipelineDir: this.pipeline?.dir ?? null,
-      engine: this.claude.engine || 'claude',
-      mock: mockEnabled({ mock: this.claude.mock }),
+      engine: this.harness.engine || 'claude',
+      mock: mockEnabled({ mock: this.harness.mock }),
       bookTurn: (b) => this._bookSessionTurn(b),
       onRecord: (sid, rec, summary) => this._onSessionRecord(sid, rec, summary),
       stampRow: (stepKey, ref) => this._stampSessionRow(stepKey, ref),
@@ -9873,7 +9873,7 @@ export class RunHarness extends EventEmitter {
    */
   _bookSessionTurn(b) {
     // A session off the run's harness books on its own (SessionHost stamps `engine` only then).
-    const engineCost = engineReportsCost(b.engine || this.claude.engine);
+    const engineCost = engineReportsCost(b.engine || this.harness.engine);
     const booking = (over) => ({ deltaUsd: null, memberUsd: null, hostOverheadUsd: null, costSource: 'none', hostPriced: false, overridden: false,
       carried: null, reconcile: { ok: true, checks: [] }, ...over });
     if (Number.isFinite(b.cutEstimateUsd)) {                       // C9: a cut the harness will never restore
@@ -10030,7 +10030,7 @@ export class RunHarness extends EventEmitter {
       // _setupRunRoot() so runCwd is populated here.
       cwd: this.runCwd ?? this.projectDir,
       signal: this.abort.signal,
-      mock: this.claude.mock,
+      mock: this.harness.mock,
       // The title runs on the helper engine (helperEngineFor): Claude, Codex, or Claude for a Cursor run.
       ...this._helperSpawn(),
       pick,
@@ -10267,7 +10267,7 @@ export class RunHarness extends EventEmitter {
   /** The steps on a harness other than the default one, as [{ step, engine }] (_harnessPlan over the nodes the latest
    *  gate judged): a remote run runs every step on one harness. */
   _execEnvElsewhere() {
-    const dflt = this.claude.engine || 'claude';
+    const dflt = this.harness.engine || 'claude';
     const plan = this._harnessPlan();
     return Object.entries(plan.steps).filter(([e]) => e !== dflt).flatMap(([engine, steps]) => steps.map((step) => ({ step, engine })));
   }
@@ -10295,8 +10295,8 @@ export class RunHarness extends EventEmitter {
    *  preflight also runs remotePreflight, the result is exactly today's list. */
   _execEnvPreflight() {
     const b = this._execBackend;
-    const ctx = { engine: this.claude.engine, isWorkspace: this.isWorkspace, workMode: this.workMode,
-      mock: mockEnabled({ mock: this.claude.mock }), brokerOn: brokerEnabled(),
+    const ctx = { engine: this.harness.engine, isWorkspace: this.isWorkspace, workMode: this.workMode,
+      mock: mockEnabled({ mock: this.harness.mock }), brokerOn: brokerEnabled(),
       // this.runRootMode is set only at _setupRunRoot, after the gate; until then the setting decides.
       runRootMode: this.runRootMode || runRootMode(),
       // Set by the gate's async half (_engineChecks), which every start and resume path runs first; until then
@@ -10304,13 +10304,13 @@ export class RunHarness extends EventEmitter {
       needsSignIn: this._codexSignIn };
     const own = b.preflight(ctx);
     // An explicit remote pick on a run whose steps use more than one harness (a saved default steps aside instead).
-    const harness = this._execEnvDefault ? null : remoteHarnessRefusal(b.title, this.claude.engine || 'claude', this._execEnvElsewhere());
+    const harness = this._execEnvDefault ? null : remoteHarnessRefusal(b.title, this.harness.engine || 'claude', this._execEnvElsewhere());
     return { errors: [...new Set([...remotePreflight({ title: b.title, ...ctx }), ...own.errors, ...(harness ? [harness] : [])])], warnings: own.warnings };
   }
   /** maxConcurrent | maxWaitMin: the backend's user setting, else its capability default. 0 on a local run. */
   _execEnvLimit(which) { return this._execBackend ? execEnvLimit(this._execBackend, which) : 0; }
   _execEnvMaxWaitMs() { return this._execEnvLimit('maxWaitMin') * 60_000; }
-  _openExecClient() { return this._execBackend.open({ mock: mockEnabled({ mock: this.claude.mock }) }); }
+  _openExecClient() { return this._execBackend.open({ mock: mockEnabled({ mock: this.harness.mock }) }); }
 
   /** After setup (worktree, context, memory, engine config): one sandbox for this run. */
   async _startExecEnv() {
@@ -10429,7 +10429,7 @@ export class RunHarness extends EventEmitter {
     if (!id || this.execEnv) return;
     // The saved record names its own backend.
     let b = null; try { b = getExecBackend(this._savedExecEnv.kind || this.execEnvKind); } catch { return; }
-    const client = await Promise.resolve().then(() => b.open({ mock: mockEnabled({ mock: this.claude.mock }) })).catch(() => null);
+    const client = await Promise.resolve().then(() => b.open({ mock: mockEnabled({ mock: this.harness.mock }) })).catch(() => null);
     await client?.remove(id).catch(() => {});
     if (this.pipeline?.id) await rm(this._execEnvScratchDir(), { recursive: true, force: true }).catch(() => {});
   }
@@ -11445,7 +11445,7 @@ export class RunHarness extends EventEmitter {
    * stop or pause ends the wait. Mock runs (tests, smoke) never queue.
    */
   async _takeRunSlot() {
-    if (this.claude.mock || this._runSlot) return;
+    if (this.harness.mock || this._runSlot) return;
     const max = runLimits().maxConcurrentRuns;
     const prev = this.state.setupStage;
     this._runSlot = await acquireRunSlot({

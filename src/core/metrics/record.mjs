@@ -259,8 +259,8 @@ function buildTags(list) {
 const TERMINAL = new Set(['done', 'error', 'stopped']);
 const MOCK_ENV_RE = /^(1|true|yes|on)$/i;
 
-export function isMockRun(harness) {
-  return !!harness?.claude?.mock || MOCK_ENV_RE.test(String(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK ?? ''));
+export function isMockRun(run) {
+  return !!run?.harness?.mock || MOCK_ENV_RE.test(String(process.env.WORCA_MOCK ?? process.env.ORCH_MOCK ?? ''));
 }
 
 function log(harness, level, text) {

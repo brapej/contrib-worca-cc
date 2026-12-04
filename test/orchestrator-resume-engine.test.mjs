@@ -77,7 +77,7 @@ test('a resume that names no engine runs on the saved one, with the saved consen
   const { orch, res, seen, logs } = await resumeWith(dir, saved);
   // Without the saved consent the resume gate would reject resume() on the "normal" set.
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.engine, 'codex');
+  assert.equal(orch.harness.engine, 'codex');
   assert.equal(orch._allowUnguardedEngine, true);
   assert.ok(!said(logs, /resuming on .* as asked/), 'no switch, no line');
   assert.ok(seen.engines.length > 0 && seen.engines.every((e) => e === 'codex'), JSON.stringify(seen.engines));
@@ -87,7 +87,7 @@ test('a resume that names another engine wins, says so, and leaves the consent b
   const { dir, saved } = await pausedRun('eng-switch', { engine: 'codex', allowUnguardedEngine: true }, { guardrailsId: 'normal' });
   const { orch, res, seen, logs } = await resumeWith(dir, saved, { engine: 'claude' });
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.engine, 'claude');
+  assert.equal(orch.harness.engine, 'claude');
   assert.equal(orch._allowUnguardedEngine, false);
   assert.ok(seen.engines.length > 0 && seen.engines.every((e) => e === 'claude'), JSON.stringify(seen.engines));
   assert.ok(said(logs, /the run's saved engine is codex — resuming on claude as asked/));
@@ -97,7 +97,7 @@ test('a point written before the field resumes on Claude, as before', async () =
   const { dir, saved } = await pausedRun('eng-legacy', {});
   const { orch, res, logs } = await resumeWith(dir, saved);
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.engine, 'claude');
+  assert.equal(orch.harness.engine, 'claude');
   assert.ok(!said(logs, /resuming on .* as asked/));
 });
 
@@ -118,7 +118,7 @@ test('a codex model is dropped when the resume switches back to Claude', async (
   const { dir, saved } = await pausedRun('eng-model-back', { engine: 'codex', model: 'gpt-5.2-codex' });
   const { orch, res, logs } = await resumeWith(dir, saved, { engine: 'claude' });
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.model, undefined);
+  assert.equal(orch.harness.model, undefined);
   assert.ok(said(logs, /no longer in the catalog/), 'on Claude the catalog check applies again');
 });
 
@@ -126,7 +126,7 @@ test('a codex catalog model is dropped when the resume switches back to Claude, 
   const { dir, saved } = await pausedRun('eng-codex-builtin-back', { engine: 'codex', model: 'gpt-5.6-sol' });
   const { orch, res, logs } = await resumeWith(dir, saved, { engine: 'claude' });
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.model, undefined);
+  assert.equal(orch.harness.model, undefined);
   assert.ok(said(logs, /gpt-5\.6-sol.*is a codex model — resuming on claude's default model/), 'names the owning engine');
 });
 
@@ -134,7 +134,7 @@ test('a Claude model is dropped when the resume switches the run to codex', asyn
   const { dir, saved } = await pausedRun('eng-claude-to-codex', { model: 'claude-sonnet-5' });
   const { orch, res, seen, logs } = await resumeWith(dir, saved, { engine: 'codex' });
   assert.equal(res.status, 'done', res.error);
-  assert.equal(orch.claude.model, undefined);
+  assert.equal(orch.harness.model, undefined);
   // #1450: "codex's default" is Worca's Codex role default per step — never a Claude id, never the CLI's own.
   assert.ok(seen.models.length && seen.models.every((m) => /^gpt-/.test(m || '')), JSON.stringify(seen.models));
   assert.ok(said(logs, /claude-sonnet-5.*is a claude model — resuming on codex's default model/));

@@ -64,7 +64,7 @@ test('the classifier refuses with no model at all, and its effort never rides on
   };
   const refusal = { code: 'model-role-unset', job: 'classifier', role: 'everyday', engine: 'claude', message: 'Set the Everyday tasks role' };
   const refused = make({ model: null, effort: 'medium', source: 'none', refusal });
-  refused.orch.claude.mock = false;   // mock runs never refuse (no model is spawned)
+  refused.orch.harness.mock = false;   // mock runs never refuse (no model is spawned)
   await assert.rejects(refused.orch._decideTopologyInner(), (e) => e instanceof JobModelRefusal && /Everyday tasks/.test(e.message));
   assert.equal(refused.seen.length, 0, 'no classifier round');
   const prevEnv = process.env[AUTO_MODEL_ENV];

@@ -117,7 +117,7 @@ test('a member change re-scans a consented codex workspace while Claude is signe
   _testing.setAutoRescan(true);
   const out = await _testing.afterMembersChanged(ws, [], {});
   assert.ok(out.runId, `a re-scan started, not skipped: ${JSON.stringify(out)}`);
-  assert.equal(runs.get(out.runId).orch.claude.engine, 'codex');
+  assert.equal(runs.get(out.runId).orch.harness.engine, 'codex');
   await stopAndSettle(runs, (e) => e.id === out.runId);
 });
 

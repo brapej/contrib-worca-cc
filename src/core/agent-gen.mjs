@@ -66,7 +66,7 @@ class AgentGen extends EventEmitter {
     this.expectedBefore = Array.isArray(opts.expectedBefore) ? opts.expectedBefore : [];
     this.expectedAfter = Array.isArray(opts.expectedAfter) ? opts.expectedAfter : [];
     this.userMarkdown = typeof opts.userMarkdown === 'string' && opts.userMarkdown.trim() ? opts.userMarkdown : '';
-    this.claude = opts.claude || {};
+    this.harness = opts.claude || {};
     this.genId = `agen_${randomUUID()}`;
     this.scratchDir = join(worcaHome(), 'tmp', 'agent-gen', this.genId.slice(5, 13));
     this.mdPath = join(this.scratchDir, 'agent.md');
@@ -153,15 +153,15 @@ class AgentGen extends EventEmitter {
    *  folder: Read and Write approved, Claude Code's other tools as its permission mode says. */
   async _runStep(metaOnly) {
     await runStepImpl(makeRequest({
-      bin: this.claude.bin,
+      bin: this.harness.bin,
       task: { instructions: SYSTEM_PROMPT, prompt: metaOnly ? this._metaPrompt() : this._fullPrompt() },
       workspace: { cwd: this.scratchDir },
       access: { level: 'write' },
-      model: { id: this.claude.model, effort: this.claude.effort, env: resolveModelEnv(this.claude.model) }, // catalog routing env (design §4.8)
+      model: { id: this.harness.model, effort: this.harness.effort, env: resolveModelEnv(this.harness.model) }, // catalog routing env (design §4.8)
       observe: { onEvent: normalizingOnEvent((e) => this._onAgentEvent(e)) },
       control: { signal: this.abort.signal },
-      extras: { claude: { permissionMode: this.claude.permissionMode || 'acceptEdits', toolLists: { allowed: ['Read', 'Write'] } } },
-      test: { mock: this.claude.mock },
+      extras: { claude: { permissionMode: this.harness.permissionMode || 'acceptEdits', toolLists: { allowed: ['Read', 'Write'] } } },
+      test: { mock: this.harness.mock },
     }));
   }
 

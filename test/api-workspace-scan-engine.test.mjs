@@ -61,7 +61,7 @@ test('with the consent the scan starts on codex, the node pinned to the codex mo
   assert.equal(r.status, 200);
   const { runId } = await r.json();
   const o = runs.get(runId).orch;
-  assert.equal(o.claude.engine, 'codex');
+  assert.equal(o.harness.engine, 'codex');
   assert.equal(o.opts.scanModels.engine, 'codex');
   assert.equal(o.opts.scanModels.allowUnguardedEngine, true);
   assert.equal(o.opts.scanModels.agentModel, null);
@@ -107,7 +107,7 @@ test('a re-scan with an empty body reuses the stored engine and consent; without
   const ok = await send('POST', `/api/workspaces/${ws.id}/scan`, {});
   assert.equal(ok.status, 200);
   const { runId } = await ok.json();
-  assert.equal(runs.get(runId).orch.claude.engine, 'codex');
+  assert.equal(runs.get(runId).orch.harness.engine, 'codex');
   await stopAndSettle(runs, (e) => e.id === runId);
 
   const bare = await createWorkspace({ name: 'WSE bare', projectPaths: [repo(), repo()], scanModels: CODEX_PICK });
@@ -180,7 +180,7 @@ test('a member change re-scans a consented codex workspace on codex', async () =
   assert.ok(out.runId, `a re-scan started: ${JSON.stringify(out)}`);
   const entry = runs.get(out.runId);
   assert.equal(entry.autoRescan, true);
-  assert.equal(entry.orch.claude.engine, 'codex');
+  assert.equal(entry.orch.harness.engine, 'codex');
   await stopAndSettle(runs, (e) => e.id === out.runId);
 });
 

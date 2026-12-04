@@ -4987,7 +4987,7 @@ async function stopPausedPipelineOnce(pipelineId, by = 'local') {
       by: by || 'local',
       agentsDir: AGENTS_DIR,
       // A run started with a per-request mock on a real server stays a mock run (no team metrics).
-      claude: { mock: serverMockMode() || !!parked()?.orch?.claude?.mock },
+      claude: { mock: serverMockMode() || !!parked()?.orch?.harness?.mock },
       projectDirFor: projectDirForKey,
       beforeStop: (orch) => {
         // Synchronous with the claim (stopPausedRun's contract), and resumeRun re-reads the row
@@ -5604,7 +5604,7 @@ function resumeRun(pipelineId, opts = {}) { return heldStops.claimed(pipelineId,
   // /api/run's: the run stays paused, and the UI can show why and offer the consent when
   // it lifts the refusal. resume() checks them all again.
   const refusal = await orch.engineResumeRefusal();   // every resume: a frozen step may be pinned to another harness
-  if (refusal) throw new ResumeError(409, { error: refusal.error, code: 'engine-refused', overridable: refusal.overridable, engine: orch.claude.engine, engines: refusal.engines });
+  if (refusal) throw new ResumeError(409, { error: refusal.error, code: 'engine-refused', overridable: refusal.overridable, engine: orch.harness.engine, engines: refusal.engines });
   // The e2b preflight, also before the resume is committed (the kind comes back from the resume point;
   // a local run answers null).
   const execRefusal = orch.execEnvStartRefusal();

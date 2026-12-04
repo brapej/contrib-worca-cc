@@ -25,7 +25,7 @@ function probeUnder(env) {
       const { RunHarness } = await import(${JSON.stringify(HARNESS)});
       const { claudeReadsStructuredDeny } = await import(${JSON.stringify(GUARD_ENV)});
       const h = Object.create(RunHarness.prototype);
-      h.claude = {};
+      h.harness = {};
       const caps = await h._claudeCaps();
       console.log(JSON.stringify({ caps, structured: claudeReadsStructuredDeny(caps.version), bin: h._claudeBin() }));`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], {

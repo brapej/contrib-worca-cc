@@ -45,11 +45,11 @@ test('resume never re-reads settings: the saved engine wins (D7)', () => {
   writeUser({ runEngine: 'codex' });
   writeProjectSettings({ projectDir: dir }, { 'run.engine': 'codex' });
   const claudeRun = createOrchestrator({ projectDir: dir, claude: { mock: true }, resume: { row: null, resumePoint: { version: 2 }, steps: [] } });
-  assert.equal(claudeRun.claude.engine, 'claude', 'a point without an engine is a Claude run');
+  assert.equal(claudeRun.harness.engine, 'claude', 'a point without an engine is a Claude run');
   writeUser({ runEngine: 'claude' });
   writeProjectSettings({ projectDir: dir }, { 'run.engine': 'claude' });
   const codexRun = createOrchestrator({ projectDir: dir, claude: { mock: true }, resume: { row: null, resumePoint: { version: 2, claude: { engine: 'codex' } }, steps: [] } });
-  assert.equal(codexRun.claude.engine, 'codex');
+  assert.equal(codexRun.harness.engine, 'codex');
 });
 
 test('the user setting validates on write', () => {

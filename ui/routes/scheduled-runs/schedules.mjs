@@ -122,7 +122,7 @@ app.post('/api/schedules/resume', async (req, res) => {
         projectDir: dirs.projectDir, ...(dirs.workspace ? { workspace: dirs.workspace } : {}), agentsDir: AGENTS_DIR,
         claude: { permissionMode: 'acceptEdits', mock: serverMockMode(), engine }, resume: saved,
       });
-      const refusal = !isDefaultHarness(probe.claude?.engine || defaultHarness()) ? await probe.engineResumeRefusal() : null;
+      const refusal = !isDefaultHarness(probe.harness?.engine || defaultHarness()) ? await probe.engineResumeRefusal() : null;
       if (refusal) return res.status(409).json({ error: engineRefusalFor(refusal.error, 'ui'), code: 'engine-refused', overridable: refusal.overridable, engine });
     }
     const afterName = afterRef ? `‘${afterRef.title || afterRef.id.slice(0, 8)}’` : '';

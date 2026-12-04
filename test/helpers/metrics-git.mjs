@@ -97,7 +97,7 @@ export function fakeHarness({ projectDir, runId, status = 'done', workspace = nu
   return {
     projectDir, isWorkspace: !!workspace, workspace,
     members: members || [{ projectKey: 'k', projectDir }],
-    claude: { mock: false },
+    harness: { mock: false },
     pipeline: { id: runId, dir: null },
     resolved: { template: { id: 'wf_auto', name: 'Auto', version: 2 }, agentKeys: new Set(['planner']) },
     workflowId: 'wf_auto',
