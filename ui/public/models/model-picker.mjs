@@ -8,6 +8,7 @@
 // aria-expanded from here while its menu is open. The open/close lifecycle (one open picker per document, Escape,
 // outside press and focus, scroll and resize, the anchor leaving the document) is open-picker.mjs's.
 import { runsOn, modelGroups, effortsOn, HARNESS_EFFORTS } from '../../../src/shared/connections.mjs';
+import { namesOwnModels } from '../../../src/shared/harness/index.mjs';
 import { CLI_DECIDES, isCliDecides } from '../../../src/shared/model-roles.mjs';
 import { displayName } from './catalogue-model.mjs';
 import { modelMark } from './brand-marks.mjs';
@@ -28,7 +29,7 @@ const missingText = (id) => `${id} (not in the catalog)`;
 
 /** The family a built-in belongs to, so only the newest of each is up front (ask-panel.mjs familyKey, model-pills). */
 function familyKey(m) {
-  if ((m.engine || 'claude') === 'copilot' && m.id.startsWith('copilot/')) {
+  if (namesOwnModels(m.engine) && m.id.startsWith('copilot/')) {
     return `copilot:${(m.id.slice('copilot/'.length).match(/^[a-z]+(?:-[a-z]+)*/) || ['other'])[0]}`;
   }
   const fam = (m.id.match(/^claude-(opus|fable|sonnet|haiku)-/) || [])[1];

@@ -5,7 +5,8 @@
 // head's More (L6.16): Rename and Delete. Every string reaches the DOM through `textContent`. Nothing runs at load time.
 
 import { createFlyout } from '../side-flyout.mjs';
-import { DESIGN_KIND_LABELS, DESIGN_FAST_DEFAULT, titleFromBrief } from '../../../src/shared/design-names.mjs';
+import { isDefaultHarness } from '../../../src/shared/harness/index.mjs';
+import { DESIGN_KIND_LABELS, titleFromBrief, DESIGN_FAST_DEFAULT } from '../../../src/shared/design-names.mjs';
 
 export { titleFromBrief };
 import { openEngineGateDialog } from './engine-gate-dialog.mjs';
@@ -175,7 +176,7 @@ export async function makeDesign({ doc, fetch: fetchFn, body, engine = () => nul
       reasons: Array.isArray(answer.reasons) && answer.reasons.length ? answer.reasons : [errorOf(answer, '')],
       notes: answer.notes,
       onAllow: () => { void again({ allowUnguarded: true, engine: answer.engine }); },
-      ...(answer.engine !== 'claude' ? { onClaude: () => { void again({ engine: 'claude' }); } } : {}),
+      ...(!isDefaultHarness(answer.engine) ? { onClaude: () => { void again({ engine: 'claude' }); } } : {}),
       onCancel: () => { onGate(null); resolve({ ok: false, error: '', canceled: true }); },
     }));
   });

@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'goose',
   label: 'Goose',
+  shortLabel: null,
   beta: true,
   models: true,
   cost: true,

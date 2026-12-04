@@ -8,6 +8,7 @@
 // dialog (onModelDialogClick); an edit form's root carries data-id.
 
 import { renderConnectionSection, collectConnection, applyConnectionMode, connectionWhere, setConnectionWhere, wheresFor, infoTip, tippedField } from './bridge-view.mjs';
+import { factsOf, isDefaultHarness, keepsOwnJobKeys } from '../../src/shared/harness/index.mjs';
 import { modelMark, markedSelect, paintMarkedSelect } from './models/brand-marks.mjs';
 import { displayName } from './models/catalogue-model.mjs';
 import { providerState } from './models/provider-state.mjs';
@@ -116,8 +117,8 @@ function envRow(doc, key = '', value = '') {
 const WHERE_KINDS = Object.freeze(['signin', 'env', 'provider']);
 /** The three pricing modes, in the segment's order. */
 const COST_MODES = Object.freeze([['cli', 'Trust the CLI'], ['free', 'Free ($0)'], ['perMtok', 'Per million tokens']]);
-/** The ID's placeholder follows the harness: a Goose or OpenCode model's id is provider/model. */
-const idPlaceholder = (engine) => (engine === 'goose' || engine === 'opencode' ? 'provider/model' : 'claude-opus-4-8, glm-4.7, a fine-tune id…');
+/** The ID's placeholder follows the harness: a Goose or OpenCode model's id is provider/model (its facts' modelIdHint). */
+const idPlaceholder = (engine) => (factsOf(engine)?.modelIdHint ? 'provider/model' : 'claude-opus-4-8, glm-4.7, a fine-tune id…');
 /** The four names a provider model's bridge sets itself (model-env.mjs BRIDGE_ROUTING_KEYS). */
 const PROVIDER_ENV_KEYS = Object.freeze(['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL']);
 /** The two rows a custom endpoint is made of (FRM-2): its address and its key. */
@@ -407,7 +408,7 @@ export function setModelEngine(rootEl, engine) {
     if (wrap) wrap.replaceChildren(...effortBoxes(rootEl.ownerDocument, lists[next] || [], null));
     rootEl.dataset.engine = next;
   }
-  const noEnv = next !== 'claude';
+  const noEnv = !isDefaultHarness(next);
   const envField = rootEl.querySelector('.mv-env')?.closest('.mv-field');
   if (envField) envField.hidden = noEnv;
   // A sign-in engine's model that reports no cost: its price matters only to a chat on it (the per-turn cost cap and the
@@ -551,7 +552,7 @@ function paintHarness(rootEl) {
   if (!field) return;
   const where = connectionWhere(rootEl);
   field.hidden = where === 'provider';
-  for (const o of sel.options) o.hidden = o.disabled = where === 'env' && o.value !== 'claude';
+  for (const o of sel.options) o.hidden = o.disabled = where === 'env' && !isDefaultHarness(o.value);
 }
 
 /** The state word beside the Provider select: the Catalogue's (provider-state.mjs) for the row selected — OpenRouter's
@@ -622,12 +623,12 @@ export function collectModelEditor(rootEl) {
   // Connection (model-bridge-design.md §8.3): the object to store, or null to
   // clear — like 'cli' for pricing, the form shows the truth.
   const { upstream } = collectConnection(rootEl);
-  const sentEnv = engine !== 'claude' ? {} : env;
+  const sentEnv = !isDefaultHarness(engine) ? {} : env;
   const masked = Object.values(sentEnv).some(isMaskedEcho) || isMaskedEcho(upstream && upstream.apiKey);
 
   const body = {
     ...(editing ? {} : { id }),
-    ...(!editing && engine !== 'claude' ? { engine } : {}),
+    ...(!editing && !isDefaultHarness(engine) ? { engine } : {}),
     label,
     // All boxes checked = the full set = store the default (empty).
     efforts: efforts.length === allCount ? [] : efforts,
@@ -834,7 +835,7 @@ export function deleteRefsSummary(id, refs) {
   const list = (key) => (refs && Array.isArray(refs[key]) ? refs[key] : []);
   const jobs = list('jobs');
   // Claude's defragment pick is also a job; Codex's memoryDefrag job is another pick.
-  const defrag = !!(refs && refs.memoryDefrag) && !jobs.some((j) => j && j.engine === 'claude' && j.key === 'memoryDefrag');
+  const defrag = !!(refs && refs.memoryDefrag) && !jobs.some((j) => j && keepsOwnJobKeys(j.engine) && j.key === 'memoryDefrag');
   const n = jobs.length + list('steps').length + list('nodes').length + (defrag ? 1 : 0);
   if (!n) return `Delete model "${id}"? No job uses it.`;
   return n === 1

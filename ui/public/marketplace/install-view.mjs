@@ -2,6 +2,7 @@
 // the sheet head, Review facts from the snapshot inventory, the Set up step and the Done step. Pure: every function
 // takes `doc` and returns detached DOM; no fetch, no state, no listeners.
 import { KIND_ORDER, KINDS, kindTile, chip, landing } from './kinds.mjs';
+import { isDefaultHarness } from '../../../src/shared/harness/index.mjs';
 import { icon } from '../icons.mjs';
 import { renderNeedsGit, channelBadge } from '../plugins-view.mjs';
 import { engineLabel } from '../../../src/shared/engine-switch.mjs';
@@ -30,7 +31,7 @@ const ROW = {
   },
   mcpServers: (s) => ({ title: s.name, mono: true, meta: `MCP server · ${s.type} · ${s.command || s.url}` }),
   models: (m) => ({ title: m.label || m.id, mono: false,
-    meta: `Model · ${m.id}${m.engine && m.engine !== 'claude' ? ` · ${engineLabel(m.engine)}` : ''}${m.baseUrl ? ` · routes to ${m.baseUrl}` : ''}` }),
+    meta: `Model · ${m.id}${m.engine && !isDefaultHarness(m.engine) ? ` · ${engineLabel(m.engine)}` : ''}${m.baseUrl ? ` · routes to ${m.baseUrl}` : ''}` }),
   agents: (a) => {
     const forms = list(a.forms);
     const types = list(a.fileTypes);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { HARNESS_FACTS, harnessNames, factsOf, harnessesWhere, defaultHarness } from '../src/shared/harness/index.mjs';
 import * as harness from '../src/shared/harness/index.mjs';
 import { COPILOT_PROVIDER } from '../src/shared/providers.mjs';
-import { ENGINES, SESSION_SUBAGENTS_VERIFIED } from '../src/shared/engine-switch.mjs';
+import { ENGINES, SESSION_SUBAGENTS_VERIFIED, SIGN_IN_ENGINE_NAMES } from '../src/shared/engine-switch.mjs';
 import * as modelEnv from '../src/core/model-env.mjs';
 import { HARNESS_EFFORTS, SIGNIN_LABELS } from '../src/shared/connections.mjs';
 import * as specs from '../src/core/engines/cli-specs.mjs';
@@ -119,6 +119,13 @@ const NAME_HELPERS = [
   ['hasHookTelemetry', (n) => n === 'claude'],
   ['namesOwnModels', (n) => n === 'copilot'],
   ['chatUnverified', (n) => n === 'cursor'],
+  ['shortLabelOf', (n) => (n === 'codex' ? 'Codex' : null)],
+  ['hasRoleDefaults', (n) => n === 'claude' || n === 'codex'],
+  // Both replace `SIGN_IN_ENGINE_NAMES.includes(n) || n === 'copilot'`: where an empty role runs the tool's own default
+  // model, and where a connection to the harness has no endpoint fields.
+  ['runsOwnDefaultModel', (n) => SIGN_IN_ENGINE_NAMES.includes(n) || n === 'copilot'],
+  ['reachesNoEndpoint', (n) => SIGN_IN_ENGINE_NAMES.includes(n) || n === 'copilot'],
+  ['reachesEndpointItself', (n) => n === 'codex'],
   ['brokerSigns', (n) => n === 'claude'],
   ['vendorOf', (n) => (n === 'claude' ? 'anthropic' : n === 'codex' ? 'openai' : null)],
   ['loadsClaudeRules', (n) => !n || n === 'claude'],

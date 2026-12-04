@@ -3,6 +3,7 @@
 export default Object.freeze({
   name: 'gemini',
   label: 'Gemini CLI',
+  shortLabel: null,
   beta: true,
   models: true,
   cost: false,

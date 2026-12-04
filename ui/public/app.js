@@ -88,6 +88,8 @@ const state = {
 const GROUP_PAGE = { host: null, route: '', id: '', tab: 'runs', featureId: '', gone: false, failed: false, resolving: false, reentered: false, paintQueued: false, unmarked: 0, stackedOnly: false, feature: null, requirements: false, plain: false, featureSeq: 0, featureApplied: 0, memberKey: '', memberPending: '', memberFailed: '', at: '', focus: '' };
 
 import { icon, runIcon, setRunButton, RUN_ICON } from './icons.mjs';
+import { COPILOT_PROVIDER } from '../../src/shared/providers.mjs';
+import { isDefaultHarness, takesModelEfforts, keepsOwnJobKeys, shortLabelOf } from '../../src/shared/harness/index.mjs';
 import { subagentAliasLabel, subagentAliasTitle, roleOf, ROLE_LABELS, toolDecidesText } from '../../src/shared/model-roles.mjs';
 import { HELPER_JOBS } from '../../src/shared/model-jobs.mjs';
 import { remoteOnlyNames } from './source-branch-picker.mjs';
@@ -4471,7 +4473,7 @@ function emptyStepRole(row) {
   const eff = state.runDefaults?.effectiveRoles?.[engine]?.[role];
   if (!eff || !role) return null;
   const m = eff.model ? modelById(eff.model) : null;
-  return { kind: eff.source, role: ROLE_LABELS[role], label: m ? m.label : (eff.model || ''), tool: engine === 'codex' ? 'Codex' : engineLabel(engine) };
+  return { kind: eff.source, role: ROLE_LABELS[role], label: m ? m.label : (eff.model || ''), tool: shortLabelOf(engine) ?? engineLabel(engine) };
 }
 /** The sentence a model-less step reads as on the run card (#1450): never the silent "CLI default". */
 function emptyStepText(row) {
@@ -5237,7 +5239,7 @@ function renderAgentRows(rows) {
     // Only a step on Claude Code has a sub-agent model to pick: Codex has its own spawn_agent, Copilot's sub-agents run on the
     // node's own model, OpenCode's investigator runs on the node's model, and Cursor, Gemini CLI, Goose and Qwen Code have none.
     // A row pinned to a harness runs there whatever the run's; a pick made here hides or shows it with the save's re-render.
-    if ((row.engine || state.engine) !== 'claude') sWrap.hidden = true;
+    if (!isDefaultHarness(row.engine || state.engine)) sWrap.hidden = true;
     if (row.askQuestions !== null && row.askQuestions !== undefined) {
       const lockWhy = row.questionsLocked ? (row.askQuestions ? 'Always on for this agent' : 'Always off for this agent') : null;
       const q = makeSwitch(document, { label: 'Questions', ariaLabel: `${row.label} questions`, checked: !!row.askQuestions,
@@ -5438,7 +5440,7 @@ function setRunEngine(engine) {
   // An engine the instance never starts (the credential broker is on) is not preselected: New pipeline falls back to Claude.
   state.engine = ENGINE_NAMES.includes(engine) && engineLock(engine) === null ? engine : 'claude';
   if (el.engineSelect) el.engineSelect.value = state.engine;
-  keepVisible(document.getElementById('engine-row'), state.engine !== 'claude');   // Simple shows a non-Claude engine
+  keepVisible(document.getElementById('engine-row'), !isDefaultHarness(state.engine));   // Simple shows a non-Claude engine
   paintEngineHints();
   paintSessionNotes();
   paintRunExecEnv();
@@ -5539,7 +5541,7 @@ function paintSessionNotes(next) {
     verified: mock ? { [state.engine]: true } : SESSION_SUBAGENTS_VERIFIED }) : [];
   box.replaceChildren(...notes.map((t) => Object.assign(document.createElement('p'), { className: 'rs-session-note', textContent: t })));
   box.hidden = !notes.length;
-  keepVisible(box, state.engine !== 'claude' && notes.length > 0);   // Simple keeps a non-Claude engine on screen: and why its steps run apart
+  keepVisible(box, !isDefaultHarness(state.engine) && notes.length > 0);   // Simple keeps a non-Claude engine on screen: and why its steps run apart
 }
 onFlagChange('sessionGroups', () => paintSessionNotes());
 function paintEngineHints() {
@@ -10369,7 +10371,7 @@ function paintWsHeader(screen, w) {
   if (stale) stale.hidden = !(Array.isArray(w.exists) && w.exists.some((e) => !e));
   const label = screen.querySelector('.ws-scan-model-label');
   const sp = w.scanModels;
-  if (label) label.textContent = sp ? `Scan: ${sp.scanModel}${sp.engine && sp.engine !== 'claude' ? ` · ${engineChoiceLabel(sp.engine)}` : ''}` : 'Set scan model';
+  if (label) label.textContent = sp ? `Scan: ${sp.scanModel}${sp.engine && !isDefaultHarness(sp.engine) ? ` · ${engineChoiceLabel(sp.engine)}` : ''}` : 'Set scan model';
   const meta = screen.querySelector('.pd-meta .ws-projects');
   if (meta) {
     const known = (peekTmScopes()?.workspaces || []).find((x) => x.id === w.id);
@@ -11448,7 +11450,7 @@ function paintScanEffort(ids, keep, catalog, engine = 'claude') {
   const se = document.getElementById(ids.scanEffort);
   if (!sm || !se) return;
   const m = catalog.find((x) => x && x.id === sm.value);
-  const efforts = m ? (engine === 'claude' ? (Array.isArray(m.efforts) ? m.efforts : []) : effortsOn(m, engine)) : (keep ? [keep] : []);
+  const efforts = m ? (takesModelEfforts(engine) ? (Array.isArray(m.efforts) ? m.efforts : []) : effortsOn(m, engine)) : (keep ? [keep] : []);
   se.innerHTML = '';
   if (!efforts.length) se.appendChild(option('', '(model default)'));
   for (const e of efforts) se.appendChild(option(e, e));
@@ -11636,7 +11638,7 @@ async function changeWsScanModel(w) {
   if (!w) return;
   const p = w.scanModels;
   const agents = p && p.agentModel ? `${p.agentModel} · ${p.agentEffort}` : 'project agents on the scan model';
-  const on = p && p.engine && p.engine !== 'claude' ? ` on ${engineLabel(p.engine)}` : '';
+  const on = p && p.engine && !isDefaultHarness(p.engine) ? ` on ${engineLabel(p.engine)}` : '';
   const pick = await scanModelPrompt({
     title: 'Scan model', canClear: true, okLabel: 'Save',
     message: p
@@ -11927,7 +11929,7 @@ async function paintWizardModels() {
   wizEngineTouched = false;
   const shown = scanEngineShown({ settingsPick: data.workspaceScan, runEngine: data.runEngine });
   // Off Claude the server resolves its own fallbacks and answers 428 when none fits (that marks the pick needed).
-  wizScanPickNeeded = shown === 'claude' ? !data.workspaceScanFromRole : false;
+  wizScanPickNeeded = isDefaultHarness(shown) ? !data.workspaceScanFromRole : false;
   let pick = scanModelsFrom(data);
   // A stored scan model that left the catalog is never offered as this scan's pick: the scan
   // route checks a SENT pick strictly (400), so it would refuse every scan. Start from the
@@ -16661,7 +16663,7 @@ function buildRunBody() {
     // ticked, so a Claude run's body stays byte-identical.
     // The engine shown is the engine that runs: Claude goes unsent only when the default is KNOWN
     // to be Claude (a failed or stale defaults read must not let the server pick a Codex default).
-    engine: state.engine !== 'claude' ? state.engine : (state.runDefaults?.engine?.value === 'claude' ? undefined : 'claude'),
+    engine: !isDefaultHarness(state.engine) ? state.engine : (isDefaultHarness(state.runDefaults?.engine?.value) ? undefined : 'claude'),
     pr: runPrFields().body(),   // only a value the person changed from the setting
     // Whatever the run's own engine: a step may be pinned to a harness that needs the consent (the box shows only beside
     // an overridable refusal and is cleared per attempt).
@@ -16905,7 +16907,7 @@ el.form.addEventListener('submit', async (e) => {
       if (!res.ok && data && data.code === 'engine-refused') {
         startSubmitInFlight = false;
         showEngineRefusal(data);
-        return notStarted(data.overridable ? (state.engine !== 'claude' ? 'Tick Allow unguarded to run anyway, or pick Claude.' : 'Tick Allow unguarded to run anyway.') : (data.error || 'The engine cannot run this.'));
+        return notStarted(data.overridable ? (!isDefaultHarness(state.engine) ? 'Tick Allow unguarded to run anyway, or pick Claude.' : 'Tick Allow unguarded to run anyway.') : (data.error || 'The engine cannot run this.'));
       }
       // Signed out with nothing else to run on: the sign-in steps, not a paused run.
       if (res.status === 409 && data && data.code === 'claude-signed-out') {
@@ -21003,7 +21005,7 @@ async function saveHideBuiltinModels(cb) {
   try {
     const res = await fetch('/api/settings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(engine === 'claude' ? { hideBuiltinModels: wanted } : { hideBuiltinEngines: { [engine]: wanted } }),
+      body: JSON.stringify(keepsOwnJobKeys(engine) ? { hideBuiltinModels: wanted } : { hideBuiltinEngines: { [engine]: wanted } }),
     });
     const data = await safeJson(res);
     if (!res.ok) { cb.checked = !wanted; return setModelsMsg(data.error || `HTTP ${res.status}`, 'err'); }
@@ -21669,7 +21671,7 @@ function stopCopilotPoll() { if (copilotPollTimer) { clearTimeout(copilotPollTim
  *  values only (providerEdits), so no host is parsed here: ghe-host.mjs stays the one parser. */
 function copilotRowEdited() {
   const root = providerRoot();
-  return !!root && providerEdits(root).some((e) => e.row === 'copilot');
+  return !!root && providerEdits(root).some((e) => e.row === COPILOT_PROVIDER);
 }
 
 /** Sign in. The server signs in on the SAVED host, and the token commit re-checks it, so an unsaved row is saved first
@@ -21741,7 +21743,7 @@ async function copilotSignOutFlow() {
 // `onError(message)`, when given, shows a refused Save in the row's own place instead of the card's alert.
 async function patchProviderFlow(name, body, { btn = null, onError = null } = {}) {
   setProviderMsg(name, '');
-  const wasConnected = name === 'copilot' && !!(mvState.providers && mvState.providers.copilot && mvState.providers.copilot.connected);
+  const wasConnected = name === COPILOT_PROVIDER && !!(mvState.providers && mvState.providers.copilot && mvState.providers.copilot.connected);
   const r = await withButton(btn, async () => {
     const res = await fetch(`/api/providers/${encodeURIComponent(name)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await safeJson(res);
@@ -21897,7 +21899,7 @@ async function testProviderFlow(btn) {
   const name = btn.dataset.provider;
   // What the user is LOOKING at, not what is stored: an unsaved base URL or key is tested as typed,
   // and a local endpoint therefore answers for itself instead of for api.openai.com.
-  const typed = (name === 'copilot' ? null : collectProviderRow(providerRoot(), name)) || {};
+  const typed = (name === COPILOT_PROVIDER ? null : collectProviderRow(providerRoot(), name)) || {};
   // The OpenRouter row is not an upstream provider, so the shared labels do not name it.
   const label = name === 'openrouter' ? 'OpenRouter' : PROVIDER_LABELS[name] || name;
   setProviderMsg(name, '');
@@ -22210,7 +22212,7 @@ function showAddList() {
   showModelScreen(card, { ...addScreenParts(card), focus: provider === 'openai' ? '.mimp-base' : '.mimp-filter' });
   if (plan.kind !== 'list') return;
   if (dlg.list.payload) mountAddSheet(card, dlg.list.payload);
-  else if (plan.source === 'copilot' || plan.auto || plan.source === 'opencode') void listAddModels();
+  else if (plan.source === COPILOT_PROVIDER || plan.auto || plan.source === 'opencode') void listAddModels();
 }
 
 /** Draw a listed payload into step 2: the sheet without its own title, note, buttons and message (the screen has them),
@@ -22353,7 +22355,7 @@ function addFixFlow(btn) {
   const row = btn.dataset.row;
   if (!row) return;
   closeModelEditorDialog();
-  if (row === 'copilot') openSetup({ entry: 'fix', step: 'access' });
+  if (row === COPILOT_PROVIDER) openSetup({ entry: 'fix', step: 'access' });
   else goToProviders(row);
 }
 
@@ -22688,7 +22690,7 @@ if (el.providersList) {
     else if (t.classList.contains('mv-pv-save') && t.dataset.provider === 'openrouter') {
       const body = collectOpenRouterRow(t.closest('.mv-or-row'));
       if (body) patchProviderFlow('openrouter', body, { btn: t });
-    } else if (t.classList.contains('mv-pv-save') && t.dataset.provider === 'copilot') copilotSaveFlow(t);
+    } else if (t.classList.contains('mv-pv-save') && t.dataset.provider === COPILOT_PROVIDER) copilotSaveFlow(t);
     else if (t.classList.contains('mv-pv-save')) {
       const body = collectProviderRow(providerRoot(), t.dataset.provider);
       if (body) patchProviderFlow(t.dataset.provider, body, { btn: t });
@@ -22780,7 +22782,7 @@ function onModelsToolbarClick(t) {
   }
   if (t.classList.contains('mdl-fix') && t.dataset.row) {
     // Copilot signs in inside the setup assistant (AC-4.5); a key is set on its Providers row.
-    if (t.dataset.row === 'copilot') openSetup({ entry: 'fix', step: 'access' });
+    if (t.dataset.row === COPILOT_PROVIDER) openSetup({ entry: 'fix', step: 'access' });
     else goToProviders(t.dataset.row);
     return true;
   }
@@ -22946,7 +22948,7 @@ function onModelsConnChange(ev) {
     const conn = editorEl.querySelector('.mv-conn');
     // conn.dataset.provider: the provider it stores (OpenRouter's is openai), '' off a provider.
     const provider = conn && connectionWhere(conn) === 'provider' ? conn.dataset.provider : '';
-    if (provider === 'copilot' && (editorEl.querySelector('.mv-cost-mode-rb:checked')?.value || 'cli') === 'cli') {
+    if (provider === COPILOT_PROVIDER && (editorEl.querySelector('.mv-cost-mode-rb:checked')?.value || 'cli') === 'cli') {
       setModelCost(editorEl, { free: true });
     }
 }
@@ -42966,12 +42968,12 @@ function paintClaudeSetupStatus() {
   if (!gs.status) return;
   const ok = !!gs.status.steps.claude;
   if (ok) for (const restore of [...claudeSignedOutHints.values()]) restore();
-  if (setupDlg.engine === 'claude') paintEngineSetupStatus();
+  if (isDefaultHarness(setupDlg.engine)) paintEngineSetupStatus();
 }
 function paintEngineSetupStatus() {
   const box = document.getElementById('engine-setup-status');
   if (!box || !setupDlg.engine) return;
-  if (setupDlg.engine === 'claude') {
+  if (isDefaultHarness(setupDlg.engine)) {
     if (!gs.status) return;
     const c = gs.status.claude || {};
     const ok = !!gs.status.steps.claude;
@@ -43029,14 +43031,14 @@ async function recheckEngineSetup({ manual = true } = {}) {
   setupDlg.asking = engine;
   if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
   let r = { ok: false, error: 'network error' };
-  try { r = engine === 'claude' ? await loadOnboarding({ recheck: true }) : await loadEngineSetup(engine, { recheck: manual }); } finally {
+  try { r = isDefaultHarness(engine) ? await loadOnboarding({ recheck: true }) : await loadEngineSetup(engine, { recheck: manual }); } finally {
     if (setupDlg.asking === engine) setupDlg.asking = null;
     if (btn && setupDlg.engine === engine) { btn.disabled = false; btn.textContent = 'Check again'; }
   }
   if (setupDlg.engine !== engine) return;
   const c = gs.status?.claude || {};
   if (!r.ok) setupDlg.checked = `Couldn't check just now: ${r.error}`;
-  else if (manual && engine === 'claude') setupDlg.checked = gs.status?.steps?.claude ? 'Checked just now: signed in.' : c.auth ? 'Checked just now: still not signed in.' : 'Checked just now: still not found.';
+  else if (manual && isDefaultHarness(engine)) setupDlg.checked = gs.status?.steps?.claude ? 'Checked just now: signed in.' : c.auth ? 'Checked just now: still not signed in.' : 'Checked just now: still not found.';
   else if (manual) setupDlg.checked = setupCheckedLine(setupDlg.status);
   paintEngineSetupStatus();
 }

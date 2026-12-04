@@ -3,6 +3,7 @@
 // Ready / Not ready, and the picked one has an ink edge and a tick disc. Pure DOM: `doc` is injected and nothing is
 // fetched. Step 1 of Add model draws them, and the Jobs tab will. A caller reads the pick from aria-pressed.
 import { MODEL_ENGINE_NAMES, engineLabel, isBetaEngine } from '../../../src/shared/engine-switch.mjs';
+import { isDefaultHarness } from '../../../src/shared/harness/index.mjs';
 import { markTile } from './brand-marks.mjs';
 import { notReadyWord } from './harness-state.mjs';
 
@@ -72,7 +73,7 @@ export function renderHarnessTiles(doc, { engines = null, picked = 'claude', def
   };
 
   for (const name of MODEL_ENGINE_NAMES) {
-    const best = name === 'claude';
+    const best = isDefaultHarness(name);
     const row = rows.get(name);
     const ready = known && !!row?.ready;
     const tile = el(doc, 'button', 'mdl-hx-t');

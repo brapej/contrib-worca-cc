@@ -5,6 +5,7 @@
 // innerHTML for content anywhere in this file (the markdown renderer owns the
 // only sanitized-HTML path).
 import { openScheduleSheet, browserTimeZone } from './schedule-sheet.mjs';
+import { isDefaultHarness, namesOwnModels, takesModelEfforts } from '../../src/shared/harness/index.mjs';
 import { chooseSyncRefusal, sourceRefNote } from './branch-sync.mjs';
 import { formatInstant, describeRule } from '../../src/shared/schedule/recurrence.mjs';
 import { createThreadModel } from './ask-model.mjs';
@@ -3425,7 +3426,7 @@ export function createAskPanel({ doc, win, fetch, sendWs, confirm, getPageContex
    * (claude-sonnet, gpt, gemini, …), so the newest of each is up front. Anything else shares one 'other' bucket.
    */
   function familyKey(m) {
-    if ((m.engine || 'claude') === 'copilot' && m.id.startsWith('copilot/')) {
+    if (namesOwnModels(m.engine) && m.id.startsWith('copilot/')) {
       return `copilot:${(m.id.slice('copilot/'.length).match(/^[a-z]+(?:-[a-z]+)*/) || ['other'])[0]}`;
     }
     const fam = (m.id.match(/^claude-(opus|fable|sonnet|haiku)-/) || [])[1];
@@ -4756,7 +4757,7 @@ export function createAskPanel({ doc, win, fetch, sendWs, confirm, getPageContex
   /** The harness a row runs on: its pick's own (`engine`, a pinned pick), else the run's default harness. */
   const rowHarness = (lane, row) => laneEffective(lane, row).engine || lane.engine;
   /** The pills a harness shows: Claude Code's from /api/config (as before), every other harness's own list. */
-  const harnessEfforts = (lane, h) => (h === 'claude' ? (lane.claudeEfforts.length ? lane.claudeEfforts : [...HARNESS_EFFORTS.claude]) : [...(HARNESS_EFFORTS[h] || [])]);
+  const harnessEfforts = (lane, h) => (takesModelEfforts(h) ? (lane.claudeEfforts.length ? lane.claudeEfforts : [...HARNESS_EFFORTS.claude]) : [...(HARNESS_EFFORTS[h] || [])]);
   const modelEntry = (lane, id) => (id ? lane.allModels.find((m) => m && m.id === id) || null : null);
   /** Where the card's run executes with "Default" picked: the saved run.execEnv, except a saved remote default on a run
    *  no remote backend takes (an engine no sandbox runs, a workspace run), which the server runs locally (resolveRunExecEnv). */
@@ -4855,7 +4856,7 @@ export function createAskPanel({ doc, win, fetch, sendWs, confirm, getPageContex
       const hit = lane.allModels.find((m) => m && typeof m.id === 'string' && runsOn(m, lane.engine) && m.id.toLowerCase() === p.model.toLowerCase());
       if (!hit) continue;                                    // left the catalog since the proposal
       const patch = { model: hit.id, effort: (hit.efforts || []).includes(effort) ? effort : '', engine: '' };
-      if (lane.engine === 'claude' && typeof p.subagentModel === 'string' && lane.subagentModels.includes(p.subagentModel)) patch.subagentModel = p.subagentModel;
+      if (isDefaultHarness(lane.engine) && typeof p.subagentModel === 'string' && lane.subagentModels.includes(p.subagentModel)) patch.subagentModel = p.subagentModel;
       laneSet(lane, row, patch);
       lane.proposed[row.nodeId] = { model: patch.model, effort: patch.effort, reason: typeof p.reason === 'string' ? p.reason : '', facts: typeof p.facts === 'string' ? p.facts : '' };
     }
@@ -5162,7 +5163,7 @@ export function createAskPanel({ doc, win, fetch, sendWs, confirm, getPageContex
       subSel.title = 'Model for the sub-agents this node spawns (needs fan-out)';
       subSel.addEventListener('change', () => { laneSet(lane, row, { subagentModel: subSel.value }); renderLane(laneSec, lane, lc); });
       subWrap.appendChild(subSel);
-      if (harness === 'claude') l2.appendChild(subWrap);   // §6: sub-agents are Claude Code only; a step on Codex or Cursor has none
+      if (isDefaultHarness(harness)) l2.appendChild(subWrap);   // §6: sub-agents are Claude Code only; a step on Codex or Cursor has none
       if (row.askQuestions !== null) {
         l2.appendChild(rpSwitch('questions', 'Questions', c.askQuestions, row.questionsLocked, (v) => { laneSet(lane, row, { askQuestions: v }); renderLane(laneSec, lane, lc); }, lane.editable));
       }
@@ -6485,7 +6486,7 @@ export function createAskPanel({ doc, win, fetch, sendWs, confirm, getPageContex
     const lvTag = (node, min, keep) => { node.dataset.minLevel = min; if (keep) node.dataset.levelKeep = '1'; return node; };
     lvTag(guardField, 'advanced', !!card.guardrailsId && card.guardrailsId !== 'permissive');
     lvTag(seg, 'advanced', card.target === 'workspace' || card.target === 'none');
-    lvTag(engineField, 'advanced', !!card.engine && card.engine !== 'claude');
+    lvTag(engineField, 'advanced', !!card.engine && !isDefaultHarness(card.engine));
     lvTag(execEnvField, 'advanced', !!card.execEnv && card.execEnv !== 'local');
     wfRow.append(wfField, engineField, execEnvField, guardField);
     targetSec.appendChild(wfRow);

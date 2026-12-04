@@ -4,6 +4,7 @@
 // and a pick is sent with its engine unless it is an untouched Claude pick (the server reads an engine-less pick
 // as Claude, and such a pick follows the default run engine).
 import { ENGINE_NAMES, engineChoiceLabel, engineLabel, pinsSubagentModel } from '../../src/shared/engine-switch.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { runsOn } from '../../src/shared/connections.mjs';
 
 const knownEngine = (e) => typeof e === 'string' && ENGINE_NAMES.includes(e);
@@ -58,7 +59,7 @@ export function scanPickToSend({ read, engineTouched = false, storedPick = null 
     agentModel: agents ? read.agentModel : null, agentEffort: agents ? read.agentEffort : null,
   };
   const storedEngine = !!storedPick && typeof storedPick.engine === 'string' && !!storedPick.engine;
-  if (engineTouched || storedEngine || engine !== 'claude') out.engine = engine;
+  if (engineTouched || storedEngine || !isDefaultHarness(engine)) out.engine = engine;
   return out;
 }
 

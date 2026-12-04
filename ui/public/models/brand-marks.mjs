@@ -4,6 +4,7 @@
 // plugin's model the Marketplace bag on a gradient picked from the plugin's name. A vendor is worked out from the
 // model's ids and name, never stored.
 import { icon } from '../icons.mjs';
+import { defaultHarness, vendorOf as harnessVendor } from '../../../src/shared/harness/index.mjs';
 
 /** Engine → icon slug of the pack. */
 export const HARNESS_MARKS = Object.freeze({
@@ -141,8 +142,8 @@ export function vendorOf(model) {
     if (isVendor(key)) return key;
   }
   if (!m.upstream && Object.keys(m.env || {}).length === 0) {
-    if ((!m.engine || m.engine === 'claude') && id.startsWith('claude-')) return 'anthropic';
-    if (m.engine === 'codex') return 'openai';
+    if (harnessVendor(m.engine || defaultHarness()) === 'anthropic' && id.startsWith('claude-')) return 'anthropic';
+    if (harnessVendor(m.engine) === 'openai') return 'openai';
   }
   const base = withoutCopies(id).toLowerCase();
   const shown = withoutCopies(String(m.label ?? ''));

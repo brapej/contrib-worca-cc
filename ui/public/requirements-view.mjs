@@ -11,6 +11,7 @@
 //   view.destroy()
 
 import { gitOn, onGitChange, GIT_MISSING_TEXT } from './git-gate.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { makeSwitch } from './switch.mjs';
 import { icon as sharedIcon, runIcon } from './icons.mjs';
 import { openRunSetupOverlay, RUN_IN_PROGRESS_TEXT } from './run-setup-overlay.mjs';
@@ -178,7 +179,7 @@ function readRange(kinds, estimates) {
 const privacyNote = (interview, id = null) => {
   const i = interview && interview.default ? interview.default : interview;
   const name = (i && (i.label || i.model)) || 'the interview model';
-  const words = i && i.engine && i.engine !== 'claude' ? otherHarnessPrivacy(name, engineLabel(i.engine))
+  const words = i && i.engine && !isDefaultHarness(i.engine) ? otherHarnessPrivacy(name, engineLabel(i.engine))
     : `Worca sends each file to ${name} to read it. Text is checked for keys and passwords first; images and PDFs go as they are.`;
   return h('p', { class: 'hint req-files-privacy', id }, icon(ICONS.info, { size: 14 }), h('span', { text: words }));
 };

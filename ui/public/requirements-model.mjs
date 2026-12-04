@@ -3,6 +3,7 @@
 // (and, in Task 12, the feature page). Every function takes the document, so jsdom tests drive them directly. Classes only:
 // colours and spacing live in requirements.css.
 import { effortsOn, runsOn } from '../../src/shared/connections.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { engineLabel } from '../../src/shared/engine-switch.mjs';
 import { appendModelGroups } from './model-options.mjs';
 import { lockEngineOptions } from './engine-locks.mjs';
@@ -43,7 +44,7 @@ const costs = (est, repo) => {
 
 /** The line under the harness choice (board 2): what the harness can and can't do. */
 export function harnessLine(engine, harness) {
-  if (!engine || engine === 'claude') return null;
+  if (!engine || isDefaultHarness(engine)) return null;
   const name = engineLabel(engine);
   return harness && harness.repo === false ? `${name} can't read the repo. Files go to it as text.` : `${name} reads the repo read-only. Files go to it as text.`;
 }

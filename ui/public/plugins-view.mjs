@@ -5,6 +5,7 @@
 // endpoint calls, the modal shell, and mounting; node:test drives these via jsdom.
 
 import { engineLabel } from '../../src/shared/engine-switch.mjs';
+import { isDefaultHarness } from '../../src/shared/harness/index.mjs';
 import { addVaultNote } from './settings/secret-vault-note.mjs';
 function h(doc, tag, cls, text) {
   const n = doc.createElement(tag);
@@ -96,7 +97,7 @@ export function renderInstallConsent(entry, inventory, { doc = globalThis.docume
     for (const m of inv.models) {
       const row = h(doc, 'div', 'pl-consent-row', `${m.label || m.id} `);
       row.appendChild(h(doc, 'span', 'mono', `(${m.id})`));
-      if (m.engine && m.engine !== 'claude') row.appendChild(h(doc, 'span', 'badge blue pl-engine', engineLabel(m.engine)));
+      if (m.engine && !isDefaultHarness(m.engine)) row.appendChild(h(doc, 'span', 'badge blue pl-engine', engineLabel(m.engine)));
       if (m.baseUrl) row.appendChild(h(doc, 'span', 'pl-secret pl-baseurl', ` routes to: ${m.baseUrl}`));
       if ((m.envKeys || []).length) row.appendChild(h(doc, 'small', 'hint', ` env: ${m.envKeys.join(', ')}`));
       models.appendChild(row);

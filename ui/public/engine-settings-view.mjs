@@ -1,4 +1,5 @@
 import { icon } from './icons.mjs';
+import { isDefaultHarness, probesSignIn, runsOwnDefaultModel, shortLabelOf } from '../../src/shared/harness/index.mjs';
 import { jobRow } from '../../src/shared/model-jobs.mjs';
 import { renderInheritField, readDirtyFields, readInheritField, inheritText, formatPair } from './inherit-field.mjs';
 import { engineLabel, engineChoiceLabel, isBetaEngine, ENGINE_NAMES, MODEL_ENGINE_NAMES, SIGN_IN_ENGINE_NAMES, CHAT_ENGINE_NAMES, ENGINES } from '../../src/shared/engine-switch.mjs';
@@ -155,7 +156,7 @@ export function renderEngineSection(host, options) {
     // Advanced has no switch: the tab names its engine. Expert's switch already does (style.css hides this there).
     const heading = doc.createElement('h3'); heading.className = 'engine-card-name'; heading.textContent = engineLabel(engine); if (isBetaEngine(engine)) { const beta = doc.createElement('span'); beta.className = 'flag-chip flag-chip-beta beta-badge'; beta.textContent = 'Beta'; heading.append(beta); } card.append(heading);
     // A non-Claude tab's readiness line (GET /api/engines): empty, so hidden (models/engine-status.css), until a caller fills it.
-    if (engine !== 'claude') { const status = doc.createElement('small'); status.className = 'engine-card-status'; card.append(status); }
+    if (!isDefaultHarness(engine)) { const status = doc.createElement('small'); status.className = 'engine-card-status'; card.append(status); }
     if (options.notes?.[engine]) { const note = doc.createElement('small'); note.className = 'hint engine-card-note'; note.textContent = options.notes[engine]; card.append(note); }
     // options.modelRoles: the saved roles ({ claude: { everyday: {model, effort} } }). A row with no value of its own and
     // nothing inherited from a team or project layer falls back to its role ("From Everyday tasks · Sonnet 5.5").
@@ -175,7 +176,7 @@ export function renderEngineSection(host, options) {
     if (jobs.length) {
       const helpers = jobs.map((job) => row(utilityId(engine, job), JOB_LABELS[job] || job, options.defaultLabels?.[engine] || (engine === 'codex' ? `${engineLabel('codex')}'s default model (GPT-5.6 Sol)` : 'the default model'), JOB_HINTS[job]));
       card.append(slotTable(doc, 'engine-helpers', 'Helper jobs', helpers, { what: 'helper job', from, onTest: options.onTest }));
-    } else if (SIGN_IN_ENGINE_NAMES.includes(engine) || engine === 'copilot') {
+    } else if (runsOwnDefaultModel(engine)) {
       const sec = doc.createElement('section'); sec.className = 'engine-slots engine-helpers';
       const bar = doc.createElement('div'); bar.className = 'engine-slot-bar'; bar.append(Object.assign(doc.createElement('h4'), { textContent: 'Helper jobs' }));
       sec.append(bar, Object.assign(doc.createElement('small'), { className: 'hint engine-slot-rest', textContent: helpersNote(engine) }));
@@ -184,7 +185,7 @@ export function renderEngineSection(host, options) {
     // options.designEngines: the engines Design builds on, while the design flag is on. Lead and builders, each
     // falling back to its role (Deep thinking, Everyday tasks) and then the engine's default model.
     if ((options.designEngines || []).includes(engine)) {
-      const dflt = SIGN_IN_ENGINE_NAMES.includes(engine) || engine === 'copilot' ? `${engineLabel(engine)}'s default model` : (options.defaultLabels?.[engine] || (engine === 'codex' ? "Codex's default model (GPT-5.6 Sol)" : 'the default model'));
+      const dflt = runsOwnDefaultModel(engine) ? `${engineLabel(engine)}'s default model` : (options.defaultLabels?.[engine] || (engine === 'codex' ? "Codex's default model (GPT-5.6 Sol)" : 'the default model'));
       const rows = ['lead', 'builder'].map((role) => row(designRowId(engine, role), DESIGN_ROW_LABELS[role], dflt, DESIGN_ROW_HINTS[role]));
       card.append(slotTable(doc, 'engine-design', 'Design', rows, { what: 'Design agent', from, onTest: options.onTest }));
     }
@@ -246,12 +247,12 @@ export function renderRolesSection(host, { roles = {}, catalog = [], engine = 'c
       // #1450: an empty role runs Worca's default on Claude Code (signed in or unknown) and Codex; elsewhere the tool decides.
       // With no default there (Claude Code signed out, or the default not in the catalog) an empty role has no model, and
       // its jobs refuse (model-roles.mjs roleUnsetMessage) until a model or "Let <tool> decide" is picked.
-      const dflt = roleDefaults && !(h === 'claude' && claudeAuth === 'signed-out') ? roleDefaults?.[h]?.[r]?.model : null;
-      const tool = h === 'codex' ? 'Codex' : engineLabel(h);
+      const dflt = roleDefaults && !(probesSignIn(h) && claudeAuth === 'signed-out') ? roleDefaults?.[h]?.[r]?.model : null;
+      const tool = shortLabelOf(h) ?? engineLabel(h);
       const refuses = !!roleDefaults && !dflt && WORCA_DEFAULT_HARNESSES.includes(h);
       const defaultLabel = !roleDefaults ? "each job's own default"
         : dflt ? `Worca's default (${catalog.find((m) => m?.id === dflt)?.label || dflt})`
-          : refuses ? (h === 'claude' && claudeAuth === 'signed-out' ? 'None: its jobs stop until you sign in or pick one' : 'None: its jobs stop until you pick one')
+          : refuses ? (probesSignIn(h) && claudeAuth === 'signed-out' ? 'None: its jobs stop until you sign in or pick one' : 'None: its jobs stop until you pick one')
             : toolDecidesText(engineLabel(h));
       const el = renderInheritField(doc, { id: `models.${h}.roles.${r}`, label: ROLE_LABELS[r], hint: ROLE_HINTS[r], kind: 'model', level: 'user', engine: h,
         catalog, efforts: ENGINE_EFFORTS[h], own: roles?.[h]?.[r], inherited: { value: undefined, source: 'default' }, defaultLabel,
@@ -344,7 +345,7 @@ export function renderAskEngineSection(host, { catalog = [], askEngine, askModel
   // says so instead of offering an empty model row. Copilot, Gemini CLI and Qwen Code: their rows are listed while the
   // credential broker is off (the CLI is never probed here); Gemini CLI and Qwen Code ship no model, so without one the
   // card says to add one.
-  const others = CHAT_ENGINE_NAMES.filter((e) => e !== 'claude');
+  const others = CHAT_ENGINE_NAMES.filter((e) => !isDefaultHarness(e));
   const offered = Object.fromEntries(others.map((e) => [e, catalog.some((m) => m && m.engine === e)]));
   // One sentence per reason, the engines named in a natural list; "new chats start on Claude" is said once at the end.
   const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
@@ -369,10 +370,10 @@ export function renderAskEngineSection(host, { catalog = [], askEngine, askModel
   // The chat models: an engine table like the Engine & models card's, one row per engine and always listed (no switch, nothing folded).
   const rows = [];
   for (const engine of ['claude', ...others]) {
-    if (engine !== 'claude' && !offered[engine]) continue;
+    if (!isDefaultHarness(engine) && !offered[engine]) continue;
     const id = `models.${engine}.ask`; const label = engineChoiceLabel(engine);
     rows.push({ id, label, set: askModels[engine] != null,
-      hint: engine === 'claude' ? null
+      hint: isDefaultHarness(engine) ? null
         : `On ${engineLabel(engine)} the per-turn cost cap is checked when a reply ends, and needs a model worca can price (its Models page price, or a list price worca knows).`,
       el: renderInheritField(doc, { id, label, kind: 'model', level: 'user', engine, catalog, efforts: ENGINE_EFFORTS[engine], own: askModels[engine], inherited: { value: defaults[engine] || undefined, source: 'default' } }) });
   }
