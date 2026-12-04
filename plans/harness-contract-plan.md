@@ -54,7 +54,7 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
 - Done since (branch feat/harness-contract): every caller builds a step request, every adapter reads one, and
   runClaude, claude-runner.mjs and legacy.mjs are gone (tests keep the old shape through test/helpers); the capability
   flags gave way to facts and plans; this.claude is this.harness and claudeOpts is harnessOpts; the Engines parts of
-  docs/models.md come from the facts. The harness-name list stops at 93 comparisons in 28 files, each with its reason:
+  docs/models.md come from the facts. The harness-name list stops at 94 comparisons in 29 files, each with its reason:
   facts cannot replace per-harness words, ids that are not harnesses, or one harness's own rule.
 - Left: the rest of 5e and 5f, the rest of 6.
 

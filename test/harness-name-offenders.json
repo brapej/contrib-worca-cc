@@ -26,5 +26,6 @@
  "ui/public/models/add-model-dialog.mjs": {"count":4,"why":"Add model from OpenCode's own list (`opencode models`): its source replaces the provider select."},
  "ui/public/models/jobs-model.mjs": {"count":2,"why":"Codex's default-model words on the Jobs page (K8)."},
  "ui/public/setup-assistant.mjs": {"count":5,"why":"'claude' here is the setup check id (detect.checks), not a harness comparison."},
- "ui/public/team-policy-view.mjs": {"count":1,"why":"Team policy's Codex effort scale (CODEX_EFFORTS), as in src/core/policy/registry.mjs."}
+ "ui/public/team-policy-view.mjs": {"count":1,"why":"Team policy's Codex effort scale (CODEX_EFFORTS), as in src/core/policy/registry.mjs."},
+ "ui/routes/chat/thread-cards.mjs": {"count":1,"why":"'claude' here is the Design gate card's decision word (build on Claude Code instead), checked beside 'allow' and 'cancel', not a harness name compared."}
 }

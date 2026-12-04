@@ -8,6 +8,7 @@
 import { buildChatReceipt } from '../chat/question.mjs';
 import { openEngineGateDialog } from './engine-gate-dialog.mjs';
 import { kindWord } from './library.mjs';
+import { isDefaultHarness } from '../../../src/shared/harness/index.mjs';
 
 const GATE_CODES = Object.freeze(['engine-gated', 'engine-refused']);
 const RECEIPTS = Object.freeze({ started: 'Design started', canceled: 'Not started', replaced: 'Replaced by a newer request' });
@@ -96,7 +97,7 @@ export function buildDesignGateCard(block, ctx) {
         reasons,
         notes: gate.notes,
         onAllow: () => { dialog = null; void post({ decision: 'allow', engine }); },
-        ...(engine !== 'claude' ? { onClaude: () => { dialog = null; void post({ decision: 'claude' }); } } : {}),
+        ...(!isDefaultHarness(engine) ? { onClaude: () => { dialog = null; void post({ decision: 'claude' }); } } : {}),
         onCancel: () => { dialog = null; },
       });
     }
