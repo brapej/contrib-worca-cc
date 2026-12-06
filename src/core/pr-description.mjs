@@ -12,6 +12,7 @@ import { runStep } from './harness/run-step.mjs';
 import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 import { resolveJobModel, modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { runsOn } from '../shared/connections.mjs';
 import { AUX_EFFORT, helperEngineFor } from './model-env.mjs';
@@ -173,6 +174,7 @@ export async function generatePrDescription(key, id, {
   const { text } = await runStepImpl(textCallRequest({
     harness: engine, cwd: dir, systemPrompt: prDescriptionSystemPrompt(forge), prompt, model: model || undefined,
     modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+    connection: gatewayConnectionFor(model, engine),   // A gateway model on another harness carries its connection (harness/connection.mjs).
     kind: 'aux',                      // credential broker: a short-lived token (broker-client.mjs)
     signal,
     onEvent: normalizingOnEvent((e) => {

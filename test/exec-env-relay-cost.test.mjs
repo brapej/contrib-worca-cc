@@ -179,6 +179,16 @@ test('a model the relay cannot price books at the fallback rate, never at the sa
   assert.equal(mixed.orch.state.steps[0].costUsd, 0.0141, 'the priced part as measured');
 });
 
+test('a model worca has no price for, on a local gateway spawn: the warning names the gateway, not a model relay', () => {
+  const unpriced = { messages: 1, byModel: { 'o9-pro-unlisted': { input_tokens: 1e6, output_tokens: 1e6 } } };
+  const gw = unitHarness('x:n_impl:1', null);
+  gw.orch._onAgentEvent('implementer', { type: 'result', costUsd: 0, relay: { ...unpriced, source: 'gateway' } }, gw.attr);
+  assert.ok(gw.logs.some((l) => l.level === 'warn' && /^worca's gateway: 1 model reply include/.test(l.text) && !/model relay/.test(l.text)), JSON.stringify(gw.logs));
+  const rest = unitHarness('x:n_impl:1', null);
+  rest.orch._onAgentEvent('implementer', { type: 'relayCost', ...unpriced, source: 'gateway' }, rest.attr);
+  assert.ok(rest.logs.some((l) => /^worca's gateway: /.test(l.text)), JSON.stringify(rest.logs));
+});
+
 test('calls no result covered are booked from the relay when the spawn ends; their open turns are not counted again', () => {
   const { orch, attr } = unitHarness('x:n_impl:1');
   orch._onAgentEvent('implementer', { type: 'usage', phase: 'message', parentId: null, messageId: 'm1', usage: { input_tokens: 2000, output_tokens: 1000 } }, attr);

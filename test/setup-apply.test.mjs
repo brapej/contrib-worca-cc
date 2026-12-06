@@ -378,13 +378,13 @@ test('a role on a model neither in the catalog nor imported is still refused, fi
   assert.equal(readFileSync(settingsPath(), 'utf8'), before);
 });
 
-test('a pending Copilot model on a Codex role is refused: Copilot imports run on Claude Code', async () => {
+test('a pending Copilot model on a Codex role is refused: Copilot imports run on Claude Code and OpenCode', async () => {
   seed({});
   const { deps } = fakeDeps({ checkModelRoles: realRoleCheck });
   await assert.rejects(planSetupApply({
     access: { copilot: { importModels: ['claude-opus-5.5'] } },
     models: { modelRoles: { codex: { deep: { model: 'copilot-claude-opus-5.5' } } } },
-  }, deps), (err) => err.field.startsWith('models.modelRoles') && /runs on Claude Code; this slot picks a model OpenAI Codex can run/.test(err.message));
+  }, deps), (err) => err.field.startsWith('models.modelRoles') && /runs on Claude Code and OpenCode — this slot picks a model OpenAI Codex can run/.test(err.message));
 });
 
 test('a failed import marks its role tests not run and offers Retry from the import', async () => {

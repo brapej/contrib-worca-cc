@@ -332,6 +332,7 @@ test('every SETTINGS_POST_KEYS key is exempt from the legacy "no known key clear
       runEngine: null, stepModels: {}, utilityModels: {},   // cascading settings (Plan 2a): null / {} change nothing
       designModels: {},                                      // Models › Engines › Design: {} changes nothing
       modelRoles: {},                                        // Models › Roles: {} changes nothing
+      helperHarness: null,                                   // Models › Jobs › Helper jobs: null clears (already clear)
       execEnv: null, e2bMaxSandboxes: null, e2bMaxWaitMin: null,   // the execution environment (docs/e2b.md): null clears
       dockerMaxSandboxes: null, dockerMaxWaitMin: null, dockerSandbox: null,   // the Local sandbox (Docker) limits (docs/local-sandbox.md)
       askEngine: null, askModels: {},                        // Chat's engine (Plan 2b, D17): null / {} change nothing

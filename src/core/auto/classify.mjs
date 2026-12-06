@@ -11,6 +11,7 @@ import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy, mcpServersOf } from '../harness/access.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelCostConfig, estimateCost } from '../config.mjs';
+import { gatewayConnectionFor } from '../harness/connection.mjs';
 import { modelFacts, factsBrief, contextText, MODEL_PICK_POLICY } from '../model-tiers.mjs';
 import { bridgeCostFor, forgetBridgeTag } from '../bridge/telemetry.mjs';
 import { safeParseJson } from '../protocol.mjs';
@@ -321,6 +322,7 @@ export async function classifyTask(input, deps = {}) {
   // routing env only where the harness was checked on Anthropic Messages (harness/presets.mjs, from the facts).
   const ownFiles = readsOwnFiles(engine);
   const routed = takesRoutingEnv(engine);
+  const connection = gatewayConnectionFor(model, engine, { tag: bridgeTag || undefined });
   const systemPrompt = buildClassifierSystemPrompt({ agents, models, humanInLoop, repoLook, requireModel, repoRoot: repoLook && !ownFiles ? cwd : null, workspace });
   const nudge = repoLook ? ' Do not spend more tool calls: reply with the shape now.' : '';
   let fb = [...feedback];
@@ -360,7 +362,9 @@ export async function classifyTask(input, deps = {}) {
         workspace: { cwd, dirs: repoLook && ownFiles && addDirs.length ? [...addDirs] : undefined },
         access: accessFromLegacy({ askLockdown: locked ? true : undefined, sandbox: ownFiles ? undefined : 'read-only', allowedTools: tools, tools,
           mcpConfigPath: mcpPath, mcpServers: mcpServersOf(mcpPath) }),
-        model: { id: model, effort: effort || 'medium', env: routed ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined },
+        // A harness other than Claude Code on a gateway model carries its connection in place of the env (harness/connection.mjs).
+        model: { id: model, effort: effort || 'medium', env: routed && !connection ? (modelEnv ?? resolveModelEnv(model, { tag: bridgeTag || undefined })) : undefined,
+          ...(connection ? { connection } : {}) },
         limits: { turns: repoLook ? REPO_LOOK_MAX_TURNS : undefined },
         isolation: { cleanEnv: locked ? true : envScrub, envAllow: envAllowlist },
         control: { signal: ctrl.signal },

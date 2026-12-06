@@ -10,6 +10,7 @@
 // Every part may carry `provider: {...}`, passed through untouched. The gateway's core (upstream.mjs handleMessages and
 // the upstream writers in translate/) speaks Anthropic Messages, which this form maps onto one to one: a front reaches
 // any provider by way of toAnthropicRequest, and reads the answer back with AnthropicReader.
+import { StringDecoder } from 'node:string_decoder';
 
 /** The stop reasons, as the neutral form names them (from Anthropic's). */
 export const STOP_REASONS = Object.freeze({ end_turn: 'end', stop_sequence: 'end', max_tokens: 'length', tool_use: 'toolUse', refusal: 'refusal', pause_turn: 'end' });
@@ -69,13 +70,14 @@ export class AnthropicReader {
   constructor(emit) {
     this.emit = emit;
     this.buf = '';
+    this.decoder = new StringDecoder('utf8');   // a character split over two network chunks is held until its last byte
     this.blocks = new Map();   // index -> { type }
     this.usage = { input: 0, output: 0 };
   }
 
   /** One chunk of the event stream. */
   push(chunk) {
-    this.buf += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+    this.buf += typeof chunk === 'string' ? chunk : this.decoder.write(Buffer.from(chunk));
     let at;
     while ((at = this.buf.indexOf('\n\n')) >= 0) {
       const frame = this.buf.slice(0, at);
@@ -151,22 +153,37 @@ export class AnthropicReader {
  */
 export function neutralReply({ onEvent, onError, onDone }) {
   let failed = false;
+  // What was written while the reader made no event: an upstream passed through as is may write one JSON body.
+  let streamed = false;
+  let kept = [];
   // An error event mid-stream ends the answer as an error: nothing after it, and no done.
   const reader = new AnthropicReader((e) => {
+    streamed = true;
     if (failed) return;
     if (e.type === 'error') { failed = true; onError(e.status || 502, { error: { message: e.message } }); return; }
     onEvent(e);
   });
   let status = 200;
+  const whole = (obj) => {
+    if (obj && obj.type === 'message') { reader.message(obj); onDone?.(); }
+    else onError(502, { error: { message: 'unexpected answer from the gateway core' } });
+  };
   return {
     status: (code) => { status = code; },
-    write: (chunk) => { if (status < 400) reader.push(chunk); },
-    end: () => { if (!failed) onDone?.(); },
-    json: (code, obj) => {
-      if (code >= 400) onError(code, obj);
-      else if (obj && obj.type === 'message') { reader.message(obj); onDone?.(); }
-      else onError(502, { error: { message: 'unexpected answer from the gateway core' } });
+    write: (chunk) => {
+      if (status >= 400) return;
+      if (!streamed) kept.push(Buffer.from(chunk));
+      reader.push(chunk);
+      if (streamed) kept = [];
     },
+    end: () => {
+      if (failed) return;
+      if (streamed || !kept.length) { onDone?.(); return; }
+      let obj = null;
+      try { obj = JSON.parse(Buffer.concat(kept).toString('utf8')); } catch { /* not a JSON body */ }
+      whole(obj);
+    },
+    json: (code, obj) => { if (code >= 400) onError(code, obj); else whole(obj); },
   };
 }
 

@@ -16,8 +16,15 @@ export const ENGINE_EFFORTS = Object.freeze({ claude: Object.freeze(['medium', '
 const engineName = (v) => (v == null ? null : engineLabel(v));
 // The run's helper jobs, named from the one job table (model-jobs.mjs MODEL_JOBS).
 const RUN_HELPER_JOBS = ['title', 'overview', 'prDescription', 'classifier', 'prTriage', 'awayDecider'].map((id) => jobRow(id).label).join(', ');
-export const helpersNote = (engine) => (engine === 'copilot' ? `Copilot runs its helper jobs (${RUN_HELPER_JOBS}) on its own default model.`
-  : `${engineLabel(engine)} runs its helper jobs (${RUN_HELPER_JOBS}) on Claude. Pick them under Claude Code.`);
+/** `helper`: the stored helper harness, which runs the jobs of a harness that runs none. Copilot as the helper has no
+ *  helper pickers, so its note names no place to pick. */
+export const helpersNote = (engine, helper = 'claude') => {
+  if (engine === 'copilot') return `Copilot runs its helper jobs (${RUN_HELPER_JOBS}) on its own default model.`;
+  const head = `${engineLabel(engine)} runs its helper jobs (${RUN_HELPER_JOBS}) on`;
+  if (helper === 'claude') return `${head} Claude. Pick them under Claude Code.`;
+  if (helper === 'copilot') return `${head} ${engineLabel(helper)}, on its default model.`;
+  return `${head} ${engineLabel(helper)}. Pick them under ${engineLabel(helper)}.`;
+};
 export const JOB_LABELS = Object.freeze({ title: 'Titles', classifier: 'Auto workflow classifier', overview: 'Run overview', prDescription: 'PR description', memoryDefrag: 'Memory defragment', agentGen: 'Agent generation', naming: 'Run naming', commandSummary: 'Command summaries', guide: 'Refiner', workspaceScan: 'Workspace scan', requirementsInterview: 'Requirements interview', secondOpinion: 'Second-opinion reviewer' });
 // The setting id of an engine's helper slot, as settings-cascade.mjs names it: memory defragment
 // and workspace scan are runs of their own (spec §3.1 "own-run models"), the rest are utility jobs.
@@ -131,7 +138,7 @@ function slotTable(doc, cls, title, rows, { what, from, onTest = null, always = 
  *  the default engine, then one engine at a time (the switch is Expert's; Advanced sees the default engine's tab),
  *  each tab the same skeleton: a readiness line, Step models, Helper jobs. `options.status`: an element that says how
  *  many changes are unsaved. `options.onTest(modelId, button)`: a row's Test. `options.noEffort`: setting ids whose
- *  slot stores a model only. `options.stepHints`: { engine: { stepKey: hover hint } }. Returns {} (kept for callers that read engine extras). */
+ *  slot stores a model only. `options.helperHarness`: the stored helper harness. `options.stepHints`: { engine: { stepKey: hover hint } }. Returns {} (kept for callers that read engine extras). */
 export function renderEngineSection(host, options) {
   const doc = host.ownerDocument; host.replaceChildren(); const field = (id) => options.fields?.[id] || EMPTY;
   const run = field('run.engine'); host.append(renderInheritField(doc, { id: 'run.engine', label: 'Default engine', kind: 'select', level: options.level, hint: 'New run starts on this engine. You can still switch per run.', options: ENGINE_NAMES.map((e) => ({ value: e, label: engineChoiceLabel(e) })), own: run.own, inherited: run.inherited, format: engineName }));
@@ -179,7 +186,7 @@ export function renderEngineSection(host, options) {
     } else if (runsOwnDefaultModel(engine)) {
       const sec = doc.createElement('section'); sec.className = 'engine-slots engine-helpers';
       const bar = doc.createElement('div'); bar.className = 'engine-slot-bar'; bar.append(Object.assign(doc.createElement('h4'), { textContent: 'Helper jobs' }));
-      sec.append(bar, Object.assign(doc.createElement('small'), { className: 'hint engine-slot-rest', textContent: helpersNote(engine) }));
+      sec.append(bar, Object.assign(doc.createElement('small'), { className: 'hint engine-slot-rest', textContent: helpersNote(engine, options.helperHarness) }));
       card.append(sec);
     }
     // options.designEngines: the engines Design builds on, while the design flag is on. Lead and builders, each

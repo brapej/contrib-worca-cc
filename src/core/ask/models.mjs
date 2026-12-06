@@ -16,7 +16,7 @@ import { resolveSetting } from '../settings-cascade.mjs';
 import { resolveJobModel } from '../model-roles.mjs';
 import { chatDescriptor, chatEngineNotInstalled as realNotInstalled } from '../engines/chat.mjs';
 import { engineSetupDocs } from '../../shared/engine-setup.mjs';
-import { harnessesOf, runsOn, effortsOn } from '../../shared/connections.mjs';
+import { harnessesOf, runsOn, effortsOn, preferOwnModels } from '../../shared/connections.mjs';
 import { engineLabel } from '../../shared/engine-switch.mjs';
 import { ROLE_DEFAULT_HARNESSES } from '../role-defaults.mjs';
 
@@ -39,7 +39,7 @@ export function defaultAskPrefs(models = []) {
   try {
     const slots = {}; const refusals = {};
     for (const e of ASK_ENGINES) {
-      const first = (Array.isArray(models) ? models : []).find((m) => m && !m.hidden && runsOn(m, e))?.id || null;
+      const first = preferOwnModels((Array.isArray(models) ? models : []).filter((m) => m && !m.hidden && runsOn(m, e)), e)[0]?.id || null;
       const pick = resolveJobModel('chat', { engine: e, floor: first });
       if (pick.refusal) refusals[e] = { code: pick.refusal.code, message: pick.refusal.message, role: pick.refusal.role };
       else slots[e] = { model: pick.model, effort: pick.effort ?? null, source: pick.source };
@@ -123,7 +123,7 @@ export function createAskModels({
   function pickDefault(models, engine = 'claude', slot = null) {
     const own = models.filter((m) => runsOn(m, engine));
     const visible = own.filter((m) => !m.hidden);
-    const pool = visible.length ? visible : own;
+    const pool = preferOwnModels(visible.length ? visible : own, engine);   // a provider model only the gateway reaches comes last
     const named = slot && typeof slot.model === 'string' && slot.model ? slot.model : null;
     const suggested = !slot?.source || slot.source === 'worca-default' || slot.source === 'engine-floor';
     const byId = (id) => (id ? (suggested ? pool : own).find((m) => m.id.toLowerCase() === String(id).toLowerCase()) : null);

@@ -45,6 +45,15 @@ test('every harness: the plan\'s unheld and partly held rules are the old helper
   }
 });
 
+test('a hand-edited rule with a space or tab around it is judged as the trimmed rule is', () => {
+  const clean = { deny: ['Task', 'Bash(git push:*)', 'WebFetch', 'Glob', 'Read(./.env)'] };
+  const spaced = { deny: [' Task', 'Bash(git push:*) ', ' WebFetch', 'Glob ', 'Read(./.env)\t'] };
+  for (const name of HARNESSES) {
+    assert.deepEqual(ruleGate(name, spaced, { adapterOf: getEngine }), ruleGate(name, clean, { adapterOf: getEngine }), name);
+  }
+  assert.ok(ruleGate('codex', spaced, { adapterOf: getEngine }).unenforced.length, 'the gate still has something to ask');
+});
+
 test('every plan answers every field a pinned request sets, with a known answer', () => {
   const base = requestFromLegacy({ cwd: '/w', prompt: 'p', systemPrompt: 's', model: 'm', effort: 'high', maxTurns: 3, maxBudgetUsd: 1,
     agents: { a: { prompt: 'x' } }, pluginDirs: ['/p'], resumeSessionId: 'r', permissionRules: { deny: ['Bash(curl:*)'] }, envScrub: true }, { readMcp: false });

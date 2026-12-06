@@ -111,10 +111,11 @@ test('runStep refuses a gateway connection on a harness whose front no live run 
   } finally { _setGatewayFrontsForTests(ALL_FRONTS); }
 });
 
-test('a connection not through the gateway gets nothing from gatewayConnect; the facts keep every front off but Claude Code\'s', async () => {
+test('a connection not through the gateway gets nothing from gatewayConnect; the facts switch on only the fronts a live run checked', async () => {
   assert.deepEqual(await gatewayConnect('qwen', { kind: 'signin', harness: 'qwen', model: 'qwen3-coder' }), {});
   assert.deepEqual(await gatewayConnect('qwen', { kind: 'endpoint', via: 'direct', model: 'x' }), {});
-  for (const h of Object.keys(GATEWAY_FRONT_OF)) assert.equal(gatewayOn(h), false, `${h}: switched on before a live run checked it`);
+  // OpenCode: checked 2026-12-04 (its facts' endpoint.gateway). Every other front waits for its own live run.
+  assert.deepEqual(Object.keys(GATEWAY_FRONT_OF).filter(gatewayOn), ['opencode'], 'a front is switched on only after a live run checked it');
 });
 
 test('a step request with a gateway connection: each fake CLI is handed the gateway, its key and the model', POSIX, async (t) => {
@@ -126,7 +127,7 @@ test('a step request with a gateway connection: each fake CLI is handed the gate
   /** Per harness: what in the fake's record shows the gateway. */
   const SEES = {
     copilot: (r) => [r.env.COPILOT_PROVIDER_BASE_URL, r.env.COPILOT_PROVIDER_API_KEY, r.env.COPILOT_OFFLINE],
-    opencode: (r) => { const cfg = JSON.parse(r.env.OPENCODE_CONFIG_CONTENT || '{}'); return [cfg.provider?.worca?.options?.baseURL, cfg.provider?.worca?.options?.apiKey, r.args.includes('worca/gw-model')]; },
+    opencode: (r) => { const cfg = JSON.parse(r.env.OPENCODE_CONFIG_CONTENT || '{}'); return [cfg.provider?.worca?.options?.baseURL, cfg.provider?.worca?.options?.apiKey, r.args.includes('worca/gw-model') && cfg.provider?.worca?.name === 'worca' && cfg.provider?.worca?.models?.['gw-model']?.name === 'gw-model']; },
     goose: (r) => [`${r.env.OPENAI_HOST}/${r.env.OPENAI_BASE_PATH}`, r.env.OPENAI_API_KEY, r.args.join(' ').includes('--provider openai --model gw-model')],
     qwen: (r) => [r.env.OPENAI_BASE_URL, r.env.OPENAI_API_KEY, r.args.join(' ').includes('gw-model')],
     gemini: (r) => [r.env.GOOGLE_GEMINI_BASE_URL, r.env.GEMINI_API_KEY, r.args.join(' ').includes('gw-model')],
@@ -167,4 +168,12 @@ test('a local spawn on its own gateway tag is metered at the gateway: its result
   await runStep(withRequest(requestFromLegacy({ engine: 'qwen', bin, cwd: tmp('worca-gwc-mcwd-'), prompt: 'ping', model: 'gw-model', mock: false, noGit: true,
     onEvent: (e) => plain.push(e) }), { model: { connection: CONNECTION } }));
   assert.equal(plain.find((e) => e.type === 'result')?.relay, undefined);
+});
+
+test('two runs of one workflow at the same time share the execution id: each is metered on its own calls only', POSIX, async () => {
+  const bins = [fakeGatewayQwen(tmp('worca-gwc-own-a-'), { calls: 3 }), fakeGatewayQwen(tmp('worca-gwc-own-b-'), { calls: 1 })];
+  const seen = bins.map(() => []);
+  await Promise.all(bins.map((bin, i) => runStep(withRequest(requestFromLegacy({ engine: 'qwen', bin, cwd: tmp('worca-gwc-owncwd-'), prompt: 'ping', model: 'gw-model', mock: false, noGit: true,
+    onEvent: (e) => seen[i].push(e) }), { model: { connection: { ...CONNECTION, tag: 'x:n_same:1' } } }))));
+  assert.deepEqual(seen.map((ev) => ev.find((e) => e.type === 'result')?.relay?.messages), [3, 1], 'each run booked its own calls');
 });

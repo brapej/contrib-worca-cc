@@ -36,6 +36,21 @@ const turn = async (scenario, o = {}) => {
 const sent = (records, method) => records.filter((r) => r.method === method);
 const permissionAnswers = (records) => records.filter((r) => r.result?.outcome).map((r) => r.result.outcome.optionId);
 
+test('permission: a ./ rule is the project folder\'s, // is absolute, and a glob with no slash is a file name at any depth', () => {
+  const read = (rules, file_path, cwd = '/w/proj') => decide(rules, WRITE, { kind: 'read', rawInput: { file_path } }, { cwd }).allow;
+  const rule = (glob) => [{ deny: 'path', op: 'read', glob, origin: 'set', text: `Read(${glob})` }];
+  assert.equal(read(rule('./.env'), '/w/proj/.env'), false, './ joins the project folder');
+  assert.equal(read(rule('./.env'), '.env'), false, 'a relative path is read against the folder too');
+  assert.equal(read(rule('./.env'), '/w/other/.env'), true, 'another folder\'s file is not the project\'s');
+  assert.equal(read(rule('//etc/passwd'), '/etc/passwd'), false, '// is an absolute path');
+  for (const g of ['.env*', '*.pem', 'id_*']) {
+    for (const f of ['/w/proj/.env.local', '/w/proj/sub/dir/.env.local', '/w/proj/a.pem', '/w/proj/x/id_rsa']) {
+      if (new RegExp(`^${g.replace(/\./g, '\\.').replace('*', '.*')}$`).test(f.split('/').pop())) assert.equal(read(rule(g), f), false, `${g} ${f}`);
+    }
+  }
+  assert.equal(read(rule('.env*'), '/w/proj/README.md'), true, 'a file the glob does not name is allowed');
+});
+
 test('permission: commands by prefix (each part of a chain), paths by glob, web by domain, MCP by server and tool, access levels', () => {
   assert.deepEqual(commandParts('cd x && git push origin; ls'), [['cd', 'x'], ['git', 'push', 'origin'], ['ls']]);
   assert.ok(globTest('/etc/**')('/etc/passwd'));

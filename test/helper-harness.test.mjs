@@ -8,6 +8,8 @@ import { useTempHome } from './helpers/temp-home.mjs';
 import { helperEngineFor, helperHarnessFor, HELPER_HARNESSES } from '../src/core/model-env.mjs';
 import { helperHarness, setHelperHarness, helperHarnessProblem } from '../src/core/settings.mjs';
 import { renderJobs } from '../ui/public/models/jobs-view.mjs';
+import { helpersNote, renderEngineSection } from '../ui/public/engine-settings-view.mjs';
+import { buildJobs } from '../ui/public/models/jobs-model.mjs';
 import { withGw } from './helpers/with-env.mjs';
 
 useTempHome(after);
@@ -33,6 +35,11 @@ test('the setting: unset is Claude Code; only a harness that runs helper jobs; n
   assert.deepEqual(await setHelperHarness(null), { helperHarness: 'claude' });
 }));
 
+test('the setting is a known POST key, so saving it does not clear the Worca root', async () => {
+  const { SETTINGS_POST_KEYS } = await import('../src/core/settings.mjs');
+  assert.ok(SETTINGS_POST_KEYS.includes('helperHarness'), 'the key is registered beside its setter (the root-clearing guard reads this list)');
+});
+
 test('Models › Jobs draws the helper harness line with the picked harness', () => {
   const { window } = new JSDOM('<!doctype html><body></body>');
   const vm = { engine: 'claude', defaultEngine: 'claude', roles: [], sections: [], dirty: false };
@@ -44,5 +51,20 @@ test('Models › Jobs draws the helper harness line with the picked harness', ()
   assert.equal(select.value, 'codex');
   assert.equal(root.querySelector('label.mdl-helper-label').htmlFor, select.id);
   assert.equal(renderJobs(vm, { doc: window.document }).querySelector('.mdl-helper-line'), null, 'no line without the setting');
+  window.close();
+});
+
+test('the note of a harness with no helper jobs names the stored helper harness', () => {
+  assert.match(helpersNote('cursor'), /^Cursor runs its helper jobs \(.*\) on Claude\. Pick them under Claude Code\.$/);
+  assert.equal(helpersNote('cursor', 'claude'), helpersNote('cursor'));
+  assert.match(helpersNote('cursor', 'codex'), /on OpenAI Codex\. Pick them under OpenAI Codex\.$/);
+  assert.match(helpersNote('gemini', 'copilot'), /on GitHub Copilot, on its default model\.$/, 'Copilot has no helper pickers to point at');
+  assert.match(helpersNote('copilot', 'codex'), /^Copilot runs its helper jobs .* on its own default model\.$/);
+  const jobs = buildJobs({ settings: { helperHarness: 'codex' }, steps: [], catalog: [], engines: [], locks: [], flags: {}, testable: new Set() }, {}, { engine: 'cursor', showAll: {}, revealed: new Set() });
+  assert.match(jobs.sections.find((s) => s.key === 'helpers').note, /on OpenAI Codex\./);
+  const { window } = new JSDOM('<!doctype html><div id="h"></div>');
+  const host = window.document.getElementById('h');
+  renderEngineSection(host, { level: 'user', roles: [], catalog: [], fields: {}, helperHarness: 'codex' });
+  assert.match(host.querySelector('.engine-card[data-engine="gemini"] .engine-helpers .engine-slot-rest').textContent, /on OpenAI Codex\./);
   window.close();
 });

@@ -6,7 +6,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 import {
-  connectionOf, harnessesOf, runsOn, effortOn, effortsOn, connectionLabel, connectionKey, suggestModelHandle, runsOnText, codexReaches, pickEffortsOn,
+  connectionOf, harnessesOf, runsOn, effortOn, effortsOn, connectionLabel, connectionKey, suggestModelHandle, runsOnText, codexReaches, pickEffortsOn, onlyThroughGateway, preferOwnModels,
 } from '../src/shared/connections.mjs';
 import { listModels, enginesOfModel, engineOfModel, modelRunsOn, modelForEngine, foreignRunModel, catalogHasModel, modelConnection } from '../src/core/config.mjs';
 import { addGlobalModel } from '../src/core/settings.mjs';
@@ -34,17 +34,17 @@ after(async () => {
 
 const RESPONSES = { provider: 'openai', api: 'openai-responses', model: 'gpt-5.5', baseUrl: 'http://127.0.0.1:8000/v1' };
 
-test('a connection decides the harnesses: sign-in its own, env Claude Code, a provider Claude Code (+ Codex for Responses)', () => {
+test('a connection decides the harnesses: sign-in its own, env Claude Code, a provider Claude Code and OpenCode (+ Codex for Responses)', () => {
   assert.deepEqual(harnessesOf({ id: 'claude-opus-5-5' }), ['claude']);
   assert.deepEqual(harnessesOf({ id: 'gpt-5.5', engine: 'codex' }), ['codex']);
   assert.deepEqual(harnessesOf({ id: 'sonnet-4.5', engine: 'cursor' }), ['cursor']);
   assert.deepEqual(harnessesOf({ id: 'glm', env: { ANTHROPIC_BASE_URL: 'https://x' } }), ['claude']);
-  assert.deepEqual(harnessesOf({ id: 'gw', upstream: RESPONSES }), ['claude', 'codex']);
-  assert.deepEqual(harnessesOf({ id: 'gw', engine: 'codex', upstream: RESPONSES }), ['codex', 'claude'], 'its own engine first');
-  assert.deepEqual(harnessesOf({ id: 'gw', upstream: { ...RESPONSES, api: 'openai-chat' } }), ['claude'], 'codex refuses chat completions');
-  assert.deepEqual(harnessesOf({ id: 'or', upstream: { ...RESPONSES, openrouter: { provider: { order: ['x'] } } } }), ['claude'], 'OpenRouter routing is the bridge’s');
-  assert.deepEqual(harnessesOf({ id: 'cp', upstream: { provider: 'copilot', api: 'openai-responses', model: 'gpt-5' } }), ['claude'], 'copilot needs the bridge');
-  assert.deepEqual(harnessesOf({ id: 'an', upstream: { provider: 'anthropic', api: 'anthropic', model: 'x' } }), ['claude']);
+  assert.deepEqual(harnessesOf({ id: 'gw', upstream: RESPONSES }), ['claude', 'opencode', 'codex']);
+  assert.deepEqual(harnessesOf({ id: 'gw', engine: 'codex', upstream: RESPONSES }), ['codex', 'claude', 'opencode'], 'its own engine first');
+  assert.deepEqual(harnessesOf({ id: 'gw', upstream: { ...RESPONSES, api: 'openai-chat' } }), ['claude', 'opencode'], 'codex refuses chat completions');
+  assert.deepEqual(harnessesOf({ id: 'or', upstream: { ...RESPONSES, openrouter: { provider: { order: ['x'] } } } }), ['claude', 'opencode'], 'OpenRouter routing is the bridge’s');
+  assert.deepEqual(harnessesOf({ id: 'cp', upstream: { provider: 'copilot', api: 'openai-responses', model: 'gpt-5' } }), ['claude', 'opencode'], 'copilot needs the bridge');
+  assert.deepEqual(harnessesOf({ id: 'an', upstream: { provider: 'anthropic', api: 'anthropic', model: 'x' } }), ['claude', 'opencode']);
   assert.equal(runsOn({ id: 'gw', upstream: RESPONSES }, 'codex'), true);
   assert.equal(runsOn({ id: 'gpt-5.5', engine: 'codex' }, 'claude'), false);
   assert.equal(runsOn({ id: 'x', harnesses: ['claude', 'codex'] }, 'codex'), true, 'a composed row carries its list');
@@ -76,16 +76,16 @@ test('the editor words: a suggested id and what a connection runs on', () => {
   assert.equal(suggestModelHandle('Org/Model X'), 'gw-org-model-x');
   assert.match(runsOnText({ kind: 'signin', engine: 'codex' }), /^Runs on OpenAI Codex only/);
   assert.match(runsOnText({ kind: 'env' }), /^Runs on Claude Code only/);
-  assert.equal(runsOnText({ kind: 'provider', provider: 'openai', api: 'openai-responses', codex: true }), "Runs on Claude Code (through worca's bridge) and OpenAI Codex (directly).");
-  assert.equal(runsOnText({ kind: 'provider', provider: 'openai', api: 'openai-chat' }), "Runs on Claude Code, through worca's bridge. OpenAI Codex reaches only an OpenAI-compatible Responses endpoint without OpenRouter routing.");
+  assert.equal(runsOnText({ kind: 'provider', provider: 'openai', api: 'openai-responses', codex: true }), "Runs on Claude Code and OpenCode (through worca's bridge) and OpenAI Codex (directly).");
+  assert.equal(runsOnText({ kind: 'provider', provider: 'openai', api: 'openai-chat' }), "Runs on Claude Code and OpenCode, through worca's bridge. OpenAI Codex reaches only an OpenAI-compatible Responses endpoint without OpenRouter routing.");
 });
 
-test('catalog: an OpenAI Responses endpoint added once runs on Claude Code and Codex; a run on either keeps it', async () => {
+test('catalog: an OpenAI Responses endpoint added once runs on Claude Code, OpenCode and Codex; a run on any of them keeps it', async () => {
   await addGlobalModel({ id: 'openai-gpt-5.5', upstream: RESPONSES });
   const row = (await listModels('')).find((r) => r.id === 'openai-gpt-5.5');
-  assert.deepEqual(row.harnesses, ['claude', 'codex']);
+  assert.deepEqual(row.harnesses, ['claude', 'opencode', 'codex']);
   assert.equal(row.engine, 'claude');
-  assert.deepEqual(enginesOfModel('openai-gpt-5.5'), ['claude', 'codex']);
+  assert.deepEqual(enginesOfModel('openai-gpt-5.5'), ['claude', 'opencode', 'codex']);
   assert.equal(engineOfModel('openai-gpt-5.5'), 'claude', 'the preferred harness');
   assert.equal(modelRunsOn('openai-gpt-5.5', 'codex'), true);
   assert.equal(modelForEngine('openai-gpt-5.5', 'codex'), 'openai-gpt-5.5', 'kept on a Codex run');
@@ -119,7 +119,7 @@ test('Chat knows the engines: list_models carries harnesses; the prompt keeps be
   await addGlobalModel({ id: 'openai-gpt-5.5', upstream: RESPONSES });
   const { models } = await listModelsForAsk();
   const row = (id) => models.find((m) => m.id === id) || {};
-  assert.deepEqual(row('openai-gpt-5.5').harnesses, ['claude', 'codex']);
+  assert.deepEqual(row('openai-gpt-5.5').harnesses, ['claude', 'opencode', 'codex']);
   assert.deepEqual(row('gpt-5.5').harnesses, ['codex']);
   assert.deepEqual(row('claude-haiku-4-5').harnesses, ['claude']);
   const prompt = buildSystemPrompt('');
@@ -151,4 +151,15 @@ test('pickEffortsOn: the model\'s own efforts, then the ones the harness maps th
   assert.deepEqual(pickEffortsOn({ efforts: ['minimal', 'low'] }, 'claude'), ['minimal', 'low', 'medium']);
   assert.deepEqual(pickEffortsOn({ efforts: ['medium', 'high', 'xhigh', 'max'] }, 'codex'), ['medium', 'high', 'xhigh', 'max']);
   assert.deepEqual(pickEffortsOn({ efforts: ['high'] }, 'cursor'), ['high'], 'a harness with no efforts adds none');
+});
+
+test('a provider model only the gateway reaches is not the harness\'s own: a starting pick comes from its own models first', () => {
+  const provider = { id: 'gw-model', upstream: { provider: 'openai', api: 'openai-chat' } };
+  const own = { id: 'oc-own', engine: 'opencode' };
+  assert.ok(harnessesOf(provider).includes('opencode'), 'the gateway gives OpenCode the provider model');
+  assert.equal(onlyThroughGateway(provider, 'opencode'), true);
+  assert.equal(onlyThroughGateway(own, 'opencode'), false);
+  assert.equal(onlyThroughGateway(provider, 'claude'), false, 'Claude Code is left as it was');
+  assert.deepEqual(preferOwnModels([provider, own], 'opencode').map((m) => m.id), ['oc-own', 'gw-model']);
+  assert.deepEqual(preferOwnModels([provider, own], 'claude').map((m) => m.id), ['gw-model', 'oc-own'], 'order kept where nothing is gateway-only');
 });

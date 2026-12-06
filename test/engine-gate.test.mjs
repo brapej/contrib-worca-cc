@@ -926,6 +926,30 @@ test('an opencode run with no model auto-names worca\'s default OpenCode model: 
   });
 });
 
+test('an opencode run with no model: gateway models do not take the automatic pick from OpenCode\'s one own model; alone, one of them is the pick', async () => {
+  const GW = (model) => ({ provider: 'openai', api: 'openai-chat', model });
+  const mk = () => createOrchestrator({ projectDir: '/tmp/gate-proj', guardrailsId: 'permissive', claude: { engine: 'opencode', mock: true } });
+  await withCatalogHome(async () => {
+    // Two provider models OpenCode reaches through worca's gateway, and one model of its own: the own one is the run's.
+    await addGlobalModel({ id: 'gate-gw-a', upstream: GW('gpt-a') });
+    await addGlobalModel({ id: 'gate-gw-b', upstream: GW('gpt-b') });
+    await addGlobalModel({ id: 'anthropic/claude-sonnet-4-5', engine: 'opencode' });
+    const own = mk();
+    assert.equal(await own._ensureOpencodeDefaultModel(), 'anthropic/claude-sonnet-4-5');
+    assert.equal(await own._opencodeOnDefaultModel(), false);
+  });
+  await withCatalogHome(async () => {
+    // No model of its own: the only gateway model is the pick; two of them and worca does not choose.
+    await addGlobalModel({ id: 'gate-gw-a', upstream: GW('gpt-a') });
+    assert.equal(await mk()._ensureOpencodeDefaultModel(), 'gate-gw-a');
+    await addGlobalModel({ id: 'gate-gw-b', upstream: GW('gpt-b') });
+    const several = mk();
+    several._log = () => {};
+    assert.equal(await several._ensureOpencodeDefaultModel(), null);
+    assert.ok(!several.harness.model, 'no model was named');
+  });
+});
+
 test('the run window lets an opencode run start with no model when worca can name one (engineStartRefusal passes), on the same orchestrator that then runs', POSIX, async () => {
   await withCatalogHome(async () => {
     await addGlobalModel({ id: 'anthropic/claude-sonnet-4-5', engine: 'opencode' });

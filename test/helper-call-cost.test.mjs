@@ -1,7 +1,7 @@
 // The helper call's cost chain and per-model step estimates (plans/requirements-9c-design.md D9, D14).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { costOfResult, addCost, stepEstimate, ratesFor } from '../src/core/helper-call/cost.mjs';
+import { costOfResult, addCost, stepEstimate, ratesFor, withoutFalseFree } from '../src/core/helper-call/cost.mjs';
 
 const RATES = { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 };
 
@@ -97,4 +97,18 @@ test('ratesFor: Claude reads the live rates, another engine the chat rates', () 
   assert.equal(ratesFor(undefined, 'm', { liveCostRates: () => RATES }), RATES);
   assert.equal(ratesFor('codex', 'm', { chatDescriptor: (e) => ({ engine: e }), chatModelRates: (d, m) => { seen.push([d.engine, m]); return RATES; } }), RATES);
   assert.deepEqual(seen, [['live', 'm'], ['codex', 'm']]);
+});
+
+test('withoutFalseFree: a gateway model\'s $0 for tokens used is no figure: unknown, or priced from the tokens', () => {
+  const gateway = { kind: 'endpoint', via: 'gateway' };
+  const used = { costUsd: 0, usage: { input_tokens: 10, output_tokens: 4 } };
+  assert.equal(withoutFalseFree(used, gateway).costUsd, undefined);
+  assert.deepEqual(costOfResult({ engine: 'opencode', model: 'm', event: withoutFalseFree(used, gateway), rates: null }),
+    { costUsd: 0, costKind: 'unknown', inputTokens: 10, outputTokens: 4 });
+  assert.equal(costOfResult({ engine: 'opencode', model: 'm', event: withoutFalseFree(used, gateway), rates: RATES },
+    { isPriceableUsage: () => true, estimateCost: () => 0.5 }).costKind, 'estimated');
+  // Kept as reported: a free figure with no tokens, a figure above zero, and a model that is not on the gateway.
+  assert.equal(withoutFalseFree({ costUsd: 0, usage: { input_tokens: 0 } }, gateway).costUsd, 0);
+  assert.equal(withoutFalseFree({ ...used, costUsd: 0.2 }, gateway).costUsd, 0.2);
+  assert.equal(withoutFalseFree(used, null).costUsd, 0);
 });

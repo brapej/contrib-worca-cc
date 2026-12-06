@@ -12,7 +12,7 @@ import {
 import { EVENT_TYPES } from '../src/core/engines/events.mjs';
 import { fakeCodex as fakeCodexBin } from './helpers/fake-codex.mjs';
 import { shHelpPrelude } from './helpers/fake-cli-help.mjs';
-import { CODEX_CLI_FLAGS } from '../src/core/engines/codex.mjs';
+import { CODEX_CLI_FLAGS, CODEX_DEFAULT_MODEL } from '../src/core/engines/codex.mjs';
 import { getEngine } from '../src/core/engines/index.mjs';
 import { harnessGaps } from '../src/core/harness/gaps.mjs';
 import { tmpDir } from './helpers/tmp.mjs';
@@ -88,7 +88,8 @@ test('a captured exec run normalizes to session, text, tool + result, stderr not
   assert.equal(result.isError, false);
   // Claude-style usage, so worca's per-model cost overrides can price it: cached input is split out.
   assert.deepEqual(result.usage, { input_tokens: 35101 - 28544, cache_read_input_tokens: 28544, cache_creation_input_tokens: 0, output_tokens: 139 });
-  assert.equal('costUsd' in result, false, 'no model named, no price');
+  assert.ok(result.costUsd > 0, 'no model named: counted at the default model\'s price, not as free');
+  assert.equal(result.costBasis, CODEX_DEFAULT_MODEL, 'and the result says whose price');
   assert.deepEqual(final.cumulativeUsage, { input: 35101, cached: 28544, cacheWrite: 0, output: 139, reasoning: 0 });
   assert.equal(final.error, null);
 });

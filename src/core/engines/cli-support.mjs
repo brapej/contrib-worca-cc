@@ -4,8 +4,10 @@
 // them with the lowest version the adapter was checked on and every flag its argument builder can send. It runs in
 // each adapter's run-start check (`preflight`), so a run never starts on a CLI that would refuse its command line.
 //
-// One reading per binary and help command, kept while the binary file stays the same (path, size and times of the
-// file it resolves to): `copilot update` replaces the file, and the next check reads the new one.
+// One reading per binary and help command, kept for a minute while the binary file stays the same (path, size and times
+// of the file it resolves to): `copilot update` replaces the file, and the next check reads the new one. The minute also
+// covers what the file's identity cannot see (a launcher that starts another file, a help command that failed once or
+// hung), so a person who fixes the CLI is not refused for long and the checks within the minute do not ask again.
 // WORCA_SKIP_CLI_CHECK=1 turns a refusal into a warning, for a CLI that hides a flag from its help text.
 import { realpathSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -23,7 +25,9 @@ export function versionAtLeast(a, b) {
 
 /** The first dotted version number in a `--version` answer ("GitHub Copilot CLI 1.0.6." → "1.0.6"), or null. */
 export function parseVersion(text) {
-  const m = String(text || '').match(/(\d+\.\d+(?:\.\d+)?)/);
+  const t = String(text || '');
+  // A full version (1.0.6, 2026.09.01) first: a wrapper's banner ("wrapper 0.1") is only a number of two parts.
+  const m = t.match(/(\d+\.\d+\.\d+)/) || t.match(/(\d+\.\d+)/);
   return m ? m[1] : null;
 }
 
@@ -78,9 +82,11 @@ function binIdentity(bin, env) {
   try { const s = statSync(file); return `${file}\0${s.size}\0${s.mtimeMs}\0${s.ctimeMs}\0${s.ino}`; } catch { return null; }
 }
 
-const cache = new Map();   // key → Promise<reading>
-/** Test seam: forget every reading. */
-export function _resetCliSupport() { cache.clear(); }
+const READING_KEPT_MS = 60_000;
+const cache = new Map();   // key → { reading: Promise, until: ms }
+/** Forget every reading: the next check asks the CLI again (a person's Check again, and tests). */
+export function forgetCliReadings() { cache.clear(); }
+export const _resetCliSupport = forgetCliReadings;
 
 const run = (cli, bin, args, env, timeoutMs) => new Promise((resolve) => {
   execCli(cli, bin, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, ...(env ? { env } : {}) },
@@ -95,11 +101,12 @@ const run = (cli, bin, args, env, timeoutMs) => new Promise((resolve) => {
 export function readCli({ cli, bin, helpArgs = ['--help'], versionArgs = ['--version'], env = null, timeoutMs = 15000 }) {
   const id = binIdentity(bin, env || process.env);
   const key = id ? `${cli?.id ?? ''}\0${id}\0${versionArgs.join(' ')}\0${helpArgs.join(' ')}` : null;
-  if (key && cache.has(key)) return cache.get(key);
+  const hit = key ? cache.get(key) : null;
+  if (hit && Date.now() < hit.until) return hit.reading;
   const reading = (async () => {
-    const v = await run(cli, bin, versionArgs, env, timeoutMs);
+    // Both at once: a CLI that hangs costs one time limit, not two.
+    const [v, h] = await Promise.all([run(cli, bin, versionArgs, env, timeoutMs), run(cli, bin, helpArgs, env, timeoutMs)]);
     if (v.err && typeof v.err.code !== 'number') return { err: v.err, version: null, versionText: '', help: null };
-    const h = await run(cli, bin, helpArgs, env, timeoutMs);
     // Some CLIs print their help on stderr, or exit non-zero after printing it: the text is what counts. A help command
     // stopped part way (a timeout, a signal) printed only part of it: unreadable, so a flag past the cut never reads as gone.
     const cut = !!(h.err && (h.err.killed || h.err.signal));
@@ -107,9 +114,14 @@ export function readCli({ cli, bin, helpArgs = ['--help'], versionArgs = ['--ver
     return { err: null, version: v.err ? null : parseVersion(v.out), versionText: v.out.trim(), help: !cut && looksLikeHelp(helpText) ? helpText : null };
   })();
   if (key) {
-    cache.set(key, reading);
-    // A reading that could not see the help is not kept: the next check asks again.
-    reading.then((r) => { if (r.err || r.help == null) cache.delete(key); }, () => cache.delete(key));
+    const entry = { reading, until: Infinity };
+    cache.set(key, entry);
+    const drop = () => { if (cache.get(key) === entry) cache.delete(key); };
+    // A binary that cannot be spawned is asked again at once; any other reading is kept for a minute.
+    reading.then((r) => {
+      if (r.err && UNSPAWNABLE.test(String(r.err.code))) drop();
+      else entry.until = Date.now() + READING_KEPT_MS;
+    }, drop);
   }
   return reading;
 }
@@ -146,7 +158,13 @@ export async function cliSupport({ cli, bin, flags = [], minVersion = null, labe
     warnings.push(`could not read which flags ${bin} takes (\`${bin} ${(helpArgs || ['--help']).join(' ')}\` printed no flags); worca cannot tell whether it takes every flag it sends`);
   } else {
     const missing = missingFlags(r.help, flags);
-    if (missing.length) refusal = `${label} ${shown} has no ${missing.join(', ')}. ${fix}.`;
+    if (missing.length) {
+      // A CLI already at the oldest version worca supports is not helped by an update: its help may only list the flag another way.
+      const current = !!(r.version && minVersion && versionAtLeast(r.version, minVersion));
+      refusal = current
+        ? `${label} ${shown} does not list ${missing.join(', ')} in its help, which worca needs. Its help may print them another way: set WORCA_SKIP_CLI_CHECK=1 to start anyway.`
+        : `${label} ${shown} has no ${missing.join(', ')}. ${fix}.`;
+    }
   }
   // A dev build (`0.0.0-dev-…`) says nothing about the features it has: only its flags are judged.
   const devBuild = /(^|[^0-9.])0\.0\.0-/.test(r.versionText);

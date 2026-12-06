@@ -41,6 +41,21 @@ export function connectionFor(modelId, harness = defaultHarness()) {
   return { kind: 'signin', harness: h, model: id };
 }
 
+/**
+ * The gateway connection a caller puts on a step request (`model.connection`) for `modelId` on `harness`, or undefined:
+ * a catalog model worca's gateway serves, on a harness other than Claude Code whose facts switch its front on
+ * (connectionRefusal). runStep then connects the adapter to it (harness/run-step.mjs). Claude Code keeps its routing env
+ * (`model.env`), and so does a harness whose front is off. `tag`: the spawn's own gateway tag, when it has one.
+ * @returns {{kind:'endpoint', via:'gateway', model:string, provider?:string, api?:string|null, tag?:string}|undefined}
+ */
+export function gatewayConnectionFor(modelId, harness, { tag } = {}) {
+  const h = harness || defaultHarness();
+  if (h === defaultHarness()) return undefined;
+  const connection = connectionFor(modelId, h);
+  if (connection.kind !== 'endpoint' || connection.via !== 'gateway' || connectionRefusal(connection, h)) return undefined;
+  return tag ? { ...connection, tag } : connection;
+}
+
 // Tests only: the gateway fronts to treat as switched on per harness, in place of the facts' (null: the facts).
 let testFronts = null;
 /** Tests only: simulate switched-on gateway fronts (`{ qwen: ['openai-chat'] }`), or null to read the facts again. */

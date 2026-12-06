@@ -359,3 +359,13 @@ test('askCatalog: no unavailable field without such a model, nor when its engine
   assert.equal('unavailable' in await zenCatalog([ZEN_ROW], { opencodeAvailable: () => false }).askCatalog(), false);
   assert.equal('unavailable' in await zenCatalog([{ ...ZEN_ROW, hidden: true }]).askCatalog(), false, 'a hidden row stays hidden');
 });
+
+test('askCatalog: OpenCode\'s starting pick is its own model, not a provider model only the gateway reaches (listed first)', async () => {
+  const gatewayModel = { id: 'zz-provider', label: 'Provider', efforts: [], custom: 'global', hasEnv: false, bridged: 'openai', upstreamApi: 'openai-chat' };
+  const ownModel = { id: 'anthropic/own-model', label: 'Own', efforts: [], custom: 'global', hasEnv: false, engine: 'opencode' };
+  const cat = await zenCatalog([gatewayModel, ownModel]).askCatalog();
+  assert.ok(cat.models.some((x) => x.id === 'zz-provider'), 'the provider model is still offered');
+  assert.equal(cat.defaults.opencode?.model, 'anthropic/own-model');
+  // With nothing else of its own, the provider model is still the fallback.
+  assert.equal((await zenCatalog([gatewayModel]).askCatalog()).defaults.opencode?.model, 'zz-provider');
+});

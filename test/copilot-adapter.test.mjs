@@ -249,6 +249,18 @@ test('usage: the usage file summed over its models', () => {
 
 // ── spawn ────────────────────────────────────────────────────────────────────
 
+test('spawn: a Stop while the effort is still being read (a slow --help) ends the step at once, not after the reading', POSIX, async () => {
+  const dir = tmp();
+  const bin = join(dir, 'copilot');
+  writeFileSync(bin, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "GitHub Copilot CLI 1.0.100."; exit 0; fi\nexec sleep 8\n', { mode: 0o755 });
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), 300);
+  const t0 = Date.now();
+  await assert.rejects(runCopilotProcess({ bin, cwd: dir, prompt: 'p', model: 'gpt-5.4', effort: 'high', usageDir: join(dir, 'usage'), scratchBase: join(dir, 'scratch'), signal: ctrl.signal }),
+    (e) => e.name === 'AbortError');
+  assert.ok(Date.now() - t0 < 3000, `stopped in ${Date.now() - t0} ms`);
+});
+
 test('spawn: the prompt on stdin, the system prompt as the node agent, a session event first, the usage in the result', POSIX, async () => {
   const dir = tmp();
   const f = fakeCopilot(dir, { fixture: fixturePath('tools.jsonl'), usage: USAGE(1000, 50, 100) });

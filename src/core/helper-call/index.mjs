@@ -6,6 +6,7 @@ import { mockEnabled } from '../engines/mock.mjs';
 import { runStep } from '../harness/run-step.mjs';
 import { withRequest } from '../harness/request.mjs';
 import { mcpServersOf } from '../harness/access.mjs';
+import { gatewayConnectionFor } from '../harness/connection.mjs';
 import { defaultHarness, chatUnverified } from '../../shared/harness/index.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { chatDescriptor, chatEngineGate } from '../engines/chat.mjs';
@@ -15,7 +16,7 @@ import { withRecoveryRetry } from '../recovery-backoff.mjs';
 import { brokerEngineRefusal } from '../broker-client.mjs';
 import { engineLabel } from '../../shared/engine-switch.mjs';
 import { worcaHome } from '../projects.mjs';
-import { ratesFor as realRatesFor, costOfResult as realCostOfResult, addCost } from './cost.mjs';
+import { ratesFor as realRatesFor, costOfResult as realCostOfResult, addCost, withoutFalseFree } from './cost.mjs';
 import { requirementsEngines, capabilities, launchRequest, stepNotices, notReadyWords } from './profiles.mjs';
 
 /** A helper call that did not produce text. `code`: NOT_READY | NOT_OFFERED | TIMEOUT | the runner's own; `costUsd`/`costKind` are what it spent. */
@@ -73,6 +74,9 @@ export async function helperCall(args, deps = {}) {
     }
     request = launchRequest({ engine, profile, cwd, systemPrompt, prompt, model, effort, mcpConfigPath, maxTurns,
       mcpServers: mcpConfigPath ? mcpServersOf(mcpConfigPath) : undefined });
+    // A gateway model on this harness carries its connection (harness/connection.mjs); profiles.mjs stays pure.
+    const connection = gatewayConnectionFor(model, engine);
+    if (connection) request = withRequest(request, { model: { connection } });
   }
 
   const rates = (deps.ratesFor || realRatesFor)(engine, model);
@@ -91,7 +95,7 @@ export async function helperCall(args, deps = {}) {
   const onEvent = normalizingOnEvent((e) => {
     events.push(e);
     if (e.type === 'result') {
-      const r = costOf({ engine, model, event: e, rates });
+      const r = costOf({ engine, model, event: withoutFalseFree(e, request?.model?.connection), rates });
       cost = cost ? addCost(cost, r) : { costUsd: r.costUsd, costKind: r.costKind };
       if (r.inputTokens != null) inputTokens = (inputTokens ?? 0) + r.inputTokens;
       if (r.outputTokens != null) outputTokens = (outputTokens ?? 0) + r.outputTokens;

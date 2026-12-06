@@ -423,3 +423,11 @@ test('engine: on Claude, a liftable refusal for a step pinned to Codex offers th
   const resent = ctx.posted.at(-1);
   assert.deepEqual(['engine' in resent, resent.allowUnguardedEngine], [false, true]);
 });
+
+test('engine: with another helper harness the hint of a harness with no helper jobs names it', async () => {
+  const ctx = await boot({ runDefaults: { helperHarness: 'codex' } });
+  pick(ctx, 'cursor');
+  assert.equal(ctx.doc.getElementById('engine-hint').textContent.trim(), 'Cursor runs this pipeline. Helper jobs (titles, summaries) run on OpenAI Codex. Step models: Models › Jobs.');
+  pick(ctx, 'opencode');
+  assert.match(ctx.doc.getElementById('engine-hint').textContent, /^OpenCode runs this pipeline\. Helper jobs \(titles, summaries\) run on OpenAI Codex\./);
+});

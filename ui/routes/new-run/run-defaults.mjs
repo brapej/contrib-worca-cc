@@ -4,6 +4,7 @@ import { readProjectDefaultTags, stepSlotDefaults, projectRolesFor } from '../..
 import { MODEL_ROLES, resolveRolePick } from '../../../src/core/model-roles.mjs';
 import { MODEL_ENGINES } from '../../../src/core/model-env.mjs';
 import { resolveRunExecEnv, resolveSetting } from '../../../src/core/settings-cascade.mjs';
+import { helperHarness } from '../../../src/core/settings.mjs';
 import { scopePrSetting } from '../../../src/core/pr-auto.mjs';
 import { WORKSPACE_KEY_RE, readWorkspace, primeGitRepoFacts } from '../../../src/core/workspaces.mjs';
 import { projectKey } from '../../../src/core/store.mjs';
@@ -44,6 +45,7 @@ app.get('/api/run-defaults', async (req, res) => {
     const key = projectDir ? projectKey(projectDir) : null;
     const exec = resolveRunExecEnv(projectDir ? { projectDir } : {});
     res.json({ engine: { value: result.value, source: result.source },
+      helperHarness: helperHarness(),
       steps: Object.fromEntries(MODEL_ENGINES.map((e) => [e, stepSlotDefaults(e, { projectDir })])),
       execEnv: { value: exec.execEnv, source: exec.source },
       projectKey: key,

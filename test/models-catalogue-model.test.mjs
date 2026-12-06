@@ -26,14 +26,14 @@ test('the default view is frozen and folds every harness but the default one (Cl
   const loose = build(data(), { query: undefined, filter: undefined, source: undefined, fold: undefined, open: undefined });
   assert.deepEqual(loose, build());
   assert.deepEqual(build(data(), {}), build());
-  assert.deepEqual(build(data(), view({ fold: { codex: undefined } })).groups.map((g) => g.open), [true, false, false]);
+  assert.deepEqual(build(data(), view({ fold: { codex: undefined } })).groups.map((g) => g.open), [true, false, false, false]);
 });
 
 test('the default harness for new runs starts open, the others folded; the person\'s own fold wins', () => {
   const opens = (d, v) => build(d, v).groups.map((g) => [g.engine, g.open]);
-  assert.deepEqual(opens(data({ runEngine: 'codex' })), [['claude', false], ['codex', true], ['copilot', false]]);
+  assert.deepEqual(opens(data({ runEngine: 'codex' })), [['claude', false], ['codex', true], ['copilot', false], ['opencode', false]]);
   assert.deepEqual(opens(data({ runEngine: 'codex' }), view({ fold: { claude: false, codex: true } })),
-    [['claude', true], ['codex', false], ['copilot', false]], 'own choices');
+    [['claude', true], ['codex', false], ['copilot', false], ['opencode', false]], 'own choices');
   assert.deepEqual(opens(data({ runEngine: 'codex' }), view({ query: 'opus' })).map(([, o]) => o), [true, true], 'searching opens all');
   // The page's toggle flips this same answer.
   assert.equal(catalogueFolded({}, 'claude', null), false);
@@ -45,7 +45,7 @@ test('the default harness for new runs starts open, the others folded; the perso
 
 test('1–3: groups, sub-groups, order and names', () => {
   const cat = build();
-  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot']);
+  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot', 'opencode']);
   const claude = group(cat, 'claude');
   assert.deepEqual(claude.subs.map((s) => [s.name, s.builtIn]), [
     ['Claude sign-in', false], ['Custom endpoint', false], ['GitHub Copilot', false], ['OpenRouter', false],
@@ -62,7 +62,7 @@ test('1–3: groups, sub-groups, order and names', () => {
   assert.deepEqual(ids(group(cat, 'codex').subs[0].rows), ['gpt-6.1-sol', 'gpt-6-luna']);
   assert.deepEqual(group(cat, 'copilot').subs.map((s) => s.name), ['Built in · Copilot sign-in']);
   assert.deepEqual(group(cat, 'copilot').subs[0].rows.map((r) => r.source), ['builtin']);
-  assert.deepEqual(cat.groups.map((g) => [g.name, g.beta]), [['Claude Code', false], ['OpenAI Codex', true], ['GitHub Copilot', true]]);
+  assert.deepEqual(cat.groups.map((g) => [g.name, g.beta]), [['Claude Code', false], ['OpenAI Codex', true], ['GitHub Copilot', true], ['OpenCode', true]]);
   // Only the built-in sub-group has a switch; the others carry no note.
   assert.deepEqual(claude.subs.map((s) => s.hide), [null, null, null, null, { on: false, ariaLabel: 'Hide the models built into Claude Code' }]);
   assert.deepEqual(claude.subs.map((s) => s.note), ['', '', '', '', '']);
@@ -71,27 +71,27 @@ test('1–3: groups, sub-groups, order and names', () => {
 
 test('2 + 7: a harness with no built-ins gets a group once it has a model, and no built-in sub-group', () => {
   const cat = build(plus('models', { id: 'cursor-fast', label: 'Cursor Fast', engine: 'cursor' }));
-  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot', 'cursor']);
+  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot', 'cursor', 'opencode']);
   const cursor = group(cat, 'cursor');
   assert.deepEqual(cursor.subs.map((s) => [s.key, s.name]), [['signin', 'Cursor sign-in']]);
   assert.deepEqual([cursor.name, cursor.beta, cursor.hiddenText, cursor.customText], ['Cursor', true, '', '1 custom']);
 });
 
 test('2: a harness with no models is listed while it is ready, folded and empty; not while unready, unknown or searching', () => {
-  const engines = [{ name: 'claude', ready: true }, { name: 'opencode', ready: true }, { name: 'gemini', ready: false }];
+  const engines = [{ name: 'claude', ready: true }, { name: 'goose', ready: true }, { name: 'gemini', ready: false }];
   const cat = build(data({ engines }));
-  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot', 'opencode'], 'ready OpenCode listed; unready Gemini not');
-  const oc = group(cat, 'opencode');
-  assert.deepEqual([oc.name, oc.subs, oc.nBuilt, oc.customText, oc.open], ['OpenCode', [], 0, '', false]);
+  assert.deepEqual(cat.groups.map((g) => g.engine), ['claude', 'codex', 'copilot', 'goose', 'opencode'], 'ready Goose listed; unready Gemini not');
+  const oc = group(cat, 'goose');
+  assert.deepEqual([oc.name, oc.subs, oc.nBuilt, oc.customText, oc.open], ['Goose', [], 0, '', false]);
   assert.deepEqual(oc.state, { tone: 'ok', text: 'Ready' });
-  assert.equal(oc.emptyText, 'No OpenCode models yet. Add one with Add model.');
+  assert.equal(oc.emptyText, 'No Goose models yet. Add one with Add model.');
   assert.equal(group(cat, 'claude').emptyText, '', 'a harness with models says nothing');
   assert.equal(cat.count, BASE, 'an empty group adds no model');
-  assert.equal(group(build(data()), 'opencode'), undefined, 'readiness unknown: not listed');
-  assert.equal(group(build(data({ engines }), view({ query: 'opus' })), 'opencode'), undefined, 'searching: not listed');
-  assert.equal(group(build(data({ engines }), view({ filter: 'used' })), 'opencode'), undefined, 'filtering: not listed');
+  assert.equal(group(build(data()), 'goose'), undefined, 'readiness unknown: not listed');
+  assert.equal(group(build(data({ engines }), view({ query: 'opus' })), 'goose'), undefined, 'searching: not listed');
+  assert.equal(group(build(data({ engines }), view({ filter: 'used' })), 'goose'), undefined, 'filtering: not listed');
   // Its first model: the same group, now with the model and no empty line.
-  const one = group(build(data({ engines, models: [...data().models, { id: 'opencode/big-pickle', engine: 'opencode' }] })), 'opencode');
+  const one = group(build(data({ engines, models: [...data().models, { id: 'google/gemini-2.5-flash', engine: 'goose' }] })), 'goose');
   assert.deepEqual([one.subs.map((s) => s.count), one.emptyText], [[1], '']);
 });
 
@@ -118,18 +118,18 @@ test('1: one row per id', () => {
 
 test('2 + 8: a model on two harnesses is in both groups, counted once and marked in both', () => {
   const gw = { id: 'gw-gpt', label: 'GW GPT', upstream: { provider: 'openai', api: 'openai-responses', model: 'gpt-6', baseUrl: 'https://gw.example/v1' } };
-  const cat = build(plus('models', gw), view({ fold: { claude: false, codex: false } }));
+  const cat = build(plus('models', gw), view({ fold: { claude: false, codex: false, opencode: false } }));
   assert.equal(cat.count, BASE + 1);
   assert.equal(cat.chips.all, BASE + 1);
   const holding = cat.groups.filter((g) => g.subs.some((s) => s.rows.some((r) => r.id === 'gw-gpt')));
-  assert.deepEqual(holding.map((g) => g.engine), ['claude', 'codex']);
+  assert.deepEqual(holding.map((g) => g.engine), ['claude', 'codex', 'opencode']);
   for (const g of holding) {
     const s = g.subs.find((x) => x.rows.some((r) => r.id === 'gw-gpt'));
     assert.deepEqual([s.key, s.name, g.open], ['openai', 'OpenAI-compatible', true]);
   }
   assert.deepEqual(group(cat, 'codex').customText, '+1 custom');
   const opened = build(plus('models', gw), view({ open: 'GW-GPT' }));
-  assert.deepEqual(rowIn(opened, 'gw-gpt').map((r) => r.selected), [true, true]);
+  assert.deepEqual(rowIn(opened, 'gw-gpt').map((r) => r.selected), [true, true, true]);
 });
 
 test('4 + 5: a provider says its state once', () => {
@@ -257,9 +257,9 @@ test('8: the custom pill', () => {
 });
 
 test('9: fold', () => {
-  assert.deepEqual(build().groups.map((g) => g.open), [true, false, false]);
-  assert.deepEqual(build(data(), view({ fold: { claude: true, codex: false } })).groups.map((g) => g.open), [false, true, false]);
-  assert.deepEqual(build(data(), view({ fold: {} })).groups.map((g) => g.open), [true, false, false]);
+  assert.deepEqual(build().groups.map((g) => g.open), [true, false, false, false]);
+  assert.deepEqual(build(data(), view({ fold: { claude: true, codex: false } })).groups.map((g) => g.open), [false, true, false, false]);
+  assert.deepEqual(build(data(), view({ fold: {} })).groups.map((g) => g.open), [true, false, false, false]);
 });
 
 test('10: readiness and the default', () => {
@@ -275,41 +275,41 @@ test('10: readiness and the default', () => {
     uses: { 'gpt-6-luna': [{ label: 'Plan' }], 'copilot/claude-opus-5.5': [{ label: 'Review' }] },
   }));
   assert.deepEqual(cat.groups.map((g) => [g.isDefault, g.canDefault, g.defaultHint]), [
-    [true, false, ''], [false, false, 'Not ready'], [false, false, 'Off while the credential broker is on'],
+    [true, false, ''], [false, false, 'Not ready'], [false, false, 'Off while the credential broker is on'], [false, false, 'Not ready'],
   ]);
   assert.deepEqual(cat.groups.map((g) => g.state), [
-    { tone: 'ok', text: 'Ready' }, { tone: 'off', text: 'Not ready' }, { tone: 'off', text: 'Locked' },
+    { tone: 'ok', text: 'Ready' }, { tone: 'off', text: 'Not ready' }, { tone: 'off', text: 'Locked' }, { tone: 'off', text: 'Not ready' },
   ]);
   // A cause on the readiness row words it short, on the head and in the default hint.
   const why = build(data({ engines: [{ name: 'claude', ready: true }, { name: 'codex', ready: false, cause: 'signin' },
     { name: 'copilot', ready: false, cause: 'missing' }], uses: { 'gpt-6-luna': [{ label: 'Plan' }], 'copilot/claude-opus-5.5': [{ label: 'Review' }] } }));
-  assert.deepEqual(why.groups.map((g) => [g.state.text, g.defaultHint]), [['Ready', ''], ['Not signed in', 'Not signed in'], ['Not installed', 'Not installed']]);
+  assert.deepEqual(why.groups.map((g) => [g.state.text, g.defaultHint]), [['Ready', ''], ['Not signed in', 'Not signed in'], ['Not installed', 'Not installed'], ['Not ready', 'Not ready']]);
   // A harness the engine list leaves out is not ready.
   const partial = build(data({ engines: [{ name: 'claude', ready: true }] }));
   assert.deepEqual(partial.groups.map((g) => [g.state?.text, g.canDefault, g.defaultHint]), [
-    ['Ready', false, ''], ['Not ready', false, 'Not ready'], ['Not ready', false, 'Not ready'],
+    ['Ready', false, ''], ['Not ready', false, 'Not ready'], ['Not ready', false, 'Not ready'], ['Not ready', false, 'Not ready'],
   ]);
   // The run engine names the default; a locked harness that reports ready is still refused.
   const run = build(data({ runEngine: 'codex', engineLocks: [{ name: 'copilot', reason: 'Locked' }] }));
   assert.deepEqual(run.groups.map((g) => [g.isDefault, g.canDefault, g.defaultHint]), [
-    [false, true, ''], [true, false, ''], [false, false, 'Locked'],
+    [false, true, ''], [true, false, ''], [false, false, 'Locked'], [false, true, ''],
   ]);
 });
 
 test('10: a harness that is not ready is left out while it holds only unused built-ins', () => {
   const engines = [{ name: 'claude', ready: true }, { name: 'codex', ready: false }, { name: 'copilot', ready: false }];
   const engs = (d, v) => build(d, v).groups.map((g) => g.engine);
-  assert.deepEqual(engs(data({ engines })), ['claude'], 'only built-ins, none used: left out');
-  assert.deepEqual(engs(data({ engines, uses: { 'gpt-6-luna': [{ label: 'Plan' }] } })), ['claude', 'codex'], 'a used built-in keeps it');
+  assert.deepEqual(engs(data({ engines })), ['claude', 'opencode'], 'only built-ins, none used: left out (OpenCode holds your gateway models)');
+  assert.deepEqual(engs(data({ engines, uses: { 'gpt-6-luna': [{ label: 'Plan' }] } })), ['claude', 'codex', 'opencode'], 'a used built-in keeps it');
   const mine = { ...plus('models', { id: 'my-sol', label: 'My Sol', engine: 'codex' }), engines };
-  assert.deepEqual(engs(mine), ['claude', 'codex'], 'a model of yours keeps it');
-  assert.deepEqual(engs(data({ engines, runEngine: 'copilot' })), ['claude', 'copilot'], 'the default harness stays');
+  assert.deepEqual(engs(mine), ['claude', 'codex', 'opencode'], 'a model of yours keeps it');
+  assert.deepEqual(engs(data({ engines, runEngine: 'copilot' })), ['claude', 'copilot', 'opencode'], 'the default harness stays');
   assert.deepEqual(engs(data({ engines }), view({ query: 'luna' })), ['codex'], 'a search still finds its built-ins');
-  assert.deepEqual(engs(data({ engines: [{ name: 'claude', ready: true }] })), ['claude', 'codex', 'copilot'], 'no row: listed');
-  assert.deepEqual(engs(data()), ['claude', 'codex', 'copilot'], 'readiness unknown: listed');
+  assert.deepEqual(engs(data({ engines: [{ name: 'claude', ready: true }] })), ['claude', 'codex', 'copilot', 'opencode'], 'no row: listed');
+  assert.deepEqual(engs(data()), ['claude', 'codex', 'copilot', 'opencode'], 'readiness unknown: listed');
   // A hidden built-in that a job still uses keeps its harness too.
   assert.deepEqual(engs(data({ engines, hiddenBuiltins: { claude: false, codex: true, copilot: false }, uses: { 'gpt-6-luna': [{ label: 'Plan' }] } })),
-    ['claude', 'codex']);
+    ['claude', 'codex', 'opencode']);
 });
 
 test('11 + 12: used text and the open row', () => {

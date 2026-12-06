@@ -155,7 +155,10 @@ export function hostTurnRequest(member, { hostSessionId, hostModel, hostEffort, 
     access: accessFromLegacy({ allowedTools: allowed, tools: offered, mcpConfigPath: mcp.configPath, mcpServerGrants: grants,
       strictMcpConfig: tryHost ? mcp.only : undefined, mcpServers: mcpServersOf(mcp.configPath) }),
     rules: r.rules,
-    model: { id: hostModel || undefined, effort: hostEffort || undefined, env: r.model?.env },
+    // The member's gateway connection (harness/connection.mjs) names the member's model: the host keeps it only when it
+    // runs that model. Its routing env rides as before.
+    model: { id: hostModel || undefined, effort: hostEffort || undefined, env: r.model?.env,
+      ...(r.model?.connection && (!hostModel || hostModel === r.model.id) ? { connection: r.model.connection } : {}) },
     session: { resume: hostSessionId || undefined },
     limits: { turns: HOST_MAX_TURNS, spendUsd: budget },
     delegation: { agents: definitions, sharedInstructions: r.delegation?.sharedInstructions },

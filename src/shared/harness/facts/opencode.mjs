@@ -56,6 +56,7 @@ export default Object.freeze({
   instructionGlobs: Object.freeze([]),
   helperCalls: Object.freeze({ keepsCopy: false, deletesSession: false, files: false }),
   speaks: Object.freeze(['openai-chat', 'anthropic-messages']),
-  endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze([]) }),
+  // gateway: checked 2026-12-04 with OpenCode 1.19.5 on a Copilot-provider model (tools/harness-endpoint-probe.mjs).
+  endpoint: Object.freeze({ verified: Object.freeze([]), gateway: Object.freeze(['openai-chat']) }),
   drivers: Object.freeze(['cli']),
 });

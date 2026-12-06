@@ -1277,13 +1277,17 @@ export function setConnectionWhere(root, where) {
 /** Which `where` an engine's model may use, from its harness facts (the harness contract C4): its own sign-in always;
  *  routing env when it was verified on Anthropic Messages (Claude Code); a provider when worca's gateway reaches it
  *  (`endpoint.gateway`, checked live) or it reaches the provider's API itself (`endpoint.direct`: Codex's Responses
- *  endpoint). Today: claude → ['signin','env','provider']; codex → ['signin','provider']; else ['signin']. A missing
- *  engine is Claude Code. */
+ *  endpoint). An own-sign-in engine (its facts' `signin`) never owns a provider entry, the server refuses one
+ *  (settings.mjs OWN_SIGNIN_ENGINES): a gateway model is Claude Code's entry, which such an engine also runs when its
+ *  front is on (OpenCode). Today: claude → ['signin','env','provider']; codex → ['signin','provider']; else ['signin'].
+ *  A missing engine is Claude Code. */
 export function wheresFor(engine) {
-  const ep = HARNESS_FACTS[engine || 'claude']?.endpoint || {};
+  const name = engine || 'claude';
+  const ep = HARNESS_FACTS[name]?.endpoint || {};
+  const ownsProvider = !SIGN_IN_ENGINE_NAMES.includes(name) && ((ep.gateway || []).length || (ep.direct || []).length);
   return ['signin',
     ...((ep.verified || []).includes('anthropic-messages') ? ['env'] : []),
-    ...((ep.gateway || []).length || (ep.direct || []).length ? ['provider'] : [])];
+    ...(ownsProvider ? ['provider'] : [])];
 }
 
 /** Whether the Connection form resolves to OpenRouter chat completions: its own base URL, else the provider's. */

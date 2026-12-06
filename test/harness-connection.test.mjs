@@ -14,6 +14,12 @@ import { getEngine } from '../src/core/engines/index.mjs';
 import { brokerConnectionRefusal } from '../src/core/broker-client.mjs';
 import { makeRequest } from '../src/core/harness/request.mjs';
 import { stopBridge } from '../src/core/bridge/server.mjs';
+import { auxTextRequest } from '../src/core/title.mjs';
+import { textCallRequest } from '../src/core/harness/presets.mjs';
+import { hostTurnRequest } from '../src/core/engines/session-dispatch.mjs';
+import { classifyTask } from '../src/core/auto/classify.mjs';
+import { runNightAnalysis } from '../src/core/night/analysis.mjs';
+import { gatewayConnectionFor } from '../src/core/harness/connection.mjs';
 
 useTempHome(after);
 after(() => stopBridge());
@@ -62,3 +68,38 @@ test('a request carries the connection; a set field the request knows', () => {
   const r = makeRequest({ harness: 'claude', model: { id: 'm', connection: { kind: 'signin', harness: 'claude', model: 'm' } } });
   assert.equal(r.model.connection.kind, 'signin');
 });
+
+test('a helper call on OpenCode carries a gateway model\'s connection and no routing env: title and suggestion, text calls, the classifier, the night decider, a session host', () => withHome(async () => {
+  await updateProvider('openai', { apiKey: 'sk-test', baseUrl: 'http://127.0.0.1:9/v1' });
+  await addGlobalModel({ id: 'gw-side', upstream: { provider: 'openai', api: 'openai-chat', model: 'gpt-x' } });
+  const want = { kind: 'endpoint', via: 'gateway', model: 'gw-side', provider: 'openai', api: 'openai-chat' };
+  const carries = (r, tag, what) => {
+    assert.deepEqual(r.model.connection, tag ? { ...want, tag } : want, what);
+    assert.equal(r.model.env, undefined, `${what}: no routing env beside the connection`);
+  };
+  // A chat's title and next-prompt suggestion (title.mjs auxTextRequest), tagged as the env is.
+  carries(auxTextRequest({ systemPrompt: 's', prompt: 'p', model: 'gw-side', engine: 'opencode' }, { bridgeTag: 't1' }), 't1', 'aux text');
+  // Claude Code keeps its routing env; OpenCode's own model and a harness whose front is off carry no connection.
+  const onClaude = auxTextRequest({ systemPrompt: 's', prompt: 'p', model: 'gw-side', engine: null });
+  assert.equal(onClaude.model.connection, undefined);
+  assert.ok(onClaude.model.env && onClaude.model.env.ANTHROPIC_BASE_URL, 'Claude Code: the routing env');
+  assert.equal(auxTextRequest({ systemPrompt: 's', prompt: 'p', model: 'anthropic/claude-x', engine: 'opencode' }).model.connection, undefined);
+  assert.equal(auxTextRequest({ systemPrompt: 's', prompt: 'p', model: 'gw-side', engine: 'qwen' }).model.connection, undefined);
+  // The overview, the PR description and PR comment triage (presets.mjs textCallRequest).
+  carries(textCallRequest({ harness: 'opencode', cwd: '/tmp', systemPrompt: 's', prompt: 'p', model: 'gw-side', modelEnv: { X: '1' },
+    connection: gatewayConnectionFor('gw-side', 'opencode') }), null, 'text call');
+  assert.deepEqual(textCallRequest({ cwd: '/tmp', systemPrompt: 's', prompt: 'p', model: 'm', modelEnv: { X: '1' } }).model.env, { X: '1' });
+  // The Auto classifier and the Away-mode decider: the request their runner is handed.
+  const seen = [];
+  const run = async (request) => { seen.push(request); throw new Error('stop here'); };
+  await classifyTask({ taskText: 'add a button', model: 'gw-side', engine: 'opencode', bridgeTag: 't2', maxAttempts: 1 }, { run }).catch(() => {});
+  await runNightAnalysis({ questions: [{ id: 'a', options: ['x'] }], cwd: '/tmp', model: 'gw-side', engine: 'opencode', bridgeTag: 't3', run }).catch(() => {});
+  assert.equal(seen.length, 2, 'both reached their runner');
+  carries(seen[0], 't2', 'classifier');
+  carries(seen[1], 't3', 'night decider');
+  // A session host keeps its member's connection when it runs the member's model, and not on another model.
+  const member = makeRequest({ harness: 'opencode', task: { prompt: 'p' }, workspace: { cwd: '/tmp' }, model: { id: 'gw-side', connection: want } });
+  assert.deepEqual(hostTurnRequest(member, { definitions: {}, dispatchText: 'd' }).model.connection, want);
+  assert.deepEqual(hostTurnRequest(member, { hostModel: 'gw-side', definitions: {}, dispatchText: 'd' }).model.connection, want);
+  assert.equal(hostTurnRequest(member, { hostModel: 'other', definitions: {}, dispatchText: 'd' }).model.connection, undefined);
+}));

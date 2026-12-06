@@ -5,6 +5,7 @@ import { askRequestParts } from './spawn.mjs';
 import { chatDescriptor } from '../engines/chat.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { mcpServersOf } from '../harness/access.mjs';
+import { gatewayConnectionFor } from '../harness/connection.mjs';
 import { factsOf, defaultHarness } from '../../shared/harness/index.mjs';
 
 /**
@@ -31,8 +32,11 @@ export function chatRequest({ engine, turn = {}, relayed = false, resolveModelEn
       modelEnv: routed && typeof resolveModelEnv === 'function' ? resolveModelEnv(turn.model) : undefined },
   });
   const servers = mcpServersOf(parts.access?.mcp?.configPath);
+  // A harness other than Claude Code on a gateway model carries its connection (harness/connection.mjs).
+  const connection = gatewayConnectionFor(turn.model, harness);
   return makeRequest({
     ...parts,
+    ...(connection ? { model: { ...parts.model, connection } } : {}),
     access: servers === undefined ? parts.access : { ...parts.access, mcp: { ...parts.access.mcp, servers } },
     isolation: relayed ? { ...parts.isolation, runAs: 'agent' } : parts.isolation,
   });

@@ -14,7 +14,7 @@ import { enableTeamPolicy, projectPolicyStatus } from '../../../src/core/policy/
 import { effectiveSyncSettings, projectSyncBlock, projectSyncEvents } from '../../../src/core/project-sync.mjs';
 import { readinessEnabled } from '../../../src/core/repo-readiness/evaluate.mjs';
 import { getReadiness } from '../../../src/core/repo-readiness/projects.mjs';
-import { DEFAULT_SYNC_SETTINGS, assertSyncSettingsInput, syncDefaults } from '../../../src/core/settings.mjs';
+import { DEFAULT_SYNC_SETTINGS, assertSyncSettingsInput, helperHarness, syncDefaults } from '../../../src/core/settings.mjs';
 import { normaliseTags } from '../../../src/shared/run-tags.mjs';
 import { agentMayBeCaller, applyProjectSettingsPatch, badRequest, broadcast, projectSettingsState, sendMetricsError, sendPolicyError, syncProjectAction, syncRoute, terminalSameOrigin, tmProject, unsyncableBlock } from '../../server.mjs';
 
@@ -145,12 +145,12 @@ function syncPrefsView(key) {
 }
 app.get('/api/projects/:key/settings', async (req, res) => {
   const project = await tmProject(req, res); if (!project) return;
-  try { res.json(projectSettingsState(project.path)); } catch (error) { res.status(500).json({ error: error?.message || String(error) }); }
+  try { res.json({ ...projectSettingsState(project.path), helperHarness: helperHarness() }); } catch (error) { res.status(500).json({ error: error?.message || String(error) }); }
 });
 app.patch('/api/projects/:key/settings', async (req, res) => {
   const project = await tmProject(req, res); if (!project) return;
   // A refused team-memory switch keeps its code (NO_GIT, FOLDER_PROJECT, NO_ORIGIN) so the client can say why.
-  try { res.json(await applyProjectSettingsPatch(project, req.body)); } catch (error) { res.status(400).json({ error: error?.message || String(error), ...(error?.status === 400 && typeof error.code === 'string' ? { code: error.code } : {}) }); }
+  try { res.json({ ...(await applyProjectSettingsPatch(project, req.body)), helperHarness: helperHarness() }); } catch (error) { res.status(400).json({ error: error?.message || String(error), ...(error?.status === 400 && typeof error.code === 'string' ? { code: error.code } : {}) }); }
 });
 
 // A project's sandbox environment (plans/e2b-execution-design.md §18, docs/e2b.md "Per-project templates"): the

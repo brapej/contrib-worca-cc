@@ -699,10 +699,14 @@ export function createCodexNormalizer({ model, priorUsage = null, unpriced = fal
         const cumulative = readUsage(evt.usage);
         const delta = diffUsage(cumulative, lastUsage);
         lastUsage = cumulative;
-        const cost = unpriced ? null : estimateCodexCostUsd(model, delta);
+        // "Let Codex decide" names no model: codex's own default is unknown to worca, so the turn is counted at the price
+        // of the model worca names by default (`costBasis`), an estimate the run says so of, rather than counted as free.
+        const guessed = !unpriced && !model;
+        const cost = unpriced ? null : estimateCodexCostUsd(model || CODEX_DEFAULT_MODEL, delta);
         return [{
           type: 'result', text: texts.join('\n'), isError: false, usage: claudeStyleUsage(delta),
           ...(cost != null ? { costUsd: cost } : {}),
+          ...(guessed && cost != null ? { costBasis: CODEX_DEFAULT_MODEL } : {}),
         }];
       }
       default:

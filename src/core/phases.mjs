@@ -18,6 +18,7 @@ import { isDefaultHarness } from '../shared/harness/index.mjs';
 import { accessFromLegacy, mcpServersOf } from './harness/access.mjs';
 import { rulesFromClaude } from './harness/rules.mjs';
 import { resolveModelEnv, bridgedModelInfo } from './config.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 import { SUBAGENT_AUTO, SUBAGENT_INHERIT, SUBAGENT_MODELS, EFFORTS, effectiveSubagentModel } from './model-env.mjs';
 import { readClarify, readReview } from './protocol.mjs';
 import { writeClarify, readClarifyRow } from './artifacts.mjs';
@@ -1037,6 +1038,11 @@ export function stepRequest(ctx, { role, prompt, systemPrompt, allowedTools }) {
     permissionRules: r.claude,
   };
   for (const k of Object.keys(claude)) if (claude[k] === undefined) delete claude[k];
+  // Resolved first on every harness: a bridged model whose provider is not signed in fails here, not as a 401 mid-run.
+  const modelEnv = resolveDispatchModelEnv(c, ctx);
+  // A harness other than Claude Code on a gateway model carries its connection in place of that env, tagged with the
+  // execution id as the env is, so the run books the gateway's count under it (harness/connection.mjs).
+  const connection = gatewayConnectionFor(c.model, c.engine, { tag: ctx.executionId });
   return makeRequest({
     harness: c.engine,
     bin: c.bin,
@@ -1075,7 +1081,8 @@ export function stepRequest(ctx, { role, prompt, systemPrompt, allowedTools }) {
       // env byte-identical. The sub-agent model policy deliberately does NOT
       // touch this env: its wires are the prompt block (subagentModelDirective) and, for a pinned effort, the --agents definition (investigatorAgents),
       // and CLAUDE_CODE_SUBAGENT_MODEL is a reserved model-env key.
-      env: resolveDispatchModelEnv(c, ctx),
+      env: connection ? undefined : modelEnv,
+      connection,
     },
     // F20: a cold re-dispatch (the conversation was lost) rides the request, where the session host reads it.
     session: { resume: ctx.resumeSessionId, cold: ctx.coldRedispatch === true ? true : undefined },

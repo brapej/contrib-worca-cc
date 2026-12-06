@@ -14,7 +14,7 @@ import { _resetForTests } from '../src/core/db.mjs';
 import { chatToNeutral } from '../src/core/bridge/fronts/openai-chat.mjs';
 import { responsesToNeutral } from '../src/core/bridge/fronts/openai-responses.mjs';
 import { geminiToNeutral } from '../src/core/bridge/fronts/gemini.mjs';
-import { toAnthropicRequest } from '../src/core/bridge/neutral.mjs';
+import { toAnthropicRequest, AnthropicReader } from '../src/core/bridge/neutral.mjs';
 
 const prev = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, WORCA_HOME: process.env.WORCA_HOME, ALLOW: process.env.WORCA_TEST_ALLOW_HOME_FALLBACK };
 const seen = [];
@@ -37,6 +37,12 @@ before(async () => {
     let s = ''; req.on('data', (c) => { s += c; });
     req.on('end', () => {
       const body = JSON.parse(s || '{}');
+      if (req.url.endsWith('/v1/messages')) {
+        // A stand-in Anthropic provider: one JSON body, which the core passes through as written.
+        res.writeHead(200, { 'content-type': 'application/json' });
+        if (body.messages[0].content[0].text === 'garble') return res.end('not json');
+        return res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-up', content: [{ type: 'text', text: 'PÖNG' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 2 } }));
+      }
       seen.push(body);
       if (mode === 'tool') {
         const tool = { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: 'read_file', arguments: '{"path":"a.js"}' } }] } }] };
@@ -53,6 +59,8 @@ before(async () => {
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
   await updateProvider('openai', { apiKey: 'sk-up', baseUrl: `http://127.0.0.1:${upstream.address().port}/v1` });
   await addGlobalModel({ id: 'gw-model', upstream: { provider: 'openai', api: 'openai-chat', model: 'up-model' } });
+  await updateProvider('anthropic', { apiKey: 'sk-ant-up', baseUrl: `http://127.0.0.1:${upstream.address().port}` });
+  await addGlobalModel({ id: 'gw-ant', upstream: { provider: 'anthropic', api: 'anthropic', model: 'claude-up' } });
   ({ port } = await startBridge());
 });
 
@@ -127,6 +135,19 @@ test('Gemini front: generateContent, the SSE stream with a functionCall, countTo
   assert.equal(refused.status, 401);
 });
 
+test('an Anthropic provider\'s one-body answer reaches every front that is not streamed, with its usage', async () => {
+  const ant = async (path, body) => {
+    const res = await fetch(`http://127.0.0.1:${port}/m/gw-ant${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${bridgeSecret()}` }, body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  const chat = await ant('/v1/chat/completions', { model: 'x', messages: [{ role: 'user', content: 'ping' }] });
+  assert.deepEqual([chat.status, chat.body.choices[0].message.content, chat.body.choices[0].finish_reason], [200, 'PÖNG', 'stop']);
+  assert.deepEqual(chat.body.usage, { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 });
+  assert.equal((await ant('/v1/responses', { model: 'x', input: 'ping' })).body.output[0].content[0].text, 'PÖNG');
+  assert.equal((await ant('/v1beta/models/g:generateContent', { contents: [{ role: 'user', parts: [{ text: 'ping' }] }] })).body.candidates[0].content.parts[0].text, 'PÖNG');
+  assert.equal((await ant('/v1/chat/completions', { model: 'x', messages: [{ role: 'user', content: 'garble' }] })).status, 502, 'a body that is no message is an error, not an empty answer');
+});
+
 test('each front\'s request becomes the same Anthropic body the core takes', () => {
   const tool = { name: 'read_file', description: 'Read', schema: { type: 'object' } };
   const chat = toAnthropicRequest(chatToNeutral({ messages: [{ role: 'system', content: 'S' }, { role: 'user', content: 'hi' },
@@ -147,4 +168,20 @@ test('each front\'s request becomes the same Anthropic body the core takes', () 
   const gem = toAnthropicRequest(geminiToNeutral({ contents: [{ role: 'user', parts: [{ text: 'hi' }] }, { role: 'model', parts: [{ functionCall: { name: 'read_file', args: { p: 1 } }, thoughtSignature: 'sig' }] },
     { role: 'user', parts: [{ functionResponse: { name: 'read_file', response: { out: 'R' } } }] }] }, 'g'));
   assert.equal(gem.messages[1].content[0].id, gem.messages[2].content[0].tool_use_id, 'a functionResponse answers the open call of its name');
+});
+
+test('a streamed answer: a character split over two network chunks comes out whole (accented letter, CJK, emoji)', () => {
+  const text = 'PÖNG 日本語 😀';
+  const frame = (ev) => `event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`;
+  const bytes = Buffer.from(frame({ type: 'message_start', message: { id: 'm', model: 'x', usage: { input_tokens: 1 } } })
+    + frame({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })
+    + frame({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })
+    + frame({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 2 } }));
+  for (let cut = 1; cut < bytes.length; cut++) {
+    const got = [];
+    const reader = new AnthropicReader((e) => { if (e.type === 'text') got.push(e.text); });
+    reader.push(bytes.subarray(0, cut));
+    reader.push(bytes.subarray(cut));
+    assert.equal(got.join(''), text, `cut at byte ${cut}`);
+  }
 });

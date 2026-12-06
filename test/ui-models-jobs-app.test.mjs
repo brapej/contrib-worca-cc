@@ -814,3 +814,25 @@ test('#1450: picking "Let Claude Code decide" on a role tile saves { cliDecides:
   await settle();
   assert.deepEqual(settingsPosts(posts).map((p) => p.body), [{ modelRoles: { claude: { deep: { cliDecides: true } } } }]);
 });
+
+test('helper harness: a saved pick redraws the notes; a refused or failed save puts the select back', async () => {
+  const settings = { ...SETTINGS, helperHarness: 'claude', helperHarnesses: ['claude', 'codex', 'copilot'] };
+  let answer = () => ok({ ...settings, helperHarness: 'codex' });
+  const { window, doc } = await boot({ settings, arms: [['POST', '/api/settings', () => answer()]] });
+  const choose = async (value) => {
+    const sel = doc.querySelector('#jobs-root select.mdl-helper-harness');
+    sel.value = value;
+    sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await settle();
+  };
+  doc.querySelector('#jobs-root .mdl-hx-t[data-engine="cursor"]').click();
+  await settle();
+  await choose('codex');
+  assert.match(doc.querySelector('#jobs-helpers > p.mdl-job-note').textContent, /on OpenAI Codex\./);
+  answer = () => ({ status: 400, body: { error: 'refused' } });
+  await choose('copilot');
+  assert.equal(doc.querySelector('#jobs-root select.mdl-helper-harness').value, 'codex', 'refused');
+  answer = () => { throw new Error('offline'); };
+  await choose('copilot');
+  assert.equal(doc.querySelector('#jobs-root select.mdl-helper-harness').value, 'codex', 'no answer');
+});

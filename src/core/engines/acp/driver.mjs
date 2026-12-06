@@ -130,7 +130,7 @@ export async function runAcpTurn(spec, opts = {}) {
       const pick = (kinds) => options.find((o) => kinds.includes(o?.kind))?.optionId;
       state.toolCalls += 1;
       const cap = Number.isInteger(maxTurns) && maxTurns > 0 && state.toolCalls > maxTurns;
-      const d = cap ? { allow: false, reason: `the turn cap (${maxTurns} tool calls)` } : decide(rules, access, params?.toolCall);
+      const d = cap ? { allow: false, reason: `the turn cap (${maxTurns} tool calls)` } : decide(rules, access, params?.toolCall, { cwd });
       if (cap && !state.capped) { state.capped = true; client.notify('session/cancel', { sessionId }); }
       const what = str(params?.toolCall?.title) || str(params?.toolCall?.kind) || 'a tool call';
       onEvent({ type: 'log', text: `[worca] ${spec.name} asked to run ${JSON.stringify(red(what).slice(0, 200))}: ${d.allow ? 'allowed' : 'denied'} (${d.reason})` });

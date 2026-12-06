@@ -5550,14 +5550,16 @@ function paintEngineHints() {
     const eff = state.runDefaults?.effectiveRoles?.[state.engine];
     const toolDecides = !!eff && Object.values(eff).length > 0 && Object.values(eff).every((r) => r?.source === 'tool-decides');
     const decidesLine = toolDecides ? ` Steps with no model: ${toolDecidesText(engineLabel(state.engine))}.` : '';
+    const helper = state.runDefaults?.helperHarness || 'claude';
+    const helperName = helper === 'claude' ? 'Claude' : engineLabel(helper);
     el.engineHint.hidden = state.engine === 'claude' && !toolDecides;
     const project = Object.values(state.runDefaults?.steps?.[state.engine] || {}).some((s) => s?.source === 'project');
     el.engineHint.textContent = (state.engine === 'claude' ? 'Claude Code isn’t signed in.' : state.engine === 'copilot'
       ? `GitHub Copilot CLI runs this pipeline, including titles and summaries (on its default model). Step models: ${project ? 'project Settings' : 'Models › Jobs'}. Sign in once with copilot login.`
       : state.engine === 'cursor'
-      ? `Cursor runs this pipeline. Helper jobs (titles, summaries) run on Claude. Step models: ${project ? 'project Settings' : 'Models › Jobs'}.`
+      ? `Cursor runs this pipeline. Helper jobs (titles, summaries) run on ${helperName}. Step models: ${project ? 'project Settings' : 'Models › Jobs'}.`
       : SIGN_IN_ENGINE_NAMES.includes(state.engine)
-      ? `${engineLabel(state.engine)} runs this pipeline. Helper jobs (titles, summaries) run on Claude. Step models: ${project ? 'project Settings' : 'Models › Jobs'}.`
+      ? `${engineLabel(state.engine)} runs this pipeline. Helper jobs (titles, summaries) run on ${helperName}. Step models: ${project ? 'project Settings' : 'Models › Jobs'}.`
       : `Codex runs this pipeline, including titles and summaries. Its models: ${project ? 'project Settings' : 'Models › Jobs'}`) + decidesLine;
   }
   if (el.engineDefaultHint) {
@@ -21269,7 +21271,7 @@ const jobsRow = (vm, id) => vm.roles.find((r) => r.id === id) || vm.sections.fla
 
 // The tab's controls a draw makes anew: a repaint hands the keyboard back to the same one, told apart by its row's
 // setting id, its card and its harness.
-const JOBS_FOCUS_CLASSES = ['mdl-hx-t', 'mdl-default-btn', 'mdl-tile', 'mdl-pick', 'mdl-job-test', 'mdl-job-clear', 'mdl-override', 'mdl-show-all', 'mdl-discard', 'mdl-save'];
+const JOBS_FOCUS_CLASSES = ['mdl-hx-t', 'mdl-default-btn', 'mdl-tile', 'mdl-pick', 'mdl-job-test', 'mdl-job-clear', 'mdl-override', 'mdl-show-all', 'mdl-discard', 'mdl-save', 'mdl-helper-harness'];
 const jobsFocusSig = (n) => JSON.stringify([n.closest('[data-setting]')?.dataset.setting || '', n.closest('[data-section]')?.dataset.section || '', n.dataset.engine || '']);
 /** The focused control of the tab as { cls, sig }, or null when the focus is elsewhere. */
 function jobsFocus(root) {
@@ -21445,13 +21447,19 @@ el.jobsRoot?.addEventListener('click', (ev) => { void onJobsClick(ev); });
 el.jobsRoot?.addEventListener('change', async (ev) => {
   const sel = ev.target.closest?.('select.mdl-helper-harness');
   if (!sel) return;
+  const picked = sel.value;
+  // A save that did not happen puts the select back on the stored harness.
+  const failed = (text) => { sel.value = mvState.jobs.settings?.helperHarness || 'claude'; reportStatus(el.modelsJobsMsg, 'form-msg', text, 'err-inline'); };
   try {
-    const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ helperHarness: sel.value }) });
+    const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ helperHarness: picked }) });
     const data = await safeJson(res);
-    if (!res.ok) { reportStatus(el.modelsJobsMsg, 'form-msg', data?.error || `HTTP ${res.status}`, 'err-inline'); return; }
-    mvState.jobs.settings = { ...(mvState.jobs.settings || {}), ...(data && typeof data === 'object' ? data : {}), helperHarness: sel.value };
+    if (!res.ok) { failed(data?.error || `HTTP ${res.status}`); return; }
+    mvState.jobs.settings = { ...(mvState.jobs.settings || {}), ...(data && typeof data === 'object' ? data : {}), helperHarness: picked };
+    // The notes of the harnesses that run no helper jobs, and the New run form's line, name the helper harness.
+    renderJobsTab();
+    void loadRunDefaults(state.runTarget === 'workspace' ? '' : (state.projectDir || ''));
     reportStatus(el.modelsJobsMsg, 'form-msg', 'Saved.', 'ok');
-  } catch (e) { reportStatus(el.modelsJobsMsg, 'form-msg', `Worca did not answer (${e.message}).`, 'err-inline'); }
+  } catch (e) { failed(`Worca did not answer (${e.message}).`); }
 });
 
 /** Reads the catalogue and the providers into mvState and draws the Catalogue. Each call takes a number and the

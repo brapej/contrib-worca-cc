@@ -924,16 +924,18 @@ export async function runOpencodeProcess({
   agent[nodeAgent].permission = ask ? OPENCODE_ASK_LOCKDOWN.allow(Object.keys(mcp || {}))
     : { task: fanOut ? { '*': 'deny', [OPENCODE_INVESTIGATOR_AGENT]: 'allow' } : 'deny', execute: 'deny' };
   const instructions = ask ? [] : instructionFiles(realCwd);
-  // The chat self-test's model endpoint, as an OpenAI-compatible provider of its own (engines/chat-selftest.mjs).
-  const provider = probe && probe.url ? { [model.split('/')[0]]: { npm: '@ai-sdk/openai-compatible', name: 'worca self-test',
-    options: { baseURL: `${probe.url}/v1`, apiKey: probe.apiKey || 'worca-self-test' }, models: { [model.split('/').slice(1).join('/')]: { name: 'worca self-test', tool_call: true, attachment: true, modalities: { input: ['text', 'image', 'pdf'], output: ['text'] } } } } } : null;
+  // An OpenAI-compatible provider of worca's own: worca's gateway, which names its model (`probe.name`), or the chat
+  // self-test's model endpoint (engines/chat-selftest.mjs).
+  const provider = probe && probe.url ? { [model.split('/')[0]]: { npm: '@ai-sdk/openai-compatible', name: probe.name ? 'worca' : 'worca self-test',
+    options: { baseURL: `${probe.url}/v1`, apiKey: probe.apiKey || 'worca-self-test' }, models: { [model.split('/').slice(1).join('/')]: { name: probe.name || 'worca self-test', tool_call: true, attachment: true, modalities: { input: ['text', 'image', 'pdf'], output: ['text'] } } } } } : null;
   const config = { agent, ...(Object.keys(rulePlan.permission).length ? { permission: rulePlan.permission } : {}), ...(mcp ? { mcp } : {}),
     ...(instructions.length ? { instructions } : {}), ...(provider ? { provider } : {}) };
 
   // OPENCODE_ vars and the provider keys in worca's env survive no scrub but their own prefix; the MCP servers'
   // {env:…} values join from the run env.
-  // A chat keeps its model's provider env too (its key in worca's environment): it has no shell to read it.
-  const envOpts = { envScrub, envAllowlist, prefixes: [...OPENCODE_ENV_PREFIXES, ...(ask ? providerEnvPrefixes(model) : [])], hostPid: guardOn ? process.pid : null };
+  // A chat keeps its model's provider env too (its key in worca's environment): it has no shell to read it. Not on worca's
+  // gateway (`probe`): its key rides the provider block, and `worca/` would keep every WORCA_ variable of the server.
+  const envOpts = { envScrub, envAllowlist, prefixes: [...OPENCODE_ENV_PREFIXES, ...(ask && !(probe && probe.url) ? providerEnvPrefixes(model) : [])], hostPid: guardOn ? process.pid : null };
   const refEnv = {};
   if (mcp) {
     const from = { ...composeSpawnEnv({ ...envOpts, runEnv: cleanRunEnv(runSpawnEnv) }).env, ...(ask ? Object.fromEntries((envAllowlist || []).filter((k) => typeof process.env[k] === 'string').map((k) => [k, process.env[k]])) : {}) };

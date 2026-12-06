@@ -512,7 +512,9 @@ warnings (the tool decides, or Claude Code is signed out).
 - **Let Claude Code decide** (Codex: **Let Codex decide**) keeps the old
   behaviour for one role: it is stored as `{ "cliDecides": true }` and spawns
   with no model flag. A team policy cannot set it; a shared team setup leaves it
-  out.
+  out. Codex does not say which model it ran, so its steps are counted at the
+  price of the model Worca names by default (`gpt-6.1-sol`): an estimate the run
+  log names once, and the cost limits count it.
 - **Copilot, Cursor, Gemini CLI, Qwen Code, Goose and OpenCode** (and Claude Code
   signed out) pick their own model when a role is empty. Models › Jobs, the run
   card and the run log say "<tool> decides: Worca can't know which model runs".
@@ -738,7 +740,8 @@ credited under "Brand marks" in `THIRD_PARTY_NOTICES.md`.
 - Besides the Messages API, the bridge answers OpenAI chat completions, the
   OpenAI Responses API and Gemini's `generateContent`, so other harnesses can
   reach the same providers. Each is switched on for a harness only after a
-  live run with that harness's tool passed; today only Claude Code's is on. See
+  live run with that harness's tool passed; today Claude Code's and OpenCode's
+  are on. See
   [harness-contract.md](harness-contract.md#turning-a-front-on-for-a-harness).
 
 A bridged model's side panel on Models › Catalogue names its *Provider*, and a

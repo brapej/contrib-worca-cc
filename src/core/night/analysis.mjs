@@ -11,6 +11,7 @@ import { rulesFromClaude } from '../harness/rules.mjs';
 import { normalizingOnEvent } from '../engines/claude-events.mjs';
 import { isNormalized } from '../engines/events.mjs';
 import { resolveModelEnv, resolveModelCost } from '../config.mjs';
+import { gatewayConnectionFor } from '../harness/connection.mjs';
 import { bridgeCostFor, forgetBridgeTag } from '../bridge/telemetry.mjs';
 import { safeParseJson } from '../protocol.mjs';
 import { memoryRoot, GLOBAL_SCOPE, projectScope, listMemory, readMemory } from '../memory-store.mjs';
@@ -147,6 +148,7 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
   // the harness was checked on Anthropic Messages (harness/presets.mjs, from the facts).
   const ownFiles = readsOwnFiles(engine);
   const routed = takesRoutingEnv(engine);
+  const connection = gatewayConnectionFor(model, engine, { tag: bridgeTag || undefined });
   // On Codex: a read-only spawn with its shell off, reading the checkout and the plan folders through worca's
   // file tools under the same deny rules (NIGHT_DENY_RULES); maxTurns caps its tool calls (codex.mjs).
   const roots = ownFiles ? [] : [...new Set([cwd, ...(planPaths || []).map((p) => dirname(p))].filter(Boolean))];
@@ -212,7 +214,9 @@ export async function runNightAnalysis({ questions, cwd, task, planPaths, memory
       // `model` / `effort` = the RESOLVED decider pair (night/decider-model.mjs): env and cost follow it.
       // `bridgeTag` names this call to worca's model bridge, so a bridged model's upstream-reported cost
       // can be read back below (the CLI prices an id it does not know at $0). No-op for other models.
-      model: { id: model, effort, env: routed ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined },
+      // A harness other than Claude Code on a gateway model carries its connection in place of the env (harness/connection.mjs).
+      model: { id: model, effort, env: routed && !connection ? resolveModelEnv(model, { tag: bridgeTag || undefined }) : undefined,
+        ...(connection ? { connection } : {}) },
       limits: { turns: MAX_TURNS },
       isolation: { cleanEnv: envScrub, envAllow: envAllowlist },
       observe: {

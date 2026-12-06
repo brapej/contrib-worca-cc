@@ -427,3 +427,15 @@ test('normalizer: codex\'s native web search surfaces as WebSearch with its quer
   const out = n.push({ type: 'item.completed', item: { id: 'w1', type: 'web_search', query: 'worca' } });
   assert.deepEqual(out[0], { type: 'tool', parentId: null, calls: [{ name: 'WebSearch', input: { query: 'worca' }, toolUseId: 'w1' }] });
 });
+
+test('normalizer: "Let Codex decide" (no model named) counts the turn at the default model\'s price and says so; a named model does not', () => {
+  const done = { type: 'turn.completed', usage: { input_tokens: 1000000, output_tokens: 100000 } };
+  const guessed = createCodexNormalizer({}).push(done).find((e) => e.type === 'result');
+  assert.ok(guessed.costUsd > 0, 'not counted as free');
+  assert.equal(guessed.costBasis, CODEX_DEFAULT_MODEL);
+  const named = createCodexNormalizer({ model: CODEX_DEFAULT_MODEL }).push(done).find((e) => e.type === 'result');
+  assert.equal(named.costUsd, guessed.costUsd);
+  assert.equal(named.costBasis, undefined);
+  const endpoint = createCodexNormalizer({ model: 'x', unpriced: true }).push(done).find((e) => e.type === 'result');
+  assert.equal(endpoint.costUsd, undefined, 'a model on its own endpoint stays unpriced');
+});

@@ -744,7 +744,11 @@ export async function runCopilotProcess({
   // An effort the installed copilot does not list would fail the spawn ("unknown option"): it is dropped, and said.
   let runEffort = effort;
   if (runEffort && !remote && COPILOT_EFFORTS.includes(runEffort)) {
-    const choices = await copilotEffortChoices({ bin });
+    // A Stop does not wait for the reading (a slow --help): the spawn below is stopped before it starts.
+    const reading = copilotEffortChoices({ bin });
+    const stopped = new Promise((resolve) => { if (signal) signal.addEventListener('abort', () => resolve(null), { once: true }); });
+    const choices = await Promise.race([reading, stopped]);
+    if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
     if (choices && !choices.includes(runEffort)) {
       safeEmit(onEvent, { type: 'stderr', stream: 'err', text: `[worca] copilot: this copilot takes no --reasoning-effort ${runEffort} (it takes ${choices.join(', ')}) — the step runs on the model's default effort` });
       runEffort = undefined;

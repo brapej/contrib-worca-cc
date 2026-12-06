@@ -211,6 +211,7 @@ import { chooseSessionMode, CLAUDE_AGENTS_FILE_MIN } from './session-mode.mjs';
 import { HOST_TOOLS_MODE, CHILD_INHERITS_PARENT } from './engines/session-dispatch.mjs';
 import { HOST_MAIN_THREAD_GUARD, HOST_GUARD_CONTEXT_FIELD, SESSION_SHARED_RUNTIME } from './session-host.mjs';
 import { effortOn, runsOn, connectionLabel } from '../shared/connections.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 import { readyEnginesCached } from './engines/ready-cache.mjs';
 import { shapeRecordFrom, buildShapeStats } from './shape/stats.mjs';
 import { autoPrototypeAnswer } from '../shared/shape/prototype.mjs';
@@ -4257,7 +4258,7 @@ export class RunHarness extends EventEmitter {
   /**
    * A run on OpenCode names no model (no run model, step slot or team role): auto-name it — the person's OpenCode
    * chat (ask) model, which folds an unset slot into the OpenCode everyday role (`models.modelRoles.opencode.everyday`),
-   * else the catalogue's only OpenCode-capable model. Named on `this.harness.model`, every spawn rides it and the
+   * else the catalogue's only OpenCode-capable model (its own models first, a gateway model only when it has none). Named on `this.harness.model`, every spawn rides it and the
    * run-start check finds no spawn unnamed, so the run never falls to OpenCode's own default (possibly a free OpenCode
    * Zen model, DEFAULT_MODEL_RISK) and never needs the opt-in. With several catalogue models and no role, worca does
    * not choose (their order says nothing about price or fit): the model is left as it was, the refusal stays, and the
@@ -4277,8 +4278,12 @@ export class RunHarness extends EventEmitter {
       try {
         const rows = await listModels(this.projectDir || '');
         // An auto-picked run model must run on the person's own provider or endpoint.
-        const own = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.id === 'string'
+        const capable = (Array.isArray(rows) ? rows : []).filter((m) => m && typeof m.id === 'string'
           && Array.isArray(m.harnesses) && m.harnesses.includes('opencode') && !OPENCODE_ZEN_RE.test(m.id));
+        // OpenCode's own models first: the provider models it reaches through worca's gateway (harness/connection.mjs) count
+        // only when it has none of its own, so adding a provider does not take the pick away from a person's one model.
+        const direct = capable.filter((m) => !gatewayConnectionFor(m.id, 'opencode'));
+        const own = direct.length ? direct : capable;
         if (own.length === 1) model = own[0].id;
         else if (own.length > 1) {
           this._log('orchestrator', 'warn',
@@ -9190,6 +9195,11 @@ export class RunHarness extends EventEmitter {
       ? upstreamCost.costUsd
       : e.relay ? this._relayedCost(e.relay, cliCost, attr) : cliCost;
     this._openTurns?.delete(attr?.stepKey);        // the result prices every turn it closes
+    // A harness that picked its own model ("Let Codex decide"): worca counts the turn at the price of its default model.
+    if (e.costBasis && Number.isFinite(cost) && !this._costBasisWarned) {
+      this._costBasisWarned = true;
+      this._log('orchestrator', 'warn', `${attr?.engine || this.harness.engine} chose its own model for a step: its cost is counted at ${e.costBasis}'s price, an estimate, and the cost limits count that estimate`, attr);
+    }
     this._recordBridgeCalls(attr?.stepKey, attr?.executionId);
     // Booked here, so never again at _closeOpenTurns' flush: _recordBridgeCalls keeps a tag under which
     // no call was counted, and the call and cost maps evict apart (bridge/telemetry.mjs MAX_TAGS).
@@ -9236,7 +9246,7 @@ export class RunHarness extends EventEmitter {
   _relayedCost(relay, cliCost, attr) {
     let measured;
     try { measured = priceRelayUsage(relay, attr?.model || null); } catch { return cliCost; }
-    if (measured.unpriced.length) { this._warnUnpriced(relay.messages, measured.unpriced, attr); return measured.costUsd; }
+    if (measured.unpriced.length) { this._warnUnpriced(relay.messages, measured.unpriced, attr, relay.source); return measured.costUsd; }
     const gap = Number.isFinite(cliCost) ? Math.abs(cliCost - measured.costUsd) : 0;
     if (gap > Math.max(0.01, 0.25 * Math.max(cliCost, measured.costUsd))) {
       // A local spawn on a gateway model is measured at worca's gateway (harness/run-step.mjs gatewayMetered).
@@ -9253,12 +9263,13 @@ export class RunHarness extends EventEmitter {
     let measured;
     try { measured = priceRelayUsage(e, attr?.model || null); } catch { return; }
     if (attr?.stepKey) this._openTurns?.delete(attr.stepKey);
-    if (measured.unpriced.length) this._warnUnpriced(e.messages, measured.unpriced, attr);
+    if (measured.unpriced.length) this._warnUnpriced(e.messages, measured.unpriced, attr, e.source);
     if (measured.costUsd > 0) this._recordCost(measured.costUsd, attr?.stepKey);
   }
 
-  _warnUnpriced(messages, models, attr) {
-    this._log('orchestrator', 'warn', `model relay: ${messages} model ${messages === 1 ? 'reply' : 'replies'} include a model worca has no price for (${models.join(', ')}); booked at the highest list rate. Give the model a price to book it exactly`, attr);
+  _warnUnpriced(messages, models, attr, source) {
+    // A local spawn on a gateway model is measured at worca's gateway, not at a sandbox's model relay.
+    this._log('orchestrator', 'warn', `${source === 'gateway' ? "worca's gateway" : 'model relay'}: ${messages} model ${messages === 1 ? 'reply' : 'replies'} include a model worca has no price for (${models.join(', ')}); booked at the highest list rate. Give the model a price to book it exactly`, attr);
   }
 
   /** What a result's CLI cost adds to the step. A `cumulativeCost` figure (Claude Code) is the

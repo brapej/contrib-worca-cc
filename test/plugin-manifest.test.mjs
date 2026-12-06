@@ -859,6 +859,8 @@ test('models: a Codex model names its engine, takes Codex efforts and refuses ro
   const oc = normalizeManifest({ name: 'p', models: [{ id: 'anthropic/x', engine: 'opencode' }] });
   assert.equal(oc.ok, true, JSON.stringify(oc.errors));
   assert.deepEqual(oc.manifest.models[0], { id: 'anthropic/x', label: 'anthropic/x', engine: 'opencode', efforts: ['minimal', 'low', 'medium', 'high', 'max'] });
+  const ocUp = normalizeManifest({ name: 'p', models: [{ id: 'anthropic/x', engine: 'opencode', upstream: { provider: 'openai', api: 'openai-chat', model: 'm' } }] });
+  assert.ok(ocUp.errors.some((e) => /"anthropic\/x".*an opencode model takes no upstream/.test(e)), JSON.stringify(ocUp.errors));
   const ocEnv = normalizeManifest({ name: 'p', models: [{ id: 'anthropic/x', engine: 'opencode', env: { X: '1' } }] });
   assert.ok(ocEnv.errors.some((e) => /an opencode model takes no env/.test(e)), JSON.stringify(ocEnv.errors));
   const ocId = normalizeManifest({ name: 'p', models: [{ id: 'bare', engine: 'opencode' }] });

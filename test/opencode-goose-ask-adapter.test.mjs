@@ -260,6 +260,23 @@ test('a relayed Goose chat (the agent user): its home is a worca folder in the a
   assert.equal(rec.env.WORCAMCP1_HOME, agentHome, 'an allowlisted HOME reference never brings the server\'s back');
 });
 
+test('OpenCode chat on worca\'s gateway: the server\'s own WORCA_ variables stay out of the CLI, the gateway key rides the provider block', POSIX, async () => {
+  const dir = tmp();
+  const fake = fakeOpencode(dir, 'hi', { version: '1.19.4' });
+  process.env.WORCA_HEARTBEAT_TOKEN = 'hb-secret'; process.env.WORCA_WEBHOOK_SECRET = 'wh-secret';
+  try {
+    const out = await runOpencodeProcess({ cwd: dir, bin: fake.bin, prompt: 'p', model: 'worca/gw-model', askLockdown: true, sandbox: 'read-only',
+      probe: { url: 'http://127.0.0.1:1/m/gw-model', apiKey: 'gw-key', name: 'gw-model' },
+      mcpConfigPath: mcpFile(dir), envScrub: true, envAllowlist: [], spawnEnv: { ASK_COMMAND_TOKEN: 'tok-1' }, scratchBase: tmp() });
+    assert.equal(out.text, 'hi');
+  } finally { delete process.env.WORCA_HEARTBEAT_TOKEN; delete process.env.WORCA_WEBHOOK_SECRET; }
+  const env = fake.env();
+  assert.equal(env.WORCA_HEARTBEAT_TOKEN, undefined);
+  assert.equal(env.WORCA_WEBHOOK_SECRET, undefined);
+  assert.equal(fake.config().provider.worca.options.apiKey, 'gw-key');
+  assert.ok(!Object.entries(env).some(([k, v]) => /^WORCA_/.test(k) && /secret/.test(v)), 'no secret under a WORCA_ name');
+});
+
 test('Goose chat: an agent-CLI provider is refused; a model provider is not', () => {
   for (const id of ['claude-acp/default', 'codex/gpt-5', 'cursor-agent/auto', 'gemini-cli/pro', 'amp-acp/x']) assert.match(gooseChatModelProblem(id), /agent CLI/, id);
   for (const id of ['google/gemini-3-flash', 'openai/gpt-5.5', 'anthropic/claude-sonnet-5-5', 'openrouter/qwen/qwen3', 'ollama/llama3']) assert.equal(gooseChatModelProblem(id), null, id);

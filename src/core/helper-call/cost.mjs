@@ -28,6 +28,14 @@ const tokenOf = (usage, ...keys) => {
   return null;
 };
 
+/** A result of a model on worca's gateway that the CLI could not price reports $0 for tokens it used: that is no figure at
+ *  all, so the event goes on without it (the call is then priced from its tokens, or unknown). */
+export function withoutFalseFree(event, connection) {
+  const e = event || {};
+  const usedTokens = Object.values(e.usage || {}).some((v) => Number(v) > 0);
+  return connection?.via === 'gateway' && e.costUsd != null && Number(e.costUsd) === 0 && usedTokens ? { ...e, costUsd: undefined } : e;
+}
+
 /** What one result cost: billed (the harness reported it, re-priced by an override), estimated (priced from tokens) or unknown (0). */
 export function costOfResult({ engine, model, event, rates }, deps = {}) {
   const resolve = deps.resolveModelCost || config.resolveModelCost;

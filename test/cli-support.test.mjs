@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cliSupport, readCli, flagChoices, missingFlags, helpHasFlag, parseVersion, versionAtLeast, thenCliSupport, _resetCliSupport } from '../src/core/engines/cli-support.mjs';
+import { cliSupport, readCli, flagChoices, missingFlags, helpHasFlag, parseVersion, versionAtLeast, thenCliSupport, forgetCliReadings, _resetCliSupport } from '../src/core/engines/cli-support.mjs';
 import { COPILOT_CLI, CODEX_CLI } from '../src/core/engines/cli-specs.mjs';
 import { copilotPreflight, COPILOT_CLI_FLAGS } from '../src/core/engines/copilot.mjs';
 import { helpText } from './helpers/fake-cli-help.mjs';
@@ -46,7 +46,7 @@ test('a CLI with every flag but older than the lowest checked version is refused
 test('a current CLI passes; the help of the command worca runs is the one read', POSIX, async () => {
   const fake = fakeCli(tmp(), { name: 'codex', version: 'codex-cli 0.162.0', help: helpText(['--json', '--sandbox', '-m', '-c']) });
   assert.deepEqual(await cliSupport({ cli: CODEX_CLI, bin: fake.bin, flags: ['--json', '--sandbox', '-m', '-c'], minVersion: '0.146', update: 'u', helpArgs: ['exec', '--help'] }), {});
-  assert.deepEqual(fake.calls(), ['--version', 'exec --help']);
+  assert.deepEqual(fake.calls().sort(), ['--version', 'exec --help']);
 });
 
 test('a help text that names no flag at all warns: worca cannot tell, so it does not refuse', POSIX, async () => {
@@ -128,10 +128,68 @@ test('thenCliSupport: a first refusal stands and the CLI is not asked; warnings 
   assert.deepEqual(await thenCliSupport({}, check({})), {});
 });
 
-test('readCli: a reading whose help could not be read is not kept', POSIX, async () => {
-  const dir = tmp();
-  const fake = fakeCli(dir, { version: '1.0.0', help: 'nothing here\n' });
+test('readCli: a reading whose help could not be read is kept for a minute, then asked again', POSIX, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const fake = fakeCli(tmp(), { version: '1.0.0', help: 'nothing here\n' });
   await readCli({ cli: COPILOT_CLI, bin: fake.bin });
+  await readCli({ cli: COPILOT_CLI, bin: fake.bin });
+  assert.equal(fake.calls().length, 2, 'kept');
+  t.mock.timers.tick(61_000);
   await readCli({ cli: COPILOT_CLI, bin: fake.bin });
   assert.equal(fake.calls().length, 4, 'asked again');
+});
+
+for (const hung of ['--help', '--version']) {
+  test(`readCli: a ${hung} that times out is waited for once, not on every check`, POSIX, async () => {
+    const dir = tmp();
+    const bin = join(dir, 'cli');
+    const calls = join(dir, 'calls');
+    writeFileSync(bin, `#!/bin/sh\necho "$1" >> ${JSON.stringify(calls)}\nif [ "$1" = "${hung}" ]; then exec sleep 30; fi\necho "1.0.0 --model"\n`);
+    chmodSync(bin, 0o755);
+    const first = await readCli({ cli: COPILOT_CLI, bin, timeoutMs: 1500 });
+    assert.equal(await readCli({ cli: COPILOT_CLI, bin, timeoutMs: 1500 }), first, 'the same reading');
+    assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n').sort(), ['--help', '--version']);
+  });
+}
+
+test('readCli: a help that failed once is read again after a minute, and a person\'s Check again reads at once', POSIX, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const dir = tmp();
+  const fake = fakeCli(dir, { version: 'cli 1.0.0', help: 'error: service busy, retry with --standalone\n', helpExit: 1 });
+  assert.match((await readCli({ cli: COPILOT_CLI, bin: fake.bin })).help, /service busy/);
+  writeFileSync(join(dir, 'cli-help.txt'), helpText(['--model', '--json']));
+  assert.match((await readCli({ cli: COPILOT_CLI, bin: fake.bin })).help, /service busy/, 'within the minute: the same reading');
+  t.mock.timers.tick(61_000);
+  assert.match((await readCli({ cli: COPILOT_CLI, bin: fake.bin })).help, /--json/, 'after the minute: what the CLI says now');
+  writeFileSync(join(dir, 'cli-help.txt'), helpText(['--model']));
+  forgetCliReadings();
+  assert.ok(!/--json/.test((await readCli({ cli: COPILOT_CLI, bin: fake.bin })).help), 'Check again');
+});
+
+test('readCli: a launcher whose inner file was updated is read again after a minute', POSIX, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const dir = tmp();
+  const inner = join(dir, 'inner');
+  writeFileSync(inner, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "codex-cli 0.145.9"; else echo "--json"; fi\n', { mode: 0o755 });
+  const bin = join(dir, 'launcher');
+  writeFileSync(bin, `#!/bin/sh\nexec ${JSON.stringify(inner)} "$@"\n`, { mode: 0o755 });
+  assert.equal((await readCli({ cli: CODEX_CLI, bin })).version, '0.145.9');
+  writeFileSync(inner, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "codex-cli 0.162.0"; else echo "--json"; fi\n', { mode: 0o755 });
+  t.mock.timers.tick(61_000);
+  assert.equal((await readCli({ cli: CODEX_CLI, bin })).version, '0.162.0');
+});
+
+test('parseVersion: a wrapper\'s own two-part number before the version is not the version', () => {
+  assert.equal(parseVersion('wrapper 0.1\ncodex-cli 0.162.0'), '0.162.0');
+  assert.equal(parseVersion('wrapper 0.1\nGitHub Copilot CLI 1.0.119.'), '1.0.119');
+  assert.equal(parseVersion('cursor-agent 2026.09.01'), '2026.09.01');
+  assert.equal(parseVersion('tool 1.5'), '1.5');
+});
+
+test('a CLI at a supported version that lacks a flag is not told to update: the help may only print it another way', POSIX, async () => {
+  const { bin } = fakeCli(tmp(), { name: 'codex', version: 'codex-cli 0.162.0', help: helpText(['--json']) });
+  const r = await cliSupport({ cli: CODEX_CLI, bin, flags: ['--json', '--add-dir'], minVersion: '0.146', update: 'npm i -g @openai/codex', helpArgs: ['exec', '--help'] });
+  assert.match(r.refusal, /^Codex CLI 0\.162\.0 does not list --add-dir in its help/);
+  assert.match(r.refusal, /WORCA_SKIP_CLI_CHECK=1/);
+  assert.ok(!/Update it/.test(r.refusal));
 });

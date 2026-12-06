@@ -10,6 +10,7 @@
 //     a path under a rule's glob for its operation; a web fetch or search (and its domain); an MCP server or tool.
 //   A rule worca cannot read (`deny: 'other'`) decides nothing here.
 import { homedir } from 'node:os';
+import { isAbsolute, resolve } from 'node:path';
 
 const KIND_ACTION = Object.freeze({ execute: 'command', edit: 'write', delete: 'write', move: 'write', read: 'read', search: 'read', fetch: 'web', think: 'none' });
 
@@ -20,16 +21,20 @@ export function commandParts(command) {
   return str(command).split(/&&|\|\||[;|\n]/).map((p) => p.trim().split(/\s+/).filter(Boolean)).filter((w) => w.length);
 }
 
-/** A rule's path glob as a test: `**` any depth, `*` within one folder, `~` the home folder. */
-export function globTest(glob) {
-  const g = str(glob).replace(/^~(?=\/|$)/, homedir());
+/** A rule's path glob as a test: `**` any depth, `*` within one folder, `~` the home folder, `//x` an absolute path,
+ *  `./x` under `cwd`, and a glob with no slash (`.env*`, `*.pem`) a file name at any depth. */
+export function globTest(glob, { cwd = '' } = {}) {
+  let g = str(glob).replace(/^~(?=\/|$)/, homedir());
+  if (g.startsWith('//')) g = g.slice(1);
+  else if (cwd && g.startsWith('./')) g = `${cwd.replace(/\/+$/, '')}/${g.slice(2)}`;
+  const atAnyDepth = !g.includes('/');
   const re = g.split(/(\*\*\/?|\*|\?)/).map((part) => {
     if (part === '**' || part === '**/') return '.*';
     if (part === '*') return '[^/]*';
     if (part === '?') return '[^/]';
     return part.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }).join('');
-  const rx = new RegExp(`^${re}$`);
+  const rx = new RegExp(`^${atAnyDepth ? '(?:.*/)?' : ''}${re}$`);
   // A folder glob ("/etc/**" or "/etc/") holds every file under it.
   return (path) => rx.test(path) || (/\/\*\*$/.test(g) && path === g.slice(0, -3));
 }
@@ -44,9 +49,11 @@ export function mcpCallOf(toolCall) {
   return null;
 }
 
-function pathOf(input) {
+function pathOf(input, cwd = '') {
   const p = str(input?.file_path) || str(input?.absolute_path) || str(input?.path) || str(input?.dir_path);
-  return p ? p.replace(/^~(?=\/|$)/, homedir()) : '';
+  const home = p ? p.replace(/^~(?=\/|$)/, homedir()) : '';
+  // A relative path is the harness's own cwd's.
+  return home && cwd && !isAbsolute(home) ? resolve(cwd, home) : home;
 }
 
 function domainOf(url) {
@@ -54,7 +61,7 @@ function domainOf(url) {
 }
 
 /** Does `rule` deny `call` ({ action, words, path, op, web, domain, mcp })? */
-function denies(rule, call) {
+function denies(rule, call, cwd = '') {
   switch (rule?.deny) {
     case 'command':
       if (call.action !== 'command') return false;
@@ -62,7 +69,7 @@ function denies(rule, call) {
     case 'path':
       if (call.action !== 'read' && call.action !== 'write') return false;
       if ((rule.op === 'write' || rule.op === 'edit') ? call.action !== 'write' : call.action !== 'read') return false;
-      return rule.glob == null || (!!call.path && globTest(rule.glob)(call.path));
+      return rule.glob == null || (!!call.path && globTest(rule.glob, { cwd })(call.path));
     case 'web':
       if (call.action !== 'web') return false;
       if (rule.tool && rule.tool !== call.web) return false;
@@ -80,9 +87,10 @@ function denies(rule, call) {
  * @param {object[]|undefined} rules  the request's `rules`
  * @param {{level?:string}|undefined} access  the request's `access`
  * @param {{kind?:string, title?:string, rawInput?:object}} toolCall
+ * @param {{cwd?:string}} [where]  the harness's working folder: `./x` rules and relative paths are read against it
  * @returns {{allow:boolean, reason:string, rule?:string}}
  */
-export function decide(rules, access, toolCall) {
+export function decide(rules, access, toolCall, { cwd = '' } = {}) {
   const input = toolCall?.rawInput && typeof toolCall.rawInput === 'object' ? toolCall.rawInput : {};
   const mcp = mcpCallOf(toolCall);
   const kind = str(toolCall?.kind);
@@ -91,7 +99,7 @@ export function decide(rules, access, toolCall) {
   const call = {
     action: webSearch ? 'web' : action,
     parts: commandParts(input.command),
-    path: pathOf(input),
+    path: pathOf(input, cwd),
     web: webSearch ? 'search' : 'fetch',
     domain: domainOf(input.url || input.uri),
     mcp,
@@ -100,7 +108,7 @@ export function decide(rules, access, toolCall) {
   if (level === 'locked' && call.action !== 'mcp' && call.action !== 'none') return { allow: false, reason: 'a locked-down call uses no tool of the harness\'s own' };
   if (level === 'read' && (call.action === 'command' || call.action === 'write')) return { allow: false, reason: `read-only access: no ${call.action === 'command' ? 'command' : 'write'}` };
   for (const rule of Array.isArray(rules) ? rules : []) {
-    if (denies(rule, call)) return { allow: false, reason: `denied by ${rule.text || rule.deny}`, rule: rule.text };
+    if (denies(rule, call, cwd)) return { allow: false, reason: `denied by ${rule.text || rule.deny}`, rule: rule.text };
   }
   return { allow: true, reason: 'no rule denies it' };
 }

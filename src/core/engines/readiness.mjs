@@ -7,6 +7,7 @@ import { engineLabel, CHAT_ENGINE_NAMES } from '../../shared/engine-switch.mjs';
 import { chatEngineBin, chatEngineNotInstalled } from './chat.mjs';
 import { envFlag } from '../model-env.mjs';
 import { cachedReadiness, storeReadiness } from './ready-cache.mjs';
+import { forgetCliReadings } from './cli-support.mjs';
 import { probeClaudeAuth } from '../preflight.mjs';
 import { configuredClaudeBin, explainUnspawnableCli } from '../cli-resolve.mjs';
 import { CLAUDE_CLI } from './cli-specs.mjs';
@@ -62,6 +63,8 @@ export async function engineReadiness({ force = false, now = Date.now(), mock = 
   backends = listExecBackends, env = process.env } = {}) {
   const hit = force ? null : cachedReadiness(now);
   if (hit) return hit;
+  // A person's Check again: the CLIs are asked afresh too, not read from the minute's readings (engines/cli-support.mjs).
+  if (force) forgetCliReadings();
   const list = await Promise.all(listEngines().filter((e) => e.name !== 'mock').map(async (e) => {
     // Before mock, as the run-start gate does: with the broker on, another engine never starts. `broker` lets a picker
     // tell this (an instance setting) from a sign-in the user can fix.

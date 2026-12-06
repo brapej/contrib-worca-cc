@@ -113,3 +113,10 @@ test('run-defaults: no target returns the default and no needs', async () => {
   assert.deepEqual(await gate(), { mode: 'current', source: 'default', branch: null, needs: [] });
   setModes();
 });
+
+test('run-defaults: carries the stored helper harness, which the New run form names', async () => {
+  const { setHelperHarness } = await import('../src/core/settings.mjs');
+  assert.equal((await get('/api/run-defaults')).body.helperHarness, 'claude');
+  await setHelperHarness('codex');
+  try { assert.equal((await get('/api/run-defaults')).body.helperHarness, 'codex'); } finally { await setHelperHarness(null); }
+});

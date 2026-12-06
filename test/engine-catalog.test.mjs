@@ -109,13 +109,13 @@ test('a Codex model takes an OpenAI-compatible Responses endpoint as its upstrea
   assert.equal(row.engine, 'codex');
   assert.equal(row.bridged, 'openai', 'the row names its provider, like a bridged one');
   assert.equal(row.upstreamModel, 'qwen3-coder');
-  // Its connection reaches both harnesses (src/shared/connections.mjs): Codex directly, Claude Code through the bridge.
+  // Its connection reaches both harnesses (src/shared/connections.mjs): Codex directly, Claude Code and OpenCode through the bridge.
   assert.equal(findBridgedEntry('cx-local')?.id, 'cx-local', 'a Claude run hands it to the bridge');
   process.env.CX_KEY = 'k-test';
   try { assert.equal(resolveModelEnv('cx-local').ANTHROPIC_MODEL, 'cx-local', 'claude reaches it through the bridge'); } finally { delete process.env.CX_KEY; }
   assert.equal(engineOfModel('cx-local'), 'codex', 'its own engine is its preferred harness');
-  assert.deepEqual(enginesOfModel('cx-local'), ['codex', 'claude']);
-  assert.deepEqual(row.harnesses, ['codex', 'claude']);
+  assert.deepEqual(enginesOfModel('cx-local'), ['codex', 'claude', 'opencode']);
+  assert.deepEqual(row.harnesses, ['codex', 'claude', 'opencode']);
   assert.equal((await updateGlobalModel('cx-local', { upstream: null })).upstream, undefined, 'the endpoint can be dropped again');
 });
 

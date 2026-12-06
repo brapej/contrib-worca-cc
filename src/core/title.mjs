@@ -12,6 +12,7 @@ import { bridgeCostFor, forgetBridgeTag } from './bridge/telemetry.mjs';
 import { findBridgedEntry, providerReadiness } from './bridge/registry.mjs';
 import { asData } from './requirements/round.mjs';
 import { defaultHarness } from '../shared/harness/index.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 
 const CLI_DEFAULT_LABEL = 'the CLI default model';
 
@@ -227,6 +228,7 @@ export function auxTextRequest({ systemPrompt, prompt, model, engine = null }, o
   // A chat's helper call (its title, its next-prompt suggestion) runs locked down exactly as the chat does, with no MCP
   // server at all (no MCP config): the engine's own tools are off, so it needs no read-only mode.
   const locked = !!engine && !!opts.askLockdown;
+  const connection = engine ? gatewayConnectionFor(model, engine, { tag: opts.bridgeTag || undefined }) : undefined;
   return makeRequest({
     harness: engine || undefined,
     // Title generation runs DURING a pipeline run, so it must honor the same guardrails as the run itself.
@@ -241,6 +243,8 @@ export function auxTextRequest({ systemPrompt, prompt, model, engine = null }, o
       // Aux calls keep their model choice but still route through the catalog's env (design §4.8) — a global entry
       // matching this id carries its routing env everywhere the id is used. tag: read a bridged model's upstream cost back.
       env: engine ? undefined : resolveModelEnv(model, { tag: opts.bridgeTag || undefined }),
+      // Another harness on a gateway model carries its connection instead (harness/connection.mjs), with the same tag.
+      ...(connection ? { connection } : {}),
     },
     // true ⇒ Claude Code keeps no session transcript of this call (Guide's check of a draft). Undefined for every other caller.
     session: { persist: opts.noSessionPersistence === undefined ? undefined : !opts.noSessionPersistence },

@@ -1,6 +1,7 @@
 // src/core/harness/run-step.mjs — run one step request on its harness (the harness contract, C1): the harness checks a
 // request must pass before anything starts, the offline mock, the harness's own preparation, then its adapter, which
 // reads the request into its own input (its registry entry's `input`).
+import { randomUUID } from 'node:crypto';
 import { envFlag } from '../model-env.mjs';
 import { getEngine } from '../engines/index.mjs';
 import { recordMockSpawn } from '../engines/mock.mjs';
@@ -103,7 +104,11 @@ export async function runStep(request, turn = {}) {
     // A connection the harness was not checked on stops here (a gateway front a live run has not passed: harness facts).
     const refusal = connectionRefusal(connection, request.harness || defaultHarness());
     if (refusal) throw Object.assign(new Error(refusal), { errorClass: 'config' });
-    const tag = connection.tag ?? request.billing?.runId;
+    // A spawn Worca meters at the gateway gets a meter key of its own after the tag (two runs of one workflow share the
+    // execution id, and each must count only its own calls): `<tag>#<spawn>`; the gateway counts calls under the tag.
+    const { METER_SEP } = await import('../bridge/telemetry.mjs');
+    const meterKey = connection.tag && !engine.ownsGatewayRoute ? `${connection.tag}${METER_SEP}${randomUUID().slice(0, 8)}` : null;
+    const tag = meterKey ?? connection.tag ?? request.billing?.runId;
     connected = (await engine.connect(connection, { tag })) || {};
     // Claude Code reads what it connected as its model env (engines/claude.mjs claudeInput) and routes a gateway itself
     // (its registry entry's `ownsGatewayRoute`); every other adapter's route and meter are set here.
@@ -115,7 +120,7 @@ export async function runStep(request, turn = {}) {
       // A local spawn on its own tag is metered at the gateway: the run books worca's count (gatewayMetered).
       if (gateway && connection.tag && !execEnv?.remote) {
         const revoke = done;
-        const meter = await gatewayMetered(connection.tag, request.observe?.onEvent ?? noop);
+        const meter = await gatewayMetered(meterKey, request.observe?.onEvent ?? noop);
         step = withRequest(request, { observe: { onEvent: meter.onEvent } });
         done = () => { meter.close(); revoke(); };
       }
@@ -154,7 +159,7 @@ async function gatewayMetered(tag, onEvent) {
       closed = true;
       setBridgeMeter(tag, null);
       const rest = meter.take();
-      if (rest.messages) { try { onEvent({ type: 'relayCost', messages: rest.messages, byModel: rest.byModel }); } catch { /* listener */ } }
+      if (rest.messages) { try { onEvent({ type: 'relayCost', messages: rest.messages, byModel: rest.byModel, source: 'gateway' }); } catch { /* listener */ } }
     },
   };
 }

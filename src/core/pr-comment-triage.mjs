@@ -8,6 +8,7 @@ import { runStep } from './harness/run-step.mjs';
 import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost } from './config.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { AUX_EFFORT, helperEngineFor } from './model-env.mjs';
 import { helperHarness } from './settings.mjs';
@@ -118,6 +119,7 @@ export async function triagePrComment({ body, author, projectKey = null, engine 
     ({ text } = await runStepImpl(textCallRequest({
       harness: helper, cwd, systemPrompt: TRIAGE_SYSTEM_PROMPT, prompt: buildTriagePrompt({ body, author }),
       model: model || undefined, modelEnv: routed ? resolveModelEnv(model) : undefined, effort: pick.effort ?? AUX_EFFORT,
+      connection: gatewayConnectionFor(model, helper),   // A gateway model on another harness carries its connection (harness/connection.mjs).
       kind: 'aux', projectSettingsOnly: true,
       signal: ctrl.signal,
       onEvent: normalizingOnEvent((e) => {

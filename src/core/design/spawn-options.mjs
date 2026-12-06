@@ -16,6 +16,7 @@ import { mockEnabled } from '../engines/mock.mjs';
 import { makeRequest } from '../harness/request.mjs';
 import { accessFromLegacy } from '../harness/access.mjs';
 import { rulesFromClaude } from '../harness/rules.mjs';
+import { gatewayConnectionFor } from '../harness/connection.mjs';
 import { resolveModelEnv, claudeAuthForRoles } from '../config.mjs';
 import { defaultGuardrailSetId, readGuardrailSet } from '../guardrail-store.mjs';
 import { designModelsSetting } from '../settings.mjs';
@@ -75,6 +76,10 @@ export function designSpawnRequest(ctx) {
   const excluded = ctx.bridgedInfo?.excludeTools;
   const withheld = Array.isArray(excluded) && excluded.length ? [...excluded] : undefined;
   const deny = rulesFromClaude({ deny: [...new Set(denyRules || [])] });
+  // Resolved first on every engine (a bridged model whose provider is not ready throws here). An engine other than
+  // Claude Code on a gateway model carries its connection in place of that env (harness/connection.mjs).
+  const modelEnv = resolveModelEnv(model, { tag: agentId });
+  const connection = gatewayConnectionFor(model, engine, { tag: agentId });
   return makeRequest({
     harness: engine,
     // parseMarkers keeps the first MOCK_ROLE it sees, so the marker leads and no later line can override it.
@@ -86,7 +91,7 @@ export function designSpawnRequest(ctx) {
       : { cwd, git: false },
     access: accessFromLegacy({ allowedTools: [...DESIGN_TOOLS], tools: hooked ? [...DESIGN_TOOLS] : undefined, strictMcpConfig: true }),
     rules: deny.rules,
-    model: { id: model, effort, env: resolveModelEnv(model, { tag: agentId }) },
+    model: { id: model, effort, env: connection ? undefined : modelEnv, connection },
     ...(resumeSessionId ? { session: { resume: resumeSessionId } } : {}),
     // Claude only: its budget flag. Design has no spending limit of its own (M13): whatever the caller computed, or null.
     limits: { turns: maxTurns, ...(hooked ? { spendUsd: maxBudgetUsd ?? null } : {}) },

@@ -9,6 +9,7 @@ import { runStep } from './harness/run-step.mjs';
 import { textCallRequest, takesRoutingEnv } from './harness/presets.mjs';
 import { normalizingOnEvent } from './engines/claude-events.mjs';
 import { resolveModelEnv, resolveModelCost, modelForEngine } from './config.mjs';
+import { gatewayConnectionFor } from './harness/connection.mjs';
 import { modelForJob, JobModelRefusal } from './model-roles.mjs';
 import { safeParseJson } from './protocol.mjs';
 import { helperEngineFor, AUX_EFFORT } from './model-env.mjs';
@@ -115,6 +116,7 @@ export async function generateOverview(key, id, { model, signal, force = false, 
   const { text } = await runStepImpl(textCallRequest({
     harness: engine, cwd: dir, systemPrompt: OVERVIEW_SYSTEM_PROMPT, prompt, model: runModel, effort: pick.effort ?? AUX_EFFORT,
     modelEnv: routed ? resolveModelEnv(runModel) : undefined,
+    connection: gatewayConnectionFor(runModel, engine),   // A gateway model on another harness carries its connection (harness/connection.mjs).
     signal,
     onEvent: normalizingOnEvent((e) => {
       if (e.type !== 'result' || e.costUsd == null) return;

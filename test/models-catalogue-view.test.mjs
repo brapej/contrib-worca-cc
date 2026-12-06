@@ -73,7 +73,7 @@ test('3: a group head, a folded group, a row', () => {
   const head = root.querySelector('.mdl-scroll > .mdl-list > .mdl-cols.mdl-cols-head');
   assert.equal(head.getAttribute('aria-hidden'), 'true');
   assert.deepEqual(texts(head.children), ['Model', 'Used by', 'Status', '']);
-  assert.deepEqual([...root.querySelectorAll('.mdl-list > section.mdl-grp')].map((g) => g.dataset.engine), ['claude', 'codex', 'copilot']);
+  assert.deepEqual([...root.querySelectorAll('.mdl-list > section.mdl-grp')].map((g) => g.dataset.engine), ['claude', 'codex', 'copilot', 'opencode']);
 
   const claude = grp(root, 'claude');
   const toggle = claude.querySelector(':scope > .mdl-grp-head > button.row-btn.mdl-grp-toggle');
@@ -118,13 +118,13 @@ test('3: a group head, a folded group, a row', () => {
 
 test('2: a ready harness with no models draws its head folded, and when opened only the empty line', () => {
   const doc = docOf();
-  const d = data({ engines: [{ name: 'claude', ready: true }, { name: 'opencode', ready: true }] });
-  const shut = grp(draw(doc, d), 'opencode');
-  assert.equal(shut.querySelector('.mdl-grp-title').textContent, 'OpenCode');
+  const d = data({ engines: [{ name: 'claude', ready: true }, { name: 'goose', ready: true }] });
+  const shut = grp(draw(doc, d), 'goose');
+  assert.equal(shut.querySelector('.mdl-grp-title').textContent, 'Goose');
   assert.equal(shut.querySelector('.mdl-grp-toggle .mdl-st.ok').textContent, 'Ready');
   assert.equal(shut.querySelector('.mdl-grp-body'), null, 'folded by default');
-  const body = grp(draw(doc, d, view({ fold: { opencode: false } })), 'opencode').querySelector('.mdl-grp-body');
-  assert.deepEqual(texts(body.children), ['No OpenCode models yet. Add one with Add model.']);
+  const body = grp(draw(doc, d, view({ fold: { goose: false } })), 'goose').querySelector('.mdl-grp-body');
+  assert.deepEqual(texts(body.children), ['No Goose models yet. Add one with Add model.']);
   assert.equal(body.firstElementChild.className, 'mdl-note');
 });
 
@@ -252,7 +252,7 @@ test('7: panel facts, secrets, uses, Test reasons, the state word', () => {
   assert.deepEqual(mine.facts.map((f) => f.k), ['ID', 'Sends as', 'Runs on', 'Provider', 'Efforts', 'Price', 'Source']);
   assert.deepEqual(fact(mine, 'ID'), { k: 'ID', v: 'my-copilot-gpt', mono: true, copy: true });
   assert.deepEqual(fact(mine, 'Sends as'), { k: 'Sends as', v: 'claude-sonnet-5.5', mono: true });
-  assert.deepEqual(fact(mine, 'Runs on'), { k: 'Runs on', v: 'Claude Code', mark: { kind: 'harness', key: 'claude' } });
+  assert.deepEqual(fact(mine, 'Runs on'), { k: 'Runs on', v: 'Claude Code, OpenCode', mark: { kind: 'harness', key: 'claude' } });
   assert.deepEqual(fact(mine, 'Provider'), { k: 'Provider', v: 'GitHub Copilot', mark: { kind: 'provider', key: 'copilot' } });
   assert.equal(fact(mine, 'Efforts').v, 'low, medium, high');
   assert.equal(fact(mine, 'Price').v, 'priced free');

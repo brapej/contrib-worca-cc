@@ -7,8 +7,8 @@
 //   Qwen Code its OpenAI auth at the chat front (OPENAI_BASE_URL; the self-test's env)
 //   Gemini    GOOGLE_GEMINI_BASE_URL at the Gemini front (the self-test's env)
 //   Codex     a custom Responses provider at the Responses front, as the sandbox relay points it (codexRelayArgs)
-// Built switched off: a harness takes a gateway connection only once its facts' `endpoint.gateway` lists the front
-// (harness/connection.mjs connectionRefusal); until then nothing asks these. The gateway is loaded on the first call.
+// A harness takes a gateway connection only once its facts' `endpoint.gateway` lists the front (harness/connection.mjs
+// connectionRefusal); until then nothing asks these. On today: OpenCode. The gateway is loaded on the first call.
 import { factsOf } from '../../shared/harness/index.mjs';
 
 /** The front each harness speaks at the gateway, and the path under the entry's base URL. */
@@ -34,7 +34,7 @@ export async function gatewayConnect(harness, connection, { tag } = {}) {
     case 'copilot':
       return { env: { COPILOT_OFFLINE: 'true', COPILOT_PROVIDER_BASE_URL: base, COPILOT_PROVIDER_API_KEY: secret, COPILOT_PROVIDER_TYPE: 'anthropic' }, model: connection.model, secrets };
     case 'opencode':
-      return { probe: { url: base, apiKey: secret }, model: `worca/${connection.model}`, secrets };
+      return { probe: { url: base, apiKey: secret, name: connection.model }, model: `worca/${connection.model}`, secrets };
     case 'goose': {
       // Goose joins its host and base path: the entry's path rides the base path, so the host keeps none to lose.
       const u = new URL(base);

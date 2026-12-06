@@ -247,7 +247,7 @@ export function buildJobs(data, draft, view) {
       .map((j) => ({ id: j.settingId, name: j.label, role: j.role, modelOnly: !!j.modelOnly }));
     sections.push(section({ key: 'helpers', title: 'Helper jobs', jobs, overrideLabel: 'Override a helper job', showingAll: !!showAll.helpers }));
   } else {
-    sections.push({ key: 'helpers', title: 'Helper jobs', count: 0, overrideLabel: '', note: helpersNote(engine), rows: [], moreText: '',
+    sections.push({ key: 'helpers', title: 'Helper jobs', count: 0, overrideLabel: '', note: helpersNote(engine, str(settings.helperHarness) || undefined), rows: [], moreText: '',
       canFold: false, showingAll: !!showAll.helpers, choices: [] });
   }
 

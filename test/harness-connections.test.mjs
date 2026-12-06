@@ -4,13 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harnessesOf, connectionOf, codexReaches, directReach, GATEWAY_FRONTS } from '../src/shared/connections.mjs';
 
-/** The rule before the facts (connections.mjs, until step 7a). */
+/** The harnesses whose gateway front a live run switched on since (their facts' endpoint.gateway), after Claude Code. */
+const GATEWAY_ON = ['opencode'];
+
+/** The rule before the facts (connections.mjs, until step 7a), with those harnesses on every key or endpoint provider. */
 function oldHarnessesOf(m) {
   const c = connectionOf(m);
   if (c.kind === 'signin') return [c.engine];
   if (c.kind === 'env') return ['claude'];
-  if (!c.codex) return ['claude'];
-  return c.prefer === 'codex' ? ['codex', 'claude'] : ['claude', 'codex'];
+  const via = ['claude', ...GATEWAY_ON];
+  if (!c.codex) return via;
+  return c.prefer === 'codex' ? ['codex', ...via] : [...via, 'codex'];
 }
 
 const ENTRIES = [
@@ -24,11 +28,11 @@ const ENTRIES = [
   { id: 'gem', upstream: { provider: 'google', api: 'openai-chat' } }, { id: 'b', bridged: 'openai', upstreamApi: 'openai-responses' },
 ];
 
-test('every kind of entry runs on the same harnesses as before, in the same order', () => {
+test('every kind of entry runs on the same harnesses as before, plus those switched on at the gateway, in the same order', () => {
   for (const m of ENTRIES) assert.deepEqual(harnessesOf(m), oldHarnessesOf(m), m.id);
 });
 
-test('the gateway serves four fronts; only Claude Code is switched on for one; Codex reaches an OpenAI Responses endpoint itself', () => {
+test('the gateway serves four fronts; Codex reaches an OpenAI Responses endpoint itself', () => {
   assert.deepEqual([...GATEWAY_FRONTS], ['anthropic-messages', 'openai-chat', 'openai-responses', 'gemini']);
   assert.deepEqual(directReach({ provider: 'openai', api: 'openai-responses' }), ['codex']);
   assert.deepEqual(directReach({ provider: 'openai', api: 'openai-chat' }), []);

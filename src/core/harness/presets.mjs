@@ -18,8 +18,9 @@ const some = (x) => { const out = {}; for (const [k, v] of Object.entries(x)) if
  * on Claude Code when `projectSettingsOnly` (the user's hooks and output style change how the model answers).
  * @param {{harness?:string, cwd:string, systemPrompt:string, prompt:string, model?:string, effort?:string, modelEnv?:object,
  *   signal?:AbortSignal, onEvent?:Function, bin?:string, mock?:boolean, envScrub?:boolean, envAllowlist?:string[],
- *   permissionMode?:string, kind?:string, projectSettingsOnly?:boolean, level?:'read'|'write'}} o  `level`: 'write' for a
- *   harness whose plan refuses a read-only call (readOnlyHolds); the call still offers no tool
+ *   permissionMode?:string, kind?:string, projectSettingsOnly?:boolean, level?:'read'|'write', connection?:object}} o
+ *   `level`: 'write' for a harness whose plan refuses a read-only call (readOnlyHolds); the call still offers no tool.
+ *   `connection`: the model's gateway connection on another harness (connection.mjs gatewayConnectionFor), in place of the env
  * @returns {Readonly<object>} a step request
  */
 export function textCallRequest(o) {
@@ -33,7 +34,7 @@ export function textCallRequest(o) {
     workspace: some({ cwd: o.cwd }),
     // Claude Code has no sandbox: its read-only call is no tool at all, so it names none (the older options' marker).
     access: named ? access : { ...access, sandbox: null },
-    model: some({ id: o.model, effort: o.effort, env: o.modelEnv }),
+    model: some({ id: o.model, effort: o.effort, env: o.connection ? undefined : o.modelEnv, connection: o.connection }),
     isolation: some({ cleanEnv: o.envScrub, envAllow: o.envAllowlist }),
     observe: some({ onEvent: o.onEvent }),
     control: some({ signal: o.signal }),

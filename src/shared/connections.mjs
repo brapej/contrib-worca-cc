@@ -7,7 +7,7 @@
 //   provider  a provider worca knows (`upstream`: copilot / openai / anthropic over a wire protocol). Claude Code
 //             reaches every one through worca's bridge; Codex reaches an OpenAI-compatible Responses endpoint
 //             itself (engines/codex-endpoint.mjs). Copilot and the sign-in engines (Cursor, Gemini CLI, Goose, OpenCode, Qwen Code)
-//             take one through the gateway once a live run checked their front (facts endpoint.gateway); today none.
+//             take one through the gateway once a live run checked their front (facts endpoint.gateway); today OpenCode.
 // The `copilot` PROVIDER (GitHub Copilot's API, reached through the bridge) is not the Copilot harness: a Copilot
 // sign-in row (`engine:'copilot'`) runs on the Copilot CLI only.
 // ONE source for the server and the browser (served as-is under /src/shared). Import-free but for engine-switch.
@@ -68,12 +68,34 @@ export function harnessesOf(m) {
   if (c.kind === 'env') return ENGINE_NAMES.filter((h) => verified(h, 'anthropic-messages'));
   // A key or endpoint provider: through the gateway, every harness checked live on a front it serves; directly, every harness
   // that reaches the provider's own API itself. The entry's own engine first: its preferred harness.
+  const { via, direct } = endpointReach(c);
+  const all = [...via, ...direct];
+  return all.includes(c.prefer) ? [c.prefer, ...all.filter((h) => h !== c.prefer)] : all;
+}
+
+/** The harnesses that reach a key or endpoint provider's entry through worca's gateway, and those that reach it directly. */
+function endpointReach(c) {
+  const verified = (h, api) => HARNESS_FACTS[h].endpoint.verified.includes(api);
   const via = ENGINE_NAMES.filter((h) => GATEWAY_FRONTS.some((api) => (HARNESS_FACTS[h].endpoint.gateway || []).includes(api)));
   // A connection built before `direct` (a row's, a test's) says only whether Codex reaches it.
   const reach = c.direct ?? (c.codex ? directReach({ provider: c.provider, api: c.api }) : []);
-  const direct = reach.filter((h) => !via.includes(h) && verified(h, c.api));
-  const all = [...via, ...direct];
-  return all.includes(c.prefer) ? [c.prefer, ...all.filter((h) => h !== c.prefer)] : all;
+  return { via, direct: reach.filter((h) => !via.includes(h) && verified(h, c.api)) };
+}
+
+/** Whether `engine` (other than Claude Code) reaches the entry only through worca's gateway: a provider model added to
+ *  the catalog, not one the harness signs in to or reaches itself. A starting pick prefers the harness's own models. */
+export function onlyThroughGateway(m, engine) {
+  if (!engine || engine === 'claude') return false;
+  const c = connectionOf(m);
+  if (c.kind !== 'provider' || c.prefer === engine) return false;
+  const { via, direct } = endpointReach(c);
+  return via.includes(engine) && !direct.includes(engine);
+}
+
+/** `models` with those `engine` reaches only through the gateway after the rest (order kept otherwise). */
+export function preferOwnModels(models, engine) {
+  const list = Array.isArray(models) ? models : [];
+  return [...list.filter((m) => !onlyThroughGateway(m, engine)), ...list.filter((m) => onlyThroughGateway(m, engine))];
 }
 
 /** Can a run (or chat) on `engine` run the entry? A missing engine is Claude. */
@@ -145,11 +167,14 @@ export function suggestModelHandle(upstreamId, provider = 'gw') {
 /** "Runs on Claude Code and OpenAI Codex — …" for the model editor: what a connection reaches, in words. */
 export function runsOnText(connection) {
   const hs = harnessesOf({ connection });
-  if (connection.kind === 'signin') return `Runs on ${engineLabel(connection.engine)} only. A subscription works in its own harness.`;
-  if (connection.kind === 'env') return 'Runs on Claude Code only. The routing env is Claude Code\'s.';
+  if (connection.kind === 'signin') return `Runs on ${engineLabel(connection.engine)} only — a subscription works in its own harness.`;
+  if (connection.kind === 'env') return 'Runs on Claude Code only — the routing env is Claude Code\'s.';
+  // Through the bridge: Claude Code and every harness whose gateway front is switched on (its facts' endpoint.gateway).
+  const bridged = hs.filter((h) => h !== 'codex').map(engineLabel);
+  const via = bridged.length < 2 ? (bridged[0] || engineLabel('claude')) : `${bridged.slice(0, -1).join(', ')} and ${bridged.at(-1)}`;
   return hs.includes('codex')
-    ? `Runs on Claude Code (through worca's bridge) and ${engineLabel('codex')} (directly).`
-    : `Runs on Claude Code, through worca's bridge. ${engineLabel('codex')} reaches only an OpenAI-compatible Responses endpoint without OpenRouter routing.`;
+    ? `Runs on ${via} (through worca's bridge) and ${engineLabel('codex')} (directly).`
+    : `Runs on ${via}, through worca's bridge. ${engineLabel('codex')} reaches only an OpenAI-compatible Responses endpoint without OpenRouter routing.`;
 }
 
 /** Engines that own catalog models, for pickers that group by harness. */

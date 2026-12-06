@@ -40,7 +40,8 @@ As built, 2026-12-02 (no live run, no push; simulated with fake CLIs, a stand-in
   (adapters read `rules` and `access`), 7, 8, 9 (connect() per harness, broker route, sandbox relay, gateway metering,
   plugin rule, Models choices, docs/harness-contract.md, tools/harness-endpoint-probe.mjs), 10, 12's helper setting.
 - runStep refuses a connection whose gateway front no live run passed (connectionRefusal); every front but Claude
-  Code's is off. No caller sets `model.connection` or `connection.tag` yet.
+  Code's and OpenCode's is off. The step, chat, Requirements and Design builders set `model.connection` (and the
+  step and Design lead set `connection.tag`) through `gatewayConnectionFor`.
 - 5c: chat turns build one request (ask/chat-request.mjs chatRequest) and run it through runStep.
 - 5d: helper jobs key routing env and file reading on the facts (presets takesRoutingEnv, readsOwnFiles); auxTextCall
   still builds the older options.

@@ -76,7 +76,7 @@ export function planLines(answers, { prefix = '' } = {}) {
 /** The rule texts of `request.rules` that got `answer`. */
 export const rulesAnswered = (request, answers, answer) => (answers || [])
   .filter((a) => a.answer === answer && /^rules\[\d+\]$/.test(a.field))
-  .map((a) => request.rules[Number(a.field.slice(6, -1))]?.text).filter((t) => typeof t === 'string');
+  .map((a) => request.rules[Number(a.field.slice(6, -1))]?.text).filter((t) => typeof t === 'string').map((t) => t.trim());
 
 /**
  * The plan of a partial request (only its rules and MCP servers, say) on `harness`: the run-start gate's question,
@@ -164,8 +164,10 @@ export function adapterPlan(request, spec, ctx = {}) {
 
 /** Rule answers from an adapter's rule lists (enforced / partial / unenforced texts, the old helpers' shape). */
 export function ruleAnswersFrom(rules, { partial = [], unenforced = [] }, { partialHow = '', droppedHow = 'it cannot hold this rule' } = {}) {
-  return rules.map((r) => (unenforced.includes(r.text) ? { answer: 'dropped', how: droppedHow }
-    : partial.includes(r.text) ? { answer: 'partly', how: partialHow } : { answer: 'held' }));
+  // The adapters list a rule's trimmed text; a hand-edited rule may carry a stray space or tab around it.
+  const listed = (list, r) => list.includes(r.text) || list.includes(String(r.text).trim());
+  return rules.map((r) => (listed(unenforced, r) ? { answer: 'dropped', how: droppedHow }
+    : listed(partial, r) ? { answer: 'partly', how: partialHow } : { answer: 'held' }));
 }
 
 /** MCP server answers from an adapter's `unattachableMcp` problems ({name, reason}). */

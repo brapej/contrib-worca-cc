@@ -78,9 +78,12 @@ called a **front**:
 Every front turns its request into one neutral form (`bridge/neutral.mjs`), and the same core calls the provider.
 `test/gateway-golden.test.mjs` pins the core's exact bytes.
 
-**Today only Claude Code reaches the gateway.** A front counts for a harness only once its facts list it under
+**Today Claude Code and OpenCode reach the gateway.** A front counts for a harness only once its facts list it under
 `endpoint.gateway`, and a front goes there only after a live run with the real tool passed. Until then the connection
-is refused before the run starts, and the Models page shows the model as running on Claude Code only.
+is refused before the run starts, and the Models page does not list the model under that harness. OpenCode's chat
+completions front is on: a pipeline step, a chat turn, a Requirements call and a Design lead each ran through it with
+OpenCode 1.19.5. A step, chat, Requirements or Design request for a gateway model on such a harness carries the
+connection (`gatewayConnectionFor` in `src/core/harness/connection.mjs`) in place of Claude Code's routing env.
 
 ## Turning a front on for a harness
 
@@ -138,7 +141,9 @@ A ninth harness needs these pieces. Worca stops at load if the facts and the reg
 
 ## What is not checked yet
 
-- No live run has passed on any front but Claude Code's, so every other front is off.
+- Only Claude Code's and OpenCode's fronts are on. The endpoint probe reached the gateway from Codex, Gemini CLI,
+  Goose, Qwen Code and Copilot once each (one plain reply, no tool call), which is not enough to switch them on.
+- OpenCode on the gateway has not run a whole pipeline from start to finish, only single steps.
 - Gemini CLI's ACP driver (`src/core/engines/acp/`) is off by default and was only simulated; see
   `plans/harness-acp-result.md`.
 - The flag lists for tools not installed on the machine that built the facts were taken from their documentation.
