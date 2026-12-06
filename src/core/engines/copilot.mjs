@@ -746,8 +746,9 @@ export async function runCopilotProcess({
   if (runEffort && !remote && COPILOT_EFFORTS.includes(runEffort)) {
     // A Stop does not wait for the reading (a slow --help): the spawn below is stopped before it starts.
     const reading = copilotEffortChoices({ bin });
-    const stopped = new Promise((resolve) => { if (signal) signal.addEventListener('abort', () => resolve(null), { once: true }); });
-    const choices = await Promise.race([reading, stopped]);
+    let onStop = null;
+    const stopped = new Promise((resolve) => { if (signal) { onStop = () => resolve(null); signal.addEventListener('abort', onStop, { once: true }); } });
+    const choices = await Promise.race([reading, stopped]).finally(() => { if (onStop) signal.removeEventListener('abort', onStop); });
     if (signal?.aborted) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
     if (choices && !choices.includes(runEffort)) {
       safeEmit(onEvent, { type: 'stderr', stream: 'err', text: `[worca] copilot: this copilot takes no --reasoning-effort ${runEffort} (it takes ${choices.join(', ')}) — the step runs on the model's default effort` });
