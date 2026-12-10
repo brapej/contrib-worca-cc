@@ -234,7 +234,7 @@ describe('the title call is priced as its model (a {free} title model books $0, 
 
 describe('generateTitle asks for a JSON object and wraps the task in <task>', () => {
   const offline = { bin: '/nonexistent/claude-must-not-spawn', mock: false };
-  const reply = (text, seen) => async (o) => { if (seen) seen.push(o); return { text }; };
+  const reply = (text, seen) => asLegacyRunner(async (o) => { if (seen) seen.push(o); return { text }; });
 
   test('text around the JSON object is ignored: a preamble line is not the title', async () => {
     const t = await generateTitle('write a guide', { ...offline, run: reply('Title only, per the task rules.\n{"title": "Add Plugin Marketplace Guide"}') });
